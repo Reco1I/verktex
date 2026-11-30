@@ -137,3 +137,10 @@ class InteractionController(private val owner: Component) {
         onStateChange?.invoke(state)
     }
 }
+
+/**
+ * The interaction controller of an interactive component, if the component doesn't implement [Interactive] this
+ * will be `null`.
+ */
+val Component.interaction
+    get() = (this as? Interactive)?.interaction
