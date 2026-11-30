@@ -441,7 +441,7 @@ abstract class Component {
         sceneToLocalMatrix.set(localToSceneMatrix)
         sceneToLocalMatrix.invertOrNaN()
 
-        attachedBackground.calculateTransformations()
+        background.calculateTransformations()
     }
 
     /**
@@ -535,24 +535,14 @@ abstract class Component {
 
     //region Background
 
-    // The background as resolved, attached to this component as long as it's the background.
-    internal var attachedBackground: Background = Background.None
-        private set
-
     /**
      * What this component is filled with behind its content, a color, a texture, a component
      * (only for containers) or a blur of what is behind, following its shape and under its border.
      */
-    var background: Background by themeable(Background.None) { attachBackground(it) }
-
-    private fun attachBackground(background: Background) {
-        val old = attachedBackground
-        if (old === background) return
-
+    var background: Background by ThemeableProperty(this, Background.None) { old, new ->
         // Attached first, it checks it can be the background of this component.
-        background.attach(this)
+        new.attach(this)
         old.detach(this)
-        attachedBackground = background
         invalidateMeasure()
     }
 
@@ -566,7 +556,7 @@ abstract class Component {
      * changes, except for the initial one.
      */
     protected fun <T> themeable(initial: T, onChanged: (T) -> Unit = {}): ThemeableProperty<T> {
-        return ThemeableProperty(this, initial, onChanged)
+        return ThemeableProperty(this, initial) { _, new -> onChanged(new) }
     }
 
     /**
@@ -592,7 +582,7 @@ abstract class Component {
             field?.onChildDetached(this)
             field = value
 
-            if (value == null) attachedBackground.onOwnerRemoved()
+            if (value == null) background.onOwnerRemoved()
             field?.onChildAttached(this)
 
             // Themed values are resolved on construction, before the component has a parent. If
@@ -739,10 +729,10 @@ abstract class Component {
      */
     fun measure(requestedConstraints: LayoutConstraints): Vec2 {
         val layout = paddingLayout
-        val parentContraints = adjustParentConstraints(layout.measureConstraints(this, requestedConstraints))
+        val parentConstraints = adjustParentConstraints(layout.measureConstraints(this, requestedConstraints))
         val newMeasurePadding = layout.measurePadding(padding.toVec4())
 
-        if (!measureInvalid && parentContraints == lastMeasureConstraints && newMeasurePadding == measurePadding) {
+        if (!measureInvalid && parentConstraints == lastMeasureConstraints && newMeasurePadding == measurePadding) {
             return measuredSize
         }
 
@@ -750,21 +740,21 @@ abstract class Component {
 
         // Reset before measuring, invalidations made meanwhile must trigger another pass.
         measureInvalid = false
-        lastMeasureConstraints = parentContraints
+        lastMeasureConstraints = parentConstraints
 
-        val ownConstraints = parentContraints.resolve(width, height).limit(
+        val ownConstraints = parentConstraints.resolve(width, height).limit(
             minWidth,
             maxWidth,
             minHeight,
             maxHeight,
-            parentContraints.availableWidth,
-            parentContraints.availableHeight
+            parentConstraints.availableWidth,
+            parentConstraints.availableHeight
         )
         val contentConstraints = ownConstraints.shrink(measurePadding)
 
         val oldMeasuredSize = measuredSize
 
-        val contentSize = onMeasure(parentContraints, contentConstraints)
+        val contentSize = onMeasure(parentConstraints, contentConstraints)
         val widthFactor = (width as? Dimension.ContentSizeFraction)?.factor ?: 1f
         val heightFactor = (height as? Dimension.ContentSizeFraction)?.factor ?: 1f
 
@@ -795,7 +785,7 @@ abstract class Component {
         bounds = adjustBounds(placement.bounds)
 
         onLayout(bounds)
-        attachedBackground.layout(this)
+        background.layout(this)
 
         if (oldBounds != bounds) {
             calculateTransformations()
@@ -1158,22 +1148,16 @@ abstract class Component {
             return
         }
 
-        if (PerformanceStats.slowComponentThreshold > 0f) {
-            PerformanceStats.profileUpdate(this) { updateSelf(clock) }
-        } else {
-            updateSelf(clock)
+        PerformanceStats.profileUpdate(this) {
+            timing.engineTime = clock.time
+            theme.applyIfChanged()
+            locale.applyIfChanged()
+            interaction?.update()
+            transforms?.update(this, clock.elapsedFrameTime)
+            choreography?.update(timing.time)
+            background.update(clock)
+            onUpdate(clock)
         }
-    }
-
-    private fun updateSelf(clock: FrameClock) {
-        timing.engineTime = clock.time
-        theme.applyIfChanged()
-        locale.applyIfChanged()
-        (this as? Interactive)?.interaction?.update()
-        transforms?.update(this, clock.elapsedFrameTime)
-        choreography?.update(timing.time)
-        attachedBackground.update(clock)
-        onUpdate(clock)
     }
 
     /**

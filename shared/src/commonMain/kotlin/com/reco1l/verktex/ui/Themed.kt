@@ -237,7 +237,7 @@ class ThemedFontSettings private constructor(
 class ThemeableProperty<T> internal constructor(
     private val owner: Component,
     initial: T,
-    private val onChanged: (T) -> Unit,
+    private val onChanged: (old: T, new: T) -> Unit,
 ) : ReadWriteProperty<Component, T>, ThemeBinding {
 
     /**
@@ -292,7 +292,8 @@ class ThemeableProperty<T> internal constructor(
     private fun update(resolved: T) {
         if (isResolved && value == resolved) return
         isResolved = true
+        val old = value
         value = resolved
-        onChanged(resolved)
+        onChanged(old, resolved)
     }
 }

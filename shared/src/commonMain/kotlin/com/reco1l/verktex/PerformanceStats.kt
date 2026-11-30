@@ -149,20 +149,27 @@ object PerformanceStats {
     var slowComponentThreshold = 0f
 
     // Whether a component below the one updating was logged as slow, see profileUpdate.
-    private var slowComponentReported = false
+    internal var slowComponentReported = false
 
     /**
-     * Runs the [update] of [component], logging it if it took longer than [slowComponentThreshold] and none of the
-     * components it updated was logged already, so the deepest slow one is.
+     * Runs the [update] of [component], timing it while [slowComponentThreshold] is set: it's logged if it took
+     * longer and none of the components it updated was logged already, so the deepest slow one is.
      */
-    internal fun profileUpdate(component: Component, update: () -> Unit) {
+    internal inline fun profileUpdate(component: Component, update: () -> Unit) {
+        if (slowComponentThreshold <= 0f) {
+            update()
+            return
+        }
+
         val reportedBefore = slowComponentReported
         slowComponentReported = false
 
         val start = monotonicNanos()
         update()
-        val ms = (monotonicNanos() - start) / 1_000_000f
+        reportUpdate(component, (monotonicNanos() - start) / 1_000_000f, reportedBefore)
+    }
 
+    internal fun reportUpdate(component: Component, ms: Float, reportedBefore: Boolean) {
         if (ms > slowComponentThreshold && !slowComponentReported) {
             val children = (component as? Container)?.childCount ?: 0
             Logger.w("PerformanceStats", "Slow component update: ${ms}ms in ${component::class.simpleName} " +

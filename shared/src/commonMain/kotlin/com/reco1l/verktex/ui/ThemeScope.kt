@@ -72,9 +72,9 @@ class ThemeScope internal constructor(
      * [Component.onThemeChanged]. A change of [Verktex.theme] is applied on the next update instead.
      */
     fun reapply() {
-        val apply = { component: Component ->
+        val apply: (Component) -> Unit = { component ->
             component.theme.applyBindings()
-            component.attachedBackground.reapplyTheme()
+            component.background.reapplyTheme()
         }
         if (owner is Container) owner.propagate(apply) else apply(owner)
     }

@@ -56,6 +56,9 @@ sealed class Background : ThemeDependent<Background> {
      */
     internal open fun draw(renderer: Renderer, owner: UIComponent, radius: CornerRadius) {}
 
+    /**
+     * Updates the background along with its owner, before the owner's content.
+     */
     internal open fun update(clock: FrameClock) {}
 
     /**
@@ -63,8 +66,14 @@ sealed class Background : ThemeDependent<Background> {
      */
     internal open fun layout(owner: UIComponent) {}
 
+    /**
+     * Follows the transformations of its owner, called after they're calculated.
+     */
     internal open fun calculateTransformations() {}
 
+    /**
+     * Resolves the themed values of the background again, as its owner's are.
+     */
     internal open fun reapplyTheme() {}
 
 
