@@ -109,6 +109,14 @@ abstract class Component {
         }
 
     /**
+     * Sets the size to the given amount of pixels.
+     */
+    fun setSize(width: Float, height: Float) {
+        this.width = width.px
+        this.height = height.px
+    }
+
+    /**
      * Called when the size of this component changes.
      */
     protected open fun onSizeChanged() {}
@@ -172,6 +180,23 @@ abstract class Component {
         }
 
     /**
+     * Sets the position to the given amount of pixels.
+     */
+    fun setPosition(x: Float, y: Float) {
+        this.x = x.px
+        this.y = y.px
+    }
+
+    /**
+     * Called when the position of this component changes.
+     */
+    open fun onPositionChanged() {}
+
+    //endregion
+
+    //region Transformations
+
+    /**
      * Where the component should be rotated around. This is relative to the component's size.
      */
     var rotationOrigin = Anchor.Center
@@ -200,16 +225,6 @@ abstract class Component {
             field = value
             invalidateTransformations()
         }
-
-
-    /**
-     * Called when the position of this component changes.
-     */
-    open fun onPositionChanged() {}
-
-    //endregion
-
-    //region Transformations
 
     /**
      * The scale in the X axis.
@@ -355,6 +370,11 @@ abstract class Component {
      */
     protected val sceneToLocalMatrix = Mat2()
 
+    /**
+     * The transformation matrix from local space to scene space, see [localToSceneMatrix].
+     */
+    internal val localToScene: Mat2
+        get() = localToSceneMatrix
 
     /**
      * Calculates the transformations of the component into the transformation matrices:
@@ -452,7 +472,7 @@ abstract class Component {
 
     //endregion
 
-    //region Cosmetic
+    //region Appearance
 
     private val colorProperty = themeable(Color4.White)
 
@@ -488,30 +508,11 @@ abstract class Component {
     var clipping: ClipMode = ClipMode.Disabled
 
     /**
-     * What this component is filled with behind its content, a color, a texture, a component
-     * (only for containers) or a blur of what is behind, following its shape and under its border.
+     * Sets the color channels, leaving the alpha as it is.
      */
-    var background: Background by themeable(Background.None) { attachBackground(it) }
-
-    // The background as resolved, attached to this component as long as it's the background.
-    private var attachedBackground: Background = Background.None
-
-    private fun attachBackground(background: Background) {
-        val old = attachedBackground
-        if (old === background) return
-
-        // Attached first, it checks it can be the background of this component.
-        background.attach(this)
-        old.detach(this)
-        attachedBackground = background
-        invalidateMeasure()
+    fun setColor(red: Float, green: Float, blue: Float) {
+        color = Color4(red, green, blue, alpha)
     }
-
-    /**
-     * The transformation matrix from local space to scene space, see [localToSceneMatrix].
-     */
-    internal val localToScene: Mat2
-        get() = localToSceneMatrix
 
     /**
      * The border drawn along the inner edge of this component. Null for none.
@@ -528,6 +529,33 @@ abstract class Component {
      */
     var radius: CornerRadius by themeable(CornerRadius.Zero)
 
+    //endregion
+
+    //region Background
+
+    // The background as resolved, attached to this component as long as it's the background.
+    private var attachedBackground: Background = Background.None
+
+    /**
+     * What this component is filled with behind its content, a color, a texture, a component
+     * (only for containers) or a blur of what is behind, following its shape and under its border.
+     */
+    var background: Background by themeable(Background.None) { attachBackground(it) }
+
+    private fun attachBackground(background: Background) {
+        val old = attachedBackground
+        if (old === background) return
+
+        // Attached first, it checks it can be the background of this component.
+        background.attach(this)
+        old.detach(this)
+        attachedBackground = background
+        invalidateMeasure()
+    }
+
+    //endregion
+
+    //region Theme
 
     /**
      * Creates a property that can be assigned [themed] values, which are resolved with the theme of
@@ -537,43 +565,6 @@ abstract class Component {
     protected fun <T> themeable(initial: T, onChanged: (T) -> Unit = {}): ThemeableProperty<T> {
         return ThemeableProperty(this, initial, onChanged)
     }
-
-    //region Localization
-
-    private var localeBindings: LinkedHashMap<Any, () -> Unit>? = null
-
-    // The Localization.version the locale bindings were last applied with.
-    private var boundLocaleVersion = -1
-
-    /**
-     * Calls [apply] now, and again when the strings of [Localization] change (e.g. the locale), for
-     * values that depend on them, such as a [com.reco1l.verktex.localization.LocalizedString]. It's
-     * applied on the next update after the change, so components out of the tree catch up once
-     * they're back. Binding with the same [key] again replaces the previous binding.
-     */
-    fun bindLocale(key: Any, apply: () -> Unit) {
-        val bindings = localeBindings ?: LinkedHashMap<Any, () -> Unit>().also { localeBindings = it }
-        bindings[key] = apply
-        apply()
-    }
-
-    /**
-     * Removes the binding added with [bindLocale] with the given [key], keeping its last value.
-     */
-    fun unbindLocale(key: Any) {
-        localeBindings?.remove(key)
-    }
-
-    private fun applyLocaleBindings() {
-        val bindings = localeBindings ?: return
-        val version = Localization.version
-        if (boundLocaleVersion == version) return
-
-        boundLocaleVersion = version
-        bindings.values.toList().forEach { it() }
-    }
-
-    //endregion
 
     /**
      * Resolves the [themed] values of this component and its children again, for when they depend
@@ -612,6 +603,88 @@ abstract class Component {
 
     //endregion
 
+    //region Localization
+
+    private var localeBindings: LinkedHashMap<Any, () -> Unit>? = null
+
+    // The Localization.version the locale bindings were last applied with.
+    private var boundLocaleVersion = -1
+
+    /**
+     * Calls [apply] now, and again when the strings of [Localization] change (e.g. the locale), for
+     * values that depend on them, such as a [com.reco1l.verktex.localization.LocalizedString]. It's
+     * applied on the next update after the change, so components out of the tree catch up once
+     * they're back. Binding with the same [key] again replaces the previous binding.
+     */
+    fun bindLocale(key: Any, apply: () -> Unit) {
+        val bindings = localeBindings ?: LinkedHashMap<Any, () -> Unit>().also { localeBindings = it }
+        bindings[key] = apply
+        apply()
+    }
+
+    /**
+     * Removes the binding added with [bindLocale] with the given [key], keeping its last value.
+     */
+    fun unbindLocale(key: Any) {
+        localeBindings?.remove(key)
+    }
+
+    private fun applyLocaleBindings() {
+        val bindings = localeBindings ?: return
+        val version = Localization.version
+        if (boundLocaleVersion == version) return
+
+        boundLocaleVersion = version
+        bindings.values.toList().forEach { it() }
+    }
+
+    //endregion
+
+    //region Hierarchy
+
+    /**
+     * The parent container of this component. This is usually set when the component is added to a container.
+     *
+     * Usually the root component of the UI tree will have a null parent.
+     */
+    var parent: Container? = null
+        set(value) {
+            if (field == value) return
+            field?.onChildDetached(this)
+            field = value
+
+            if (value == null) attachedBackground.onOwnerRemoved()
+            field?.onChildAttached(this)
+
+            // Themed values are resolved on construction, before the component has a parent. If
+            // it's attached under a different theme they must be resolved again with it.
+            if (value != null && theme.isStale) {
+                applyTheme()
+            }
+        }
+
+    /**
+     * Called when the component is attached to a parent.
+     * This is usually called when the component is added to a container.
+     */
+    open fun onAttached() {}
+
+    /**
+     * Called when the component is detached from a parent.
+     * This is usually called when the component is removed from a container.
+     */
+    open fun onDetached() {}
+
+    /**
+     * Removes this component from its parent container. If the component has no parent, this method
+     * does nothing.
+     */
+    fun removeSelf() {
+        parent?.minusAssign(this)
+    }
+
+    //endregion
+
     //region Invalidation
 
     /**
@@ -640,7 +713,6 @@ abstract class Component {
      */
     var transformationsInvalid = true
         private set
-
 
     /**
      * Marks this component's layout as invalid.
@@ -691,49 +763,191 @@ abstract class Component {
 
     //endregion
 
-    //region Attachment
+    //region Layout
 
     /**
-     * The parent container of this component. This is usually set when the component is added to a container.
+     * The bounds of the component after the last layout pass. This is the area that the component
+     * will occupy in its parent's coordinate system.
      *
-     * Usually the root component of the UI tree will have a null parent.
+     * This is used for layout and rendering, and is updated during the [layout] method.
      */
-    var parent: Container? = null
-        set(value) {
-            if (field == value) return
-            field?.onChildDetached(this)
-            field = value
+    var bounds = Vec4.Zero
+        protected set
 
-            if (value == null) attachedBackground.onOwnerRemoved()
-            field?.onChildAttached(this)
+    /**
+     * The measured size of the component after the last measure pass.
+     * This is the size that the component will use for layout and rendering.
+     */
+    var measuredSize = Vec2.Zero
+        protected set
 
-            // Themed values are resolved on construction, before the component has a parent. If
-            // it's attached under a different theme they must be resolved again with it.
-            if (value != null && theme.isStale) {
-                applyTheme()
-            }
+    /**
+     * How the [padding] measures and places this component, see [PaddingLayout]. Kept while the padding
+     * changes its sides alone.
+     */
+    internal var paddingLayout: PaddingLayout = PaddingLayout.Plain
+        private set
+
+    private val paddingProperty = themeable(Padding.Zero) {
+        if (it.layoutKind != paddingLayout.kind) paddingLayout = it.createLayout()
+        invalidateMeasure()
+    }
+
+    /**
+     * The padding of the component, which can also make it cover its parent's padding
+     * ([Padding.coverParentPadding]) or grow into the safe area ([Padding.extendIntoSafeArea]).
+     *
+     * Layouts read the space they keep around the content from [measurePadding] and
+     * [layoutPadding], which include what these add.
+     */
+    var padding: Padding by paddingProperty
+
+    /**
+     * The padding the content kept in the last measure pass, in pixels as left, top, right and
+     * bottom: the [padding]'s sides, plus what its behaviour adds, see [PaddingLayout.measurePadding].
+     */
+    var measurePadding = Vec4.Zero
+        private set
+
+    /**
+     * The padding the content kept in the last layout pass, in pixels as left, top, right and
+     * bottom: the [padding]'s sides, plus what its behaviour adds, e.g. the safe area on the sides
+     * placed against it ([Padding.extendIntoSafeArea]).
+     */
+    var layoutPadding = Vec4.Zero
+        private set
+
+    private var lastMeasureConstraints: LayoutConstraints? = null
+
+    private var lastLayoutBounds: Vec4? = null
+
+    /**
+     * Measures the component with the given layout constraints. This method will call [onMeasure]
+     * to perform the actual measurement.
+     */
+    fun measure(requestedConstraints: LayoutConstraints): Vec2 {
+        val layout = paddingLayout
+        val parentContraints = adjustParentConstraints(layout.measureConstraints(this, requestedConstraints))
+        val newMeasurePadding = layout.measurePadding(padding.toVec4())
+
+        if (!measureInvalid && parentContraints == lastMeasureConstraints && newMeasurePadding == measurePadding) {
+            return measuredSize
         }
 
+        measurePadding = newMeasurePadding
 
-    /**
-     * Called when the component is attached to a parent.
-     * This is usually called when the component is added to a container.
-     */
-    open fun onAttached() {}
+        // Reset before measuring, invalidations made meanwhile must trigger another pass.
+        measureInvalid = false
+        lastMeasureConstraints = parentContraints
 
-    /**
-     * Called when the component is detached from a parent.
-     * This is usually called when the component is removed from a container.
-     */
-    open fun onDetached() {}
+        // A measure pass means a size, position or child changed, which a static layout must apply.
+        if (isLayoutStatic) {
+            layoutInvalid = true
+        }
 
-    /**
-     * Removes this component from its parent container. If the component has no parent, this method
-     * does nothing.
-     */
-    fun removeSelf() {
-        parent?.minusAssign(this)
+        val ownConstraints = parentContraints.resolve(width, height).limit(
+            minWidth,
+            maxWidth,
+            minHeight,
+            maxHeight,
+            parentContraints.availableWidth,
+            parentContraints.availableHeight
+        )
+        val contentConstraints = ownConstraints.shrink(measurePadding)
+
+        val oldMeasuredSize = measuredSize
+
+        val contentSize = onMeasure(parentContraints, contentConstraints)
+        val widthFactor = (width as? Dimension.ContentSizeFraction)?.factor ?: 1f
+        val heightFactor = (height as? Dimension.ContentSizeFraction)?.factor ?: 1f
+
+        measuredSize = ownConstraints.constrain(Vec2(contentSize.x * widthFactor, contentSize.y * heightFactor))
+
+        if (oldMeasuredSize != measuredSize) {
+            invalidateLayout()
+            onSizeChanged()
+        }
+
+        return measuredSize
     }
+
+    /**
+     * Adjusts the constraints the parent measures this component with, after growing them by the
+     * parent's padding when the [padding] covers it ([Padding.coverParentPadding]).
+     */
+    protected open fun adjustParentConstraints(constraints: LayoutConstraints) = constraints
+
+    /**
+     * Layouts the component within the given bounds. This method will call [onLayout] to perform
+     * the actual layout of the component. The bounds are expected to be in the parent's coordinate system.
+     */
+    open fun layout(assignedBounds: Vec4) {
+        if (isLayoutStatic) {
+            if (!layoutInvalid && assignedBounds == lastLayoutBounds) {
+                return
+            }
+
+            // Reset before laying out, invalidations made meanwhile must trigger another pass.
+            layoutInvalid = false
+            lastLayoutBounds = assignedBounds
+        } else if (!layoutInvalid) {
+            return
+        }
+
+        val oldBounds = bounds
+        val placement = paddingLayout.place(this, assignedBounds, placeInArea)
+
+        layoutPadding = padding.toVec4() + placement.inset
+        bounds = adjustBounds(placement.bounds)
+
+        onLayout(bounds)
+        attachedBackground.layout(this)
+
+        if (oldBounds != bounds) {
+            calculateTransformations()
+
+            if (oldBounds.x != bounds.x || oldBounds.y != bounds.y) {
+                onPositionChanged()
+            }
+        }
+    }
+
+    /**
+     * Adjusts the bounds this component got from its measured size and the parent, before laying
+     * out its content, after growing them over the parent's padding or into the safe area as the
+     * [padding] says. They can grow past the measured size without moving the siblings.
+     */
+    protected open fun adjustBounds(bounds: Vec4) = bounds
+
+    // Kept to not create a reference every layout pass.
+    private val placeInArea: (Vec4) -> Vec4 = ::placeIn
+
+    // Places the measured size of this component in the given area, as its anchor, origin and position say.
+    private fun placeIn(area: Vec4): Vec4 {
+        val left = area.x + area.width * anchor.x + x.resolve(area.width) - measuredSize.x * origin.x
+        val top = area.y + area.height * anchor.y + y.resolve(area.height) - measuredSize.y * origin.y
+
+        return Vec4(x = left, y = top, z = left + measuredSize.x, w = top + measuredSize.y)
+    }
+
+    /**
+     * Called when the component needs to be measured. This is where the actual measurement logic of
+     * the component should happen.
+     *
+     * The method receives the parent constraints and the content constraints, which are the
+     * constraints after applying the padding.
+     */
+    protected open fun onMeasure(parentConstraints: LayoutConstraints, contentConstraints: LayoutConstraints): Vec2 {
+        return contentConstraints.constrain(Vec2.Zero)
+    }
+
+    /**
+     * Called when the component needs to be laid out. This is where the actual layout logic of
+     * the component should happen.
+     *
+     * The method receives the bounds of the component in its parent's coordinate system.
+     */
+    protected open fun onLayout(bounds: Vec4) {}
 
     //endregion
 
@@ -751,6 +965,13 @@ abstract class Component {
             field = value
             invalidateMeasure()
         }
+
+    /**
+     * Whether this component must be drawn even when fully transparent, because it draws with a
+     * blend mode that ignores the alpha (e.g. [com.reco1l.verktex.graphics.BlendMode.Opaque]).
+     */
+    protected open val drawsWhenTransparent: Boolean
+        get() = false
 
     /**
      * The proxy drawing this component instead of its parent, see [Proxy]: its parent skips it while it's set.
@@ -787,16 +1008,16 @@ abstract class Component {
     }
 
     /**
-     * Draws the component using the given renderer. This method is responsible for setting up the
-     * rendering context, applying transformations, and calling [onDraw] to perform the actual
-     * drawing of the component.
-     */
-    /**
      * Called as [draw] starts, before anything of this component is drawn, its background included, e.g. for a
      * [Scene] to lay itself out.
      */
     protected open fun onPrepareDraw() {}
 
+    /**
+     * Draws the component using the given renderer. This method is responsible for setting up the
+     * rendering context, applying transformations, and calling [onDraw] to perform the actual
+     * drawing of the component.
+     */
     fun draw(renderer: Renderer) {
 
         if (!isVisible) {
@@ -974,13 +1195,6 @@ abstract class Component {
     }
 
     /**
-     * Whether this component must be drawn even when fully transparent, because it draws with a
-     * blend mode that ignores the alpha (e.g. [com.reco1l.verktex.graphics.BlendMode.Opaque]).
-     */
-    protected open val drawsWhenTransparent: Boolean
-        get() = false
-
-    /**
      * Draws the component and its children by calling [onDraw]. Subclasses can wrap it to set up
      * render state around the drawing, see [Canvas].
      */
@@ -998,7 +1212,48 @@ abstract class Component {
 
     //endregion
 
+    //region Animation
+
+    /**
+     * The clock pacing the transforms and the choreography of this component and its children, see [Timing].
+     */
+    val timing = Timing(this)
+
+    /**
+     * The transforms running on this component, created when the first one is added.
+     */
+    internal var transforms: TransformTracker? = null
+        private set
+
+    internal fun transformTracker() = transforms ?: TransformTracker().also { transforms = it }
+
+    /**
+     * The timeline of this component, see [Choreography].
+     */
+    var choreography: Choreography? = null
+
+    /**
+     * Whether a transform or a step of the choreography is still running.
+     */
+    val isAnimating: Boolean
+        get() = transforms?.hasTransforms == true || choreography?.let { timing.time < it.endTime } == true
+
+    /**
+     * Removes all the transforms and the choreography, leaving the properties at their current values.
+     */
+    fun clearAnimations() {
+        transforms?.clear()
+        choreography?.clear()
+    }
+
+    //endregion
+
     //region Update
+
+    /**
+     * Whether this component and its children stop updating, which freezes them in place.
+     */
+    var ignoreUpdate = false
 
     /**
      * Updates the component. This method is called every update cycle and is responsible for
@@ -1025,67 +1280,6 @@ abstract class Component {
         attachedBackground.update(clock)
         onUpdate(clock)
     }
-
-
-    /**
-     * The clock pacing the transforms and the choreography of this component and its children, see [Timing].
-     */
-    val timing = Timing(this)
-
-    /**
-     * The timeline of this component, see [Choreography].
-     */
-    var choreography: Choreography? = null
-
-    /**
-     * Whether a transform or a step of the choreography is still running.
-     */
-    val isAnimating: Boolean
-        get() = transforms?.hasTransforms == true || choreography?.let { timing.time < it.endTime } == true
-
-    /**
-     * Whether this component and its children stop updating, which freezes them in place.
-     */
-    var ignoreUpdate = false
-
-    /**
-     * Removes all the transforms and the choreography, leaving the properties at their current values.
-     */
-    fun clearAnimations() {
-        transforms?.clear()
-        choreography?.clear()
-    }
-
-    /**
-     * Sets the position to the given amount of pixels.
-     */
-    fun setPosition(x: Float, y: Float) {
-        this.x = x.px
-        this.y = y.px
-    }
-
-    /**
-     * Sets the size to the given amount of pixels.
-     */
-    fun setSize(width: Float, height: Float) {
-        this.width = width.px
-        this.height = height.px
-    }
-
-    /**
-     * Sets the color channels, leaving the alpha as it is.
-     */
-    fun setColor(red: Float, green: Float, blue: Float) {
-        color = Color4(red, green, blue, alpha)
-    }
-
-    /**
-     * The transforms running on this component, created when the first one is added.
-     */
-    internal var transforms: TransformTracker? = null
-        private set
-
-    internal fun transformTracker() = transforms ?: TransformTracker().also { transforms = it }
 
     /**
      * Called when the component needs to be updated. This is where the actual update logic of the
@@ -1123,196 +1317,6 @@ abstract class Component {
 
     //endregion
 
-    //region Layout
-
-    /**
-     * How the [padding] measures and places this component, see [PaddingLayout]. Kept while the padding
-     * changes its sides alone.
-     */
-    internal var paddingLayout: PaddingLayout = PaddingLayout.Plain
-        private set
-
-    private val paddingProperty = themeable(Padding.Zero) {
-        if (it.layoutKind != paddingLayout.kind) paddingLayout = it.createLayout()
-        invalidateMeasure()
-    }
-
-    /**
-     * The padding of the component, which can also make it cover its parent's padding
-     * ([Padding.coverParentPadding]) or grow into the safe area ([Padding.extendIntoSafeArea]).
-     *
-     * Layouts read the space they keep around the content from [measurePadding] and
-     * [layoutPadding], which include what these add.
-     */
-    var padding: Padding by paddingProperty
-
-    /**
-     * The padding the content kept in the last measure pass, in pixels as left, top, right and
-     * bottom: the [padding]'s sides, plus what its behaviour adds, see [PaddingLayout.measurePadding].
-     */
-    var measurePadding = Vec4.Zero
-        private set
-
-    /**
-     * The padding the content kept in the last layout pass, in pixels as left, top, right and
-     * bottom: the [padding]'s sides, plus what its behaviour adds, e.g. the safe area on the sides
-     * placed against it ([Padding.extendIntoSafeArea]).
-     */
-    var layoutPadding = Vec4.Zero
-        private set
-
-    /**
-     * The bounds of the component after the last layout pass. This is the area that the component
-     * will occupy in its parent's coordinate system.
-     *
-     * This is used for layout and rendering, and is updated during the [layout] method.
-     */
-    var bounds = Vec4.Zero
-        protected set
-
-    /**
-     * The measured size of the component after the last measure pass.
-     * This is the size that the component will use for layout and rendering.
-     */
-    var measuredSize = Vec2.Zero
-        protected set
-
-    private var lastMeasureConstraints: LayoutConstraints? = null
-
-    private var lastLayoutBounds: Vec4? = null
-
-    /**
-     * Measures the component with the given layout constraints. This method will call [onMeasure]
-     * to perform the actual measurement.
-     */
-    fun measure(requestedConstraints: LayoutConstraints): Vec2 {
-        val layout = paddingLayout
-        val parentContraints = adjustParentConstraints(layout.measureConstraints(this, requestedConstraints))
-        val newMeasurePadding = layout.measurePadding(padding.toVec4())
-
-        if (!measureInvalid && parentContraints == lastMeasureConstraints && newMeasurePadding == measurePadding) {
-            return measuredSize
-        }
-
-        measurePadding = newMeasurePadding
-
-        // Reset before measuring, invalidations made meanwhile must trigger another pass.
-        measureInvalid = false
-        lastMeasureConstraints = parentContraints
-
-        // A measure pass means a size, position or child changed, which a static layout must apply.
-        if (isLayoutStatic) {
-            layoutInvalid = true
-        }
-
-        val ownConstraints = parentContraints.resolve(width, height).limit(
-            minWidth,
-            maxWidth,
-            minHeight,
-            maxHeight,
-            parentContraints.availableWidth,
-            parentContraints.availableHeight
-        )
-        val contentConstraints = ownConstraints.shrink(measurePadding)
-
-        val oldMeasuredSize = measuredSize
-
-        val contentSize = onMeasure(parentContraints, contentConstraints)
-        val widthFactor = (width as? Dimension.ContentSizeFraction)?.factor ?: 1f
-        val heightFactor = (height as? Dimension.ContentSizeFraction)?.factor ?: 1f
-
-        measuredSize = ownConstraints.constrain(Vec2(contentSize.x * widthFactor, contentSize.y * heightFactor))
-
-        if (oldMeasuredSize != measuredSize) {
-            invalidateLayout()
-            onSizeChanged()
-        }
-
-        return measuredSize
-    }
-
-    /**
-     * Adjusts the constraints the parent measures this component with, after growing them by the
-     * parent's padding when the [padding] covers it ([Padding.coverParentPadding]).
-     */
-    protected open fun adjustParentConstraints(constraints: LayoutConstraints) = constraints
-
-    /**
-     * Adjusts the bounds this component got from its measured size and the parent, before laying
-     * out its content, after growing them over the parent's padding or into the safe area as the
-     * [padding] says. They can grow past the measured size without moving the siblings.
-     */
-    protected open fun adjustBounds(bounds: Vec4) = bounds
-
-    /**
-     * Layouts the component within the given bounds. This method will call [onLayout] to perform
-     * the actual layout of the component. The bounds are expected to be in the parent's coordinate system.
-     */
-    open fun layout(assignedBounds: Vec4) {
-        if (isLayoutStatic) {
-            if (!layoutInvalid && assignedBounds == lastLayoutBounds) {
-                return
-            }
-
-            // Reset before laying out, invalidations made meanwhile must trigger another pass.
-            layoutInvalid = false
-            lastLayoutBounds = assignedBounds
-        } else if (!layoutInvalid) {
-            return
-        }
-
-        val oldBounds = bounds
-        val placement = paddingLayout.place(this, assignedBounds, placeInArea)
-
-        layoutPadding = padding.toVec4() + placement.inset
-        bounds = adjustBounds(placement.bounds)
-
-        onLayout(bounds)
-        attachedBackground.layout(this)
-
-        if (oldBounds != bounds) {
-            calculateTransformations()
-
-            if (oldBounds.x != bounds.x || oldBounds.y != bounds.y) {
-                onPositionChanged()
-            }
-        }
-    }
-
-    // Kept to not create a reference every layout pass.
-    private val placeInArea: (Vec4) -> Vec4 = ::placeIn
-
-    // Places the measured size of this component in the given area, as its anchor, origin and position say.
-    private fun placeIn(area: Vec4): Vec4 {
-        val left = area.x + area.width * anchor.x + x.resolve(area.width) - measuredSize.x * origin.x
-        val top = area.y + area.height * anchor.y + y.resolve(area.height) - measuredSize.y * origin.y
-
-        return Vec4(x = left, y = top, z = left + measuredSize.x, w = top + measuredSize.y)
-    }
-
-    /**
-     * Called when the component needs to be measured. This is where the actual measurement logic of
-     * the component should happen.
-     *
-     * The method receives the parent constraints and the content constraints, which are the
-     * constraints after applying the padding.
-     */
-    protected open fun onMeasure(parentConstraints: LayoutConstraints, contentConstraints: LayoutConstraints): Vec2 {
-        return contentConstraints.constrain(Vec2.Zero)
-    }
-
-    /**
-     * Called when the component needs to be laid out. This is where the actual layout logic of
-     * the component should happen.
-     *
-     * The method receives the bounds of the component in its parent's coordinate system.
-     */
-    protected open fun onLayout(bounds: Vec4) {}
-
-
-    //endregion
-
-
     companion object {
         private val showComponentBoundaries by VerktexSettings.ShowComponentBoundaries
 
@@ -1323,5 +1327,3 @@ abstract class Component {
         internal var isOutliningBoundaries = false
     }
 }
-
-
