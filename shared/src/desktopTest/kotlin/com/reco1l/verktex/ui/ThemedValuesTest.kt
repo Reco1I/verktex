@@ -8,6 +8,11 @@ import com.reco1l.verktex.data.CornerRadius
 import com.reco1l.verktex.data.Padding
 import com.reco1l.verktex.data.px
 import com.reco1l.verktex.ui.container.Container
+import com.reco1l.verktex.localization.Localization
+import com.reco1l.verktex.localization.LocalizedString
+import com.reco1l.verktex.localization.StringSource
+import com.reco1l.verktex.time.FramedClock
+import com.reco1l.verktex.time.ManualClock
 import com.reco1l.verktex.ui.shape.Box
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -38,6 +43,13 @@ class ThemedValuesTest {
         Verktex.theme = previousTheme
     }
 
+    private val frames = FramedClock(ManualClock(), false)
+
+    private fun Component.updateOnce() {
+        frames.processFrame()
+        update(frames)
+    }
+
     private fun breakpoints(value: Float) = Theme.FixedSizeBreakpoints(value.px, value.px, value.px, value.px, value.px)
 
 
@@ -57,9 +69,124 @@ class ThemedValuesTest {
         box.color = themed { palette.accent }
 
         Verktex.theme = blueTheme
-        box.applyTheme()
+        assertEquals(Color4.Red500, box.color)
+
+        box.updateOnce()
+        assertEquals(Color4.Blue500, box.color)
+    }
+
+    @Test
+    fun childrenFollowTheGlobalThemeOnTheirUpdate() {
+        val parent = Container()
+        val box = Box()
+        box.color = themed { palette.accent }
+        parent += box
+
+        Verktex.theme = blueTheme
+        parent.updateOnce()
 
         assertEquals(Color4.Blue500, box.color)
+    }
+
+    @Test
+    fun detachedComponentsFollowTheFontScaleOnceUpdated() {
+        val previousScale = Verktex.fontScale
+        try {
+            val parent = Container()
+            val box = Box()
+            var applied = 0
+            box.theme.bind("key", { this }) { applied++ }
+            assertEquals(1, applied)
+
+            // The theme stays the same, only what its sizes depend on changes.
+            Verktex.fontScale = previousScale * 2f
+            parent += box
+            assertEquals(1, applied)
+
+            parent.updateOnce()
+            assertEquals(2, applied)
+
+            parent.updateOnce()
+            assertEquals(2, applied)
+        } finally {
+            Verktex.fontScale = previousScale
+        }
+    }
+
+    @Test
+    fun reapplyingAppliesAPendingThemeChange() {
+        val box = Box()
+        box.color = themed { palette.accent }
+        var changes = 0
+        val component = object : Container() {
+            override fun onThemeChanged() {
+                super.onThemeChanged()
+                changes++
+            }
+        }
+        component += box
+
+        // The same theme: only the bindings are applied again.
+        component.theme.reapply()
+        assertEquals(0, changes)
+
+        Verktex.theme = blueTheme
+        component.theme.reapply()
+        assertEquals(Color4.Blue500, box.color)
+        assertEquals(1, changes)
+
+        // Already applied.
+        component.updateOnce()
+        assertEquals(1, changes)
+    }
+
+    @Test
+    fun changingTheOverrideTellsTheChildren() {
+        var changes = 0
+        val parent = Container()
+        val box = object : Container() {
+            override fun onThemeChanged() {
+                super.onThemeChanged()
+                changes++
+            }
+        }
+        parent += box
+
+        parent.theme.override = blueTheme
+        assertEquals(1, changes)
+    }
+
+    @Test
+    fun localeBindingsApplyAgainOnTheNextUpdate() {
+        val source = object : StringSource {
+            override val locales = setOf("en", "es")
+            override fun get(locale: String, key: String) = if (key == "greeting") (if (locale == "es") "Hola" else "Hello") else null
+            override fun getArray(locale: String, key: String): List<String>? = null
+        }
+        val previousLocale = Localization.locale
+        Localization.addSource(source)
+        try {
+            Localization.locale = "en"
+            val box = Box()
+            val greeting = LocalizedString("greeting")
+            var shown = ""
+            box.locale.bind("key") { shown = greeting.toString() }
+            assertEquals("Hello", shown)
+
+            Localization.locale = "es"
+            assertEquals("Hello", shown)
+
+            box.updateOnce()
+            assertEquals("Hola", shown)
+
+            box.locale.unbind("key")
+            Localization.locale = "en"
+            box.updateOnce()
+            assertEquals("Hola", shown)
+        } finally {
+            Localization.removeSource(source)
+            Localization.locale = previousLocale
+        }
     }
 
     @Test

@@ -79,7 +79,9 @@ includes this build the same tasks are `:verktex:<project>:<task>`.
   `interactionState`, with `transitions { hovered { … } }` (`ui/InteractionState.kt`), which replace
   built-in feedback, kept in their `InteractionController` (`interaction`).
 - `Component` delegates what isn't its own: its theme is a `ThemeScope` (`theme.override`,
-  `theme.resolved`, `theme.bind`), its clock a `Timing` (`timing.source`, `timing.time`), a
+  `theme.resolved`, `theme.bind`, `theme.reapply`), what depends on the strings of the locale a `LocaleScope`
+  (`locale.bind`), both `BindingScope`s, applied again on the component's next update
+  after a global change (`Verktex.themeVersion`, `Localization.version`), its clock a `Timing` (`timing.source`, `timing.time`), a
   `Background` draws, lays out and attaches itself, and a `Padding` covering its parent's padding or
   extending into the safe area (`Padding.CoverParent`, `Padding.SafeArea`) places its component through
   a `PaddingLayout`.

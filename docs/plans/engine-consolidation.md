@@ -506,7 +506,7 @@ Found along the way, not fixed yet:
   - `LocalizedString` is a `Localized` `CharSequence` resolved on read and cached per `version`;
     `format(args)` gives a formatted one. `LocalizedStringArray` has `values`.
   - `Platform.systemLocale` is the system's language (`Locale.getDefault()` on both platforms).
-- Components re-resolve on their own: `Component.bindLocale` bindings run again on the component's
+- Components re-resolve on their own: `Component.locale` bindings (`locale.bind`) run again on the component's
   next update after the `version` changed. That's pulled rather than pushed, so scenes that aren't
   shown (the singleton ones) catch up when they come back.
   - `Text.text` and `TextureText.text` are `CharSequence`. A `Localized` one is bound, and reading

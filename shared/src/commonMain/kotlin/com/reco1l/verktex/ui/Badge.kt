@@ -27,7 +27,7 @@ open class Badge : Text() {
         set(value) {
             if (field == value) return
             field = value
-            restyle()
+            theme.reapply()
         }
 
     /**
@@ -37,7 +37,7 @@ open class Badge : Text() {
         set(value) {
             if (field == value) return
             field = value
-            restyle()
+            theme.reapply()
         }
 
 
@@ -98,7 +98,7 @@ open class LabeledBadge : LinearContainer() {
         set(value) {
             if (field == value) return
             field = value
-            restyle()
+            theme.reapply()
         }
 
     /**
@@ -108,7 +108,7 @@ open class LabeledBadge : LinearContainer() {
         set(value) {
             if (field == value) return
             field = value
-            restyle()
+            theme.reapply()
         }
 
 

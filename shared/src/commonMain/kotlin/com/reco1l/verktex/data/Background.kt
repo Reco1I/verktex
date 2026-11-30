@@ -65,9 +65,7 @@ sealed class Background : ThemeDependent<Background> {
 
     internal open fun calculateTransformations() {}
 
-    internal open fun restyle() {}
-
-    internal open fun applyTheme() {}
+    internal open fun reapplyTheme() {}
 
 
     /**
@@ -228,9 +226,7 @@ sealed class Background : ThemeDependent<Background> {
 
         override fun calculateTransformations() = component.calculateTransformations()
 
-        override fun restyle() = component.restyle()
-
-        override fun applyTheme() = component.applyTheme()
+        override fun reapplyTheme() = component.theme.reapply()
 
         override fun equals(other: Any?) = this === other || other is Component && component === other.component
 

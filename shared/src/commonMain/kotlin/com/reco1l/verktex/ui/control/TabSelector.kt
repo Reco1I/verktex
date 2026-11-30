@@ -44,7 +44,7 @@ class TabSelector : Container() {
             val wasSelected = field != null
             field = value
             // The selected tab's content is drawn over the indicator, in the color made for it.
-            buttonsContainer.forEach { it.restyle() }
+            buttonsContainer.forEach { it.theme.reapply() }
             if (wasSelected != (value != null)) {
                 onSelectionChanged(value != null)
             }

@@ -1,12 +1,24 @@
 package com.reco1l.verktex.ui
 
 import com.reco1l.verktex.Verktex
+import com.reco1l.verktex.ui.container.Container
 
 /**
  * The theme of a [Component] ([Component.theme]): the one it overrides for itself and its children, the
  * one it resolves its [themed] values with, and what is applied again when it changes.
+ *
+ * A change of [Verktex.theme] or of what themed sizes depend on (the font scale, the density) is
+ * applied on the component's next update, as locale bindings are ([LocaleScope]), so components out of
+ * the tree catch up once they're updated again. A change of [override], or attaching the component
+ * under another theme, is applied right away to the component and its children.
  */
-class ThemeScope internal constructor(private val owner: Component) {
+class ThemeScope internal constructor(
+    private val owner: Component,
+) : BindingScope<ThemeBinding>(
+    // Verktex.themeVersion isn't otherwise read while constructing, since components are also
+    // constructed while Verktex is: an Int field reads 0 until it's initialized.
+    Verktex.themeVersion
+) {
 
     /**
      * The theme of the component and its children, or null to use the one of its parent.
@@ -18,7 +30,7 @@ class ThemeScope internal constructor(private val owner: Component) {
         set(value) {
             if (field != value) {
                 field = value
-                owner.applyTheme()
+                reapply()
             }
         }
 
@@ -28,9 +40,6 @@ class ThemeScope internal constructor(private val owner: Component) {
      */
     val resolved: Theme
         get() = override ?: owner.parent?.theme?.resolved ?: Verktex.theme
-
-    // The bindings of the component, see setBinding().
-    private var bindings: LinkedHashMap<Any, ThemeBinding>? = null
 
     // The theme the bindings were last applied with, null for the global theme, which values assigned
     // while constructing resolve with since the component has no parent yet. It's not read here since
@@ -57,28 +66,32 @@ class ThemeScope internal constructor(private val owner: Component) {
     }
 
     /**
-     * Removes the binding added with [bind] with the given [key], keeping its last value.
+     * Resolves the [themed] values of the component and its children again right away, for when they
+     * depend on a state that changed (e.g. the variant of a button) or their theme did (its [override],
+     * or the one it's attached under). Components whose theme changed are told with
+     * [Component.onThemeChanged]. A change of [Verktex.theme] is applied on the next update instead.
      */
-    fun unbind(key: Any) {
-        setBinding(key, null)
-    }
-
-    internal fun setBinding(key: Any, binding: ThemeBinding?) {
-        if (binding == null) {
-            bindings?.remove(key)
-            return
+    fun reapply() {
+        val apply = { component: Component ->
+            component.theme.applyBindings()
+            component.attachedBackground.reapplyTheme()
         }
-        val bindings = bindings ?: LinkedHashMap<Any, ThemeBinding>().also { bindings = it }
-        bindings[key] = binding
+        if (owner is Container) owner.propagate(apply) else apply(owner)
     }
 
-    /**
-     * Applies the bindings again with the current theme.
-     */
-    internal fun applyBindings() {
+    override val currentVersion: Int
+        get() = Verktex.themeVersion
+
+    // Tells the component when the theme it applied changed: another version of the global one, or
+    // another theme, e.g. after its override changed. Reapplying the same one doesn't.
+    override fun applyAll(bindings: List<ThemeBinding>, versionChanged: Boolean) {
         val theme = resolved
+        val themeChanged = versionChanged || (bound ?: Verktex.theme) !== theme
         bound = theme
-        // Bindings may assign themeable properties, which register or remove bindings.
-        bindings?.values?.toList()?.forEach { it.apply(theme) }
+        bindings.forEach { it.apply(theme) }
+
+        if (themeChanged) {
+            owner.onThemeChanged()
+        }
     }
 }

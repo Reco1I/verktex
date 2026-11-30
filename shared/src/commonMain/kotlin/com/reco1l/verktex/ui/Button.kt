@@ -26,7 +26,7 @@ open class Button : ClickableContainer() {
         set(value) {
             if (field != value) {
                 field = value
-                restyle()
+                theme.reapply()
             }
         }
 
@@ -34,7 +34,7 @@ open class Button : ClickableContainer() {
         set(value) {
             if (field != value) {
                 field = value
-                restyle()
+                theme.reapply()
             }
         }
 
@@ -55,7 +55,7 @@ open class Button : ClickableContainer() {
         set(value) {
             if (field != value) {
                 field = value
-                restyle()
+                theme.reapply()
             }
         }
 

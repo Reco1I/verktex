@@ -49,7 +49,7 @@ open class Text : Canvas() {
         set(value) {
             if (value is Localized) {
                 localizedText = value
-                bindLocale(TextLocaleBinding) { setPlainText(value.toString()) }
+                locale.bind(TextLocaleBinding) { setPlainText(value.toString()) }
             } else {
                 clearLocalizedText()
                 setPlainText(value.toString())
@@ -88,7 +88,7 @@ open class Text : Canvas() {
     private fun clearLocalizedText() {
         if (localizedText != null) {
             localizedText = null
-            unbindLocale(TextLocaleBinding)
+            locale.unbind(TextLocaleBinding)
         }
     }
 

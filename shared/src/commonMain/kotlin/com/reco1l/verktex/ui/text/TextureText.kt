@@ -47,11 +47,11 @@ open class TextureText(private val references: Map<Char, TextureReference?>) : C
         set(value) {
             if (value is Localized) {
                 localizedText = value
-                bindLocale(this) { setDisplayedText(value.toString()) }
+                locale.bind(this) { setDisplayedText(value.toString()) }
             } else {
                 if (localizedText != null) {
                     localizedText = null
-                    unbindLocale(this)
+                    locale.unbind(this)
                 }
                 setDisplayedText(value.toString())
             }

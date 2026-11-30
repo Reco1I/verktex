@@ -1,5 +1,6 @@
 package com.reco1l.verktex
 
+import kotlin.concurrent.Volatile
 import kotlin.jvm.JvmStatic
 import kotlin.time.Duration.Companion.seconds
 import com.reco1l.verktex.time.monotonicNanos
@@ -206,6 +207,15 @@ object Verktex {
     @JvmStatic
     var sceneHost: SceneHost? = null
 
+
+    /**
+     * Increased whenever the themed values of the components could resolve differently: the [theme],
+     * the [fontScale] or the density changed. Components apply their theme again on their next update
+     * when it differs from the version they applied it with, see [ThemeScope].
+     */
+    @Volatile
+    var themeVersion = 0
+        private set
 
     /**
      * The theme used for UI components. This defines the visual style and appearance of the UI elements.
@@ -720,14 +730,12 @@ object Verktex {
 
 
     /**
-     * Resolves the themed values of every component again, e.g. after the theme or the size of a
-     * density independent pixel changed.
+     * Resolves the themed values of every component again on its next update, e.g. after the theme or
+     * the size of a density independent pixel changed.
      */
     @VerktexPlatformApi
-    fun onThemeChange() = treeLock.withLock {
-        for (root in sceneStack + listOf(backgroundContainer, overlayContainer, diagnosticsContainer)) {
-            root.applyTheme()
-        }
+    fun onThemeChange() {
+        themeVersion++
     }
 
     internal fun onInputEvent(event: InputEvent): Boolean {

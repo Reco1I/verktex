@@ -1,7 +1,6 @@
 package com.reco1l.verktex.ui
 
 import com.reco1l.verktex.PerformanceStats
-import com.reco1l.verktex.localization.Localization
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.ui.container.Container
 import com.reco1l.verktex.input.HoverEvent
@@ -45,6 +44,11 @@ abstract class Component {
      * properties register themselves while the component is constructed.
      */
     val theme = ThemeScope(this)
+
+    /**
+     * The values of this component that depend on the strings of the locale, see [LocaleScope].
+     */
+    val locale = LocaleScope()
 
     //region Size
 
@@ -534,7 +538,8 @@ abstract class Component {
     //region Background
 
     // The background as resolved, attached to this component as long as it's the background.
-    private var attachedBackground: Background = Background.None
+    internal var attachedBackground: Background = Background.None
+        private set
 
     /**
      * What this component is filled with behind its content, a color, a texture, a component
@@ -567,75 +572,11 @@ abstract class Component {
     }
 
     /**
-     * Resolves the [themed] values of this component and its children again, for when they depend
-     * on a state that changed, e.g. the variant of a button.
-     */
-    fun restyle() {
-        val apply = { component: Component ->
-            component.theme.applyBindings()
-            component.attachedBackground.restyle()
-            Unit
-        }
-        if (this is Container) propagate(apply) else apply(this)
-    }
-
-    /**
-     * Resolves the [themed] values of this component and its children again, after their theme
-     * changed.
-     */
-    internal fun applyTheme() {
-        val apply = { component: Component ->
-            component.theme.applyBindings()
-            component.onThemeChanged()
-            component.attachedBackground.applyTheme()
-            Unit
-        }
-        if (this is Container) propagate(apply) else apply(this)
-    }
-
-    /**
      * Called when the theme or the font scale changed, after the [themed] values were resolved
      * again. Cached values depending on them must be invalidated here.
      */
     open fun onThemeChanged() {
         invalidateMeasure()
-    }
-
-    //endregion
-
-    //region Localization
-
-    private var localeBindings: LinkedHashMap<Any, () -> Unit>? = null
-
-    // The Localization.version the locale bindings were last applied with.
-    private var boundLocaleVersion = -1
-
-    /**
-     * Calls [apply] now, and again when the strings of [Localization] change (e.g. the locale), for
-     * values that depend on them, such as a [com.reco1l.verktex.localization.LocalizedString]. It's
-     * applied on the next update after the change, so components out of the tree catch up once
-     * they're back. Binding with the same [key] again replaces the previous binding.
-     */
-    fun bindLocale(key: Any, apply: () -> Unit) {
-        val bindings = localeBindings ?: LinkedHashMap<Any, () -> Unit>().also { localeBindings = it }
-        bindings[key] = apply
-        apply()
-    }
-
-    /**
-     * Removes the binding added with [bindLocale] with the given [key], keeping its last value.
-     */
-    fun unbindLocale(key: Any) {
-        localeBindings?.remove(key)
-    }
-
-    private fun applyLocaleBindings() {
-        val bindings = localeBindings ?: return
-        val version = Localization.version
-        if (boundLocaleVersion == version) return
-
-        boundLocaleVersion = version
-        bindings.values.toList().forEach { it() }
     }
 
     //endregion
@@ -659,7 +600,7 @@ abstract class Component {
             // Themed values are resolved on construction, before the component has a parent. If
             // it's attached under a different theme they must be resolved again with it.
             if (value != null && theme.isStale) {
-                applyTheme()
+                theme.reapply()
             }
         }
 
@@ -1273,7 +1214,8 @@ abstract class Component {
 
     private fun updateSelf(clock: FrameClock) {
         timing.engineTime = clock.time
-        applyLocaleBindings()
+        theme.applyIfChanged()
+        locale.applyIfChanged()
         (this as? Interactive)?.interaction?.update()
         transforms?.update(this, clock.elapsedFrameTime)
         choreography?.update(timing.time)
