@@ -1,7 +1,8 @@
 package com.reco1l.verktex.ui
 
 import kotlin.jvm.JvmOverloads
-import com.reco1l.verktex.data.Color4
+import com.reco1l.verktex.data.Color3
+import com.reco1l.verktex.data.Colors
 import com.reco1l.verktex.data.px
 import com.reco1l.verktex.math.ColorInterpolation
 import com.reco1l.verktex.math.Easing
@@ -59,7 +60,7 @@ class Choreography internal constructor(private val target: Component) {
     // The value each property ends at after the steps added so far, for the next step to start from.
     private val hasLastValue = BooleanArray(Property.entries.size)
     private val lastValues = FloatArray(Property.entries.size)
-    private var lastColor = Color4.White
+    private var lastColor = Colors.White
 
 
     //region Building
@@ -198,10 +199,10 @@ class Choreography internal constructor(private val target: Component) {
     }
 
     /**
-     * Changes the RGB channels of the color, leaving the alpha to [fadeTo].
+     * Changes the target's [Component.color]. Its alpha is changed by [fadeTo].
      */
     @JvmOverloads
-    fun colorTo(color: Color4, duration: Float = 0f, easing: Easing = Easing.None): Choreography {
+    fun colorTo(color: Color3, duration: Float = 0f, easing: Easing = Easing.None): Choreography {
         val step = obtainStep(Property.Color, duration, easing)
         val index = Property.Color.ordinal
 
@@ -215,7 +216,7 @@ class Choreography internal constructor(private val target: Component) {
 
     @JvmOverloads
     fun colorTo(red: Float, green: Float, blue: Float, duration: Float = 0f, easing: Easing = Easing.None) =
-        colorTo(Color4(red, green, blue), duration, easing)
+        colorTo(Color3(red, green, blue), duration, easing)
 
     /**
      * Calls [callback] once when time reaches the end of the steps added since the last [at]. It isn't called again if time
@@ -327,8 +328,8 @@ class Choreography internal constructor(private val target: Component) {
         var easing = Easing.None
         var from = 0f
         var to = 0f
-        var fromColor = Color4.White
-        var toColor = Color4.White
+        var fromColor = Colors.White
+        var toColor = Colors.White
 
         fun apply(target: Component, time: Float) {
             val progress = when {
@@ -354,7 +355,7 @@ class Choreography internal constructor(private val target: Component) {
                 Property.Rotation -> target.rotationZ = value
                 Property.TranslationX -> target.translationX = value.px
                 Property.TranslationY -> target.translationY = value.px
-                Property.Color -> target.color = ColorInterpolation.colorAt(progress, fromColor, toColor, 0f, 1f).alpha(target.alpha)
+                Property.Color -> target.color = ColorInterpolation.colorAt(progress, fromColor, toColor, 0f, 1f)
             }
         }
     }
@@ -419,7 +420,8 @@ fun Component.latestChoreographyEndTime(): Float {
  */
 fun Component.resetAnimatedState() {
     clearAnimations()
-    color = com.reco1l.verktex.data.Color4.White
+    color = Colors.White
+    alpha = 1f
     scaleX = 1f
     scaleY = 1f
     rotationZ = 0f

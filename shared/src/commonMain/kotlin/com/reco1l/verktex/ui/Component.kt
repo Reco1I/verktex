@@ -5,7 +5,9 @@ import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.ui.container.Container
 import com.reco1l.verktex.input.HoverEvent
 import com.reco1l.verktex.input.InputEvent
+import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.data.Color4
+import com.reco1l.verktex.data.Colors
 import com.reco1l.verktex.data.Shadow
 import com.reco1l.verktex.data.Background
 import com.reco1l.verktex.data.Border
@@ -476,12 +478,11 @@ abstract class Component {
 
     //region Appearance
 
-    private val colorProperty = themeable(Color4.White)
-
     /**
-     * The color of the component boxed in a [Color4] object.
+     * The color of the component, without an alpha: its opacity is [alpha], so changing one never
+     * changes the other.
      */
-    var color: Color4 by colorProperty
+    var color: Color3 by themeable(Colors.White)
 
     /**
      * When true, this component's RGB is multiplied into its descendants' colours (the alpha always is).
@@ -490,31 +491,40 @@ abstract class Component {
      */
     var tintChildren: Boolean = true
 
-    /**
-     * The [color] without its alpha, used to draw the component's own content. The alpha is
-     * already applied to everything the component draws through the renderer's color stack.
-     */
-    protected val contentColor
-        get() = color.alpha(1f)
+    private var contentColorSource: Color3? = null
+    private var contentColorCache = Color4.White
 
     /**
-     * The alpha component of the compoent's color.
+     * The [color] as an opaque [Color4], used to draw the component's own content. The [alpha] is
+     * already applied to everything the component draws through the renderer's alpha stack.
      */
-    var alpha
-        get() = color.alpha
-        set(value) { color = colorProperty.raw.alpha(value) }
+    protected val contentColor: Color4
+        get() {
+            val color = color
+            if (color !== contentColorSource) {
+                contentColorSource = color
+                contentColorCache = Color4(color.red, color.green, color.blue, 1f)
+            }
+            return contentColorCache
+        }
+
+    /**
+     * The opacity of the component, from 0 to 1, multiplied into everything it and its children
+     * draw.
+     */
+    var alpha = 1f
+
+    /**
+     * Sets the [color]'s channels, from 0 to 1.
+     */
+    fun setColor(red: Float, green: Float, blue: Float) {
+        color = Color3(red, green, blue)
+    }
 
     /**
      * Determines how the component should be clipped.
      */
     var clipping: ClipMode = ClipMode.Disabled
-
-    /**
-     * Sets the color channels, leaving the alpha as it is.
-     */
-    fun setColor(red: Float, green: Float, blue: Float) {
-        color = Color4(red, green, blue, alpha)
-    }
 
     /**
      * The border drawn along the inner edge of this component. Null for none.
@@ -923,12 +933,12 @@ abstract class Component {
         // The alpha is multiplied into everything drawn below, so a transparent component and its
         // children change no pixel but would still be filled and blended, e.g. a faded out
         // fullscreen sprite. The transformations above are kept current for hit testing.
-        if (renderer.currentAlpha * color.alpha <= 0f && !drawsWhenTransparent) {
+        if (renderer.currentAlpha * alpha <= 0f && !drawsWhenTransparent) {
             return
         }
 
         renderer.pushMatrix(localToSceneMatrix)
-        renderer.pushColor(color)
+        renderer.pushAlpha(alpha)
 
         val radius = radius
         val shadow = shadow
@@ -1019,7 +1029,7 @@ abstract class Component {
             renderer.popScissor()
         }
 
-        renderer.popColor()
+        renderer.popAlpha()
         renderer.popMatrix()
     }
 

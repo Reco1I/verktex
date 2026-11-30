@@ -191,7 +191,8 @@ open class TextInput(initialValue: String = "") : Control<String>(initialValue),
         // Its color is animated when the focus changes.
         border = Border(1.5f.dip, borderTargetColor(theme.resolved))
 
-        placeholderText.color = themed { palette.accent.alpha(0.5f) }
+        placeholderText.color = themed { palette.accent }
+        placeholderText.alpha = 0.5f
         caret.color = themed { palette.accent }
         leadingIconComponent.color = themed { palette.accent }
         trailingIconComponent.color = themed { palette.accent }
@@ -240,7 +241,7 @@ open class TextInput(initialValue: String = "") : Control<String>(initialValue),
     //region Update
 
     private fun borderTargetColor(theme: Theme) =
-        if (isFocused) theme.palette.accent else theme.palette.accent.alpha(0f)
+        theme.palette.accent.alpha(if (isFocused) 1f else 0f)
 
     /**
      * The layer highlighting the field while hovered or pressed.

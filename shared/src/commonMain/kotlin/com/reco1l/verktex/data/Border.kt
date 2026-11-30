@@ -52,6 +52,11 @@ open class Border(
 
 ) : ThemeDependent<Border> {
 
+    /**
+     * An opaque border of [color] on every side, which stays [themed] if it is.
+     */
+    constructor(width: Dimension.Fixed, color: Color3) : this(width, color.alpha(1f))
+
 
     /**
      * The color of the border, the one of the top side.

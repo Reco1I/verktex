@@ -1,6 +1,6 @@
 package com.reco1l.verktex.ui
 
-import com.reco1l.verktex.data.Color4
+import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.ui.container.Container
 
@@ -96,15 +96,15 @@ class Proxy(target: Component? = null) : Component() {
 
         target.validateTransformationChain()
 
-        renderer.pushColor(Color4(1f, 1f, 1f, alpha))
-        renderer.pushTint(Color4(red, green, blue, 1f))
+        renderer.pushAlpha(alpha)
+        renderer.pushTint(Color3(red, green, blue))
         target.isDrawingThroughProxy = true
         try {
             target.draw(renderer)
         } finally {
             target.isDrawingThroughProxy = false
             renderer.popTint()
-            renderer.popColor()
+            renderer.popAlpha()
         }
     }
 }

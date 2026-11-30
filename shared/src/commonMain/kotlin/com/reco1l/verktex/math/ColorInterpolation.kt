@@ -1,5 +1,6 @@
 package com.reco1l.verktex.math
 
+import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.data.Color4
 
 /**
@@ -40,4 +41,32 @@ object ColorInterpolation {
         ).toSRGB()
     }
 
+    /**
+     * Interpolates between two sRGB colors without alpha in a linear (gamma-correct) RGB space, see the
+     * [Color4] overload.
+     */
+    fun colorAt(time: Float, startColour: Color3, endColour: Color3, startTime: Float, endTime: Float, easing: Easing = Easing.None): Color3 {
+
+        if (startColour == endColour) {
+            return startColour
+        }
+
+        val current = time - startTime
+        val duration = endTime - startTime
+
+        if (duration == 0f || current == 0f) {
+            return startColour
+        }
+
+        val t = easing.interpolate(current / duration).coerceIn(0f, 1f)
+
+        val start = startColour.toLinear()
+        val end = endColour.toLinear()
+
+        return Color3(
+            start.red + t * (end.red - start.red),
+            start.green + t * (end.green - start.green),
+            start.blue + t * (end.blue - start.blue),
+        ).toSRGB()
+    }
 }

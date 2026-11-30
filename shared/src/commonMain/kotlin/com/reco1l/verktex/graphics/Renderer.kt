@@ -5,6 +5,7 @@ import com.reco1l.verktex.ui.text.codePointAt
 import com.reco1l.verktex.time.monotonicNanos
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.atomicfu.locks.SynchronizedObject
+import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.data.Color4
 import com.reco1l.verktex.data.Mat2
 import com.reco1l.verktex.data.Vec2
@@ -79,7 +80,7 @@ abstract class Renderer {
     //region Stacks
     private val matrixStack = ArrayDeque<Mat2>()
 
-    // The alpha pushed by pushColor at each level, multiplied with the parent ones. Plain floats so
+    // The alpha pushed by pushAlpha at each level, multiplied with the parent ones. Plain floats so
     // that drawing a component doesn't allocate.
     private var alphaStack = FloatArray(16)
     private var alphaDepth = 0
@@ -305,35 +306,35 @@ abstract class Renderer {
     }
 
     /**
-     * Pushes a color onto the color stack. Its alpha is multiplied into subsequent colors, its RGB
-     * is not, see [pushTint] for that.
-     */
-    /**
-     * The alpha the pushed colors multiply everything drawn by.
+     * The alpha the pushed alphas multiply everything drawn by.
      */
     val currentAlpha: Float
         get() = if (alphaDepth > 0) alphaStack[alphaDepth - 1] else 1f
 
-    fun pushColor(color: Color4) {
+    /**
+     * Pushes an alpha onto the alpha stack: it's multiplied into the alpha of everything drawn until
+     * the matching [popAlpha], on top of the alphas already pushed. See [pushTint] for the RGB.
+     */
+    fun pushAlpha(alpha: Float) {
         if (alphaDepth == alphaStack.size) {
             alphaStack = alphaStack.copyOf(alphaDepth * 2)
         }
-        alphaStack[alphaDepth] = (color.alpha * currentAlpha).coerceIn(0f, 1f)
+        alphaStack[alphaDepth] = (alpha * currentAlpha).coerceIn(0f, 1f)
         alphaDepth++
     }
 
     /**
-     * Pops the last color pushed with [pushColor].
+     * Pops the last alpha pushed with [pushAlpha].
      */
-    fun popColor() {
+    fun popAlpha() {
         if (alphaDepth > 0) alphaDepth--
     }
 
     /**
-     * Pushes a tint onto the tint stack: the RGB of [color] (its alpha is ignored) is multiplied
+     * Pushes a tint onto the tint stack: the RGB of [color] is multiplied
      * into the RGB of everything drawn until the matching [popTint], on top of the tints already pushed.
      */
-    fun pushTint(color: Color4) {
+    fun pushTint(color: Color3) {
         if (tintDepth * 3 == tintStack.size) {
             tintStack = tintStack.copyOf(tintStack.size * 2)
         }

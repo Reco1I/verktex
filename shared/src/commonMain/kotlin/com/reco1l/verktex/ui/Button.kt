@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui
 
+import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.ui.container.ClickableContainer
 import com.reco1l.verktex.data.Background
@@ -67,13 +68,13 @@ open class Button : ClickableContainer() {
         scaleOrigin = Anchor.Center
 
         background = themed {
-            Background.Color(when {
-                isSelected -> palette.controlActiveBackground
-                variant == Variant.Solid -> palette.buttonBackgroundSolid
-                variant == Variant.Soft -> palette.buttonBackgroundSoft
-                variant == Variant.Surface -> palette.buttonBackgroundSurface
-                else -> Color4.Transparent
-            })
+            when {
+                isSelected -> Background.Color(palette.controlActiveBackground)
+                variant == Variant.Solid -> Background.Color(palette.buttonBackgroundSolid)
+                variant == Variant.Soft -> Background.Color(palette.buttonBackgroundSoft)
+                variant == Variant.Surface -> Background.Color(palette.buttonBackgroundSurface)
+                else -> Background.Color(Color4.Transparent)
+            }
         }
 
         height = themed { buttonStyle[density].height }
@@ -121,7 +122,7 @@ open class Button : ClickableContainer() {
      * [Button] colors itself, e.g. with this color. [TextButton] and [IconButton] set their [color]
      * to it instead, tinting their white text or icon, so `color` changes their content's color.
      */
-    open val highlightColor: Color4
+    open val highlightColor: Color3
         get() = theme.resolved.palette.let { if (variant == Variant.Solid) it.contentOnSolid else it.accent }
 
     override fun drawOverBackground(renderer: Renderer) {

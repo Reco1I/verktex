@@ -1,5 +1,7 @@
 package com.reco1l.verktex.testing
 
+import com.reco1l.verktex.data.Color3
+import com.reco1l.verktex.data.Colors
 import com.reco1l.verktex.BuiltIn
 import com.reco1l.verktex.data.Background
 import com.reco1l.verktex.Logger
@@ -183,7 +185,8 @@ class UITestScene(
                         text {
                             text = suite.name
                             fontSettings = flatTheme.typography.caption
-                            color = themed { palette.accent.alpha(0.9f) }
+                            color = themed { palette.accent }
+                            alpha = 0.9f
                             padding = Padding(8f.dip, 12f.dip, 8f.dip, 4f.dip)
                         }
 
@@ -358,7 +361,8 @@ class UITestScene(
                         origin = Anchor.BottomLeft
                         padding = Padding(12f.dip, 6f.dip)
                         fontSettings = flatTheme.typography.caption
-                        color = Color4(1f, 1f, 1f, 0.7f)
+                        color = Color3(1f, 1f, 1f)
+                        alpha = 0.7f
                         text = " "
                     }
                 }
@@ -485,7 +489,7 @@ class UITestScene(
             text {
                 width = fill()
                 padding = Padding(16f.dip)
-                color = Color4.Red400
+                color = Colors.Red400
                 text = e.stackTraceToString().take(4000)
             }
         }

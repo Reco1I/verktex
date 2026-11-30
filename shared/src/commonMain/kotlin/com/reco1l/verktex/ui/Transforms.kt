@@ -1,7 +1,9 @@
 package com.reco1l.verktex.ui
 
 import kotlin.jvm.JvmOverloads
+import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.data.Color4
+import com.reco1l.verktex.data.Colors
 import com.reco1l.verktex.data.px
 import com.reco1l.verktex.math.ColorInterpolation
 import com.reco1l.verktex.math.Easing
@@ -67,13 +69,15 @@ class Transform internal constructor(
     private val endY: Float = 0f,
     private val endColor: Color4 = Color4.White,
     private val floatProperty: AnimatableFloat? = null,
-    private val colorProperty: AnimatableColor? = null
+    private val colorProperty: AnimatableColor? = null,
+    private val endRGB: Color3 = Colors.White,
 ) {
 
     private var hasStarted = false
     private var startX = 0f
     private var startY = 0f
     private var startColor = Color4.White
+    private var startRGB = Colors.White
 
     internal var onFinished: OnTransformFinished? = null
         private set
@@ -150,8 +154,7 @@ class Transform internal constructor(
                 target.translationX = lerp(startX, endX, progress).px
                 target.translationY = lerp(startY, endY, progress).px
             }
-            // Only the RGB channels are animated so it can run alongside an alpha transform.
-            Kind.Color -> target.color = ColorInterpolation.colorAt(progress, startColor, endColor, 0f, 1f).alpha(target.alpha)
+            Kind.Color -> target.color = ColorInterpolation.colorAt(progress, startRGB, endRGB, 0f, 1f)
             Kind.CustomFloat -> floatProperty!!.value = lerp(startX, endX, progress)
             Kind.CustomColor -> colorProperty!!.value = ColorInterpolation.colorAt(progress, startColor, endColor, 0f, 1f)
         }
@@ -187,7 +190,7 @@ class Transform internal constructor(
                 startX = target.translationX.resolve(target.bounds.width)
                 startY = target.translationY.resolve(target.bounds.height)
             }
-            Kind.Color -> startColor = target.color
+            Kind.Color -> startRGB = target.color
             Kind.CustomFloat -> startX = floatProperty!!.value
             Kind.CustomColor -> startColor = colorProperty!!.value
         }
@@ -369,9 +372,10 @@ class TransformSequence internal constructor(private val target: Component, priv
         y: Float = 0f,
         color: Color4 = Color4.White,
         floatProperty: AnimatableFloat? = null,
-        colorProperty: AnimatableColor? = null
+        colorProperty: AnimatableColor? = null,
+        rgb: Color3 = Colors.White,
     ): TransformSequence {
-        val transform = Transform(target, kind, cursor, duration, easing, x, y, color, floatProperty, colorProperty)
+        val transform = Transform(target, kind, cursor, duration, easing, x, y, color, floatProperty, colorProperty, rgb)
         target.transformTracker().add(transform)
 
         val currentLast = last
@@ -410,8 +414,8 @@ class TransformSequence internal constructor(private val target: Component, priv
     fun rotateTo(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
         add(Transform.Kind.Rotation, duration, easing, value)
 
-    fun colorTo(color: Color4, duration: Float = 0f, easing: Easing = Easing.None) =
-        add(Transform.Kind.Color, duration, easing, color = color)
+    fun colorTo(color: Color3, duration: Float = 0f, easing: Easing = Easing.None) =
+        add(Transform.Kind.Color, duration, easing, rgb = color)
 
     fun animate(property: AnimatableFloat, value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
         add(Transform.Kind.CustomFloat, duration, easing, value, floatProperty = property)
@@ -457,10 +461,11 @@ private fun Component.addTransform(
     y: Float = 0f,
     color: Color4 = Color4.White,
     floatProperty: AnimatableFloat? = null,
-    colorProperty: AnimatableColor? = null
+    colorProperty: AnimatableColor? = null,
+    rgb: Color3 = Colors.White,
 ): Transform {
     val tracker = transformTracker()
-    return tracker.add(Transform(this, kind, tracker.currentTime(this), duration, easing, x, y, color, floatProperty, colorProperty))
+    return tracker.add(Transform(this, kind, tracker.currentTime(this), duration, easing, x, y, color, floatProperty, colorProperty, rgb))
 }
 
 /**
@@ -545,11 +550,11 @@ fun Component.rotateTo(value: Float, duration: Float = 0f, easing: Easing = Easi
     addTransform(Transform.Kind.Rotation, duration, easing, value)
 
 /**
- * Animates the RGB channels of [Component.color] to [color], in seconds.
+ * Animates [Component.color] to [color], in seconds. Its [Component.alpha] is animated by [fadeTo].
  */
 @JvmOverloads
-fun Component.colorTo(color: Color4, duration: Float = 0f, easing: Easing = Easing.None) =
-    addTransform(Transform.Kind.Color, duration, easing, color = color)
+fun Component.colorTo(color: Color3, duration: Float = 0f, easing: Easing = Easing.None) =
+    addTransform(Transform.Kind.Color, duration, easing, rgb = color)
 
 /**
  * Animates a [property] that isn't one of the component's own to [value], in seconds, on the clock of this component.

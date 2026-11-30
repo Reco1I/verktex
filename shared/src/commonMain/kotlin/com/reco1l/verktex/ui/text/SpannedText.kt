@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui.text
 
+import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.BuiltIn
 import com.reco1l.verktex.data.Color4
 import com.reco1l.verktex.data.Dimension
@@ -232,6 +233,8 @@ class SpannedTextBuilder {
     }
 
     inline fun color(color: Color4, block: SpannedTextBuilder.() -> Unit) = style(SpanStyle(color = color), block)
+
+    inline fun color(color: Color3, block: SpannedTextBuilder.() -> Unit) = color(color.alpha(1f), block)
 
     inline fun background(color: Color4, block: SpannedTextBuilder.() -> Unit) = style(SpanStyle(backgroundColor = color), block)
 

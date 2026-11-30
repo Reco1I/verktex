@@ -1,9 +1,10 @@
 package com.reco1l.verktex.ui.control
 
+import com.reco1l.verktex.data.Color3
+import com.reco1l.verktex.data.Colors
 import com.reco1l.verktex.ui.FAIcon
 import com.reco1l.verktex.ui.Icon
 import com.reco1l.verktex.ui.TextButton
-import com.reco1l.verktex.data.Color4
 import com.reco1l.verktex.data.Anchor
 import com.reco1l.verktex.data.Padding
 import com.reco1l.verktex.data.dip
@@ -42,8 +43,8 @@ open class Select<T : Any>(initialValues: List<T> = emptyList()) : Control<List<
         anchor = Anchor.CenterRight
         origin = Anchor.CenterRight
 
-        // Already thinted by the button
-        color = Color4.White
+        // Already tinted by the button
+        color = Colors.White
     }
 
     /**
@@ -185,7 +186,7 @@ open class Select<T : Any>(initialValues: List<T> = emptyList()) : Control<List<
         /**
          * The color of the option text and icons.
          */
-        val color: Color4? = null,
+        val color: Color3? = null,
 
         /**
          * An optional icon displayed before the text.

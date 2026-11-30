@@ -1,10 +1,10 @@
 package com.reco1l.verktex.testing
 
+import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.Logger
 import com.reco1l.verktex.SceneHost
 import com.reco1l.verktex.Verktex
 import com.reco1l.verktex.data.Axis
-import com.reco1l.verktex.data.Color4
 import com.reco1l.verktex.data.Padding
 import com.reco1l.verktex.data.Vec4
 import com.reco1l.verktex.data.dip
@@ -219,7 +219,8 @@ inline fun Container.section(title: String, block: LinearContainer.() -> Unit) =
     text {
         text = title
         fontSize = Verktex.theme.typography.caption.size
-        color = Color4(1f, 1f, 1f, 0.6f)
+        color = Color3(1f, 1f, 1f)
+        alpha = 0.6f
     }
 
     linearContainer {

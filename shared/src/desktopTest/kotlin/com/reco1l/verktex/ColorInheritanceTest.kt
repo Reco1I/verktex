@@ -1,5 +1,6 @@
 package com.reco1l.verktex
 
+import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.data.Color4
 import com.reco1l.verktex.data.Vec2
 import com.reco1l.verktex.data.Vec4
@@ -56,7 +57,7 @@ class ColorInheritanceTest {
     @Test
     fun tintChildrenMultipliesRgb() {
         val renderer = FakeRenderer()
-        renderer.pushTint(Color4(0.5f, 0.5f, 1f, 1f))
+        renderer.pushTint(Color3(0.5f, 0.5f, 1f))
 
         assertEquals(Color4(0.5f, 0.5f, 1f, 1f), renderer.transformColor(Color4.White))
     }
@@ -64,7 +65,7 @@ class ColorInheritanceTest {
     @Test
     fun untintedPushKeepsRgb() {
         val renderer = FakeRenderer()
-        renderer.pushColor(Color4(0.5f, 0.5f, 1f, 0.5f))
+        renderer.pushAlpha(0.5f)
 
         assertEquals(Color4(1f, 1f, 1f, 0.5f), renderer.transformColor(Color4.White))
     }
@@ -72,8 +73,8 @@ class ColorInheritanceTest {
     @Test
     fun tintStacksAndPops() {
         val renderer = FakeRenderer()
-        renderer.pushTint(Color4(0.5f, 1f, 1f, 1f))
-        renderer.pushTint(Color4(1f, 0.5f, 1f, 1f))
+        renderer.pushTint(Color3(0.5f, 1f, 1f))
+        renderer.pushTint(Color3(1f, 0.5f, 1f))
 
         val both = renderer.transformColor(Color4.White)
         assertEquals(0.5f, both.red, 0f)
@@ -108,7 +109,8 @@ class ColorInheritanceTest {
     fun tintingLeafDrawsItsOwnColourOnce() {
         val leaf = ProbeBox().apply {
             tintChildren = true
-            color = Color4(0.5f, 0.5f, 1f, 1f)
+            color = Color3(0.5f, 0.5f, 1f)
+            alpha = 1f
         }
 
         drawn(leaf)
@@ -121,7 +123,8 @@ class ColorInheritanceTest {
     fun tintingContainerDoesNotTintItself() {
         val container = ProbeContainer().apply {
             tintChildren = true
-            color = Color4(0.5f, 0.5f, 1f, 1f)
+            color = Color3(0.5f, 0.5f, 1f)
+            alpha = 1f
         }
 
         drawn(container)
@@ -134,7 +137,8 @@ class ColorInheritanceTest {
         val child = ProbeBox()
         val container = Container().apply {
             tintChildren = false
-            color = Color4(0.5f, 0.5f, 1f, 1f)
+            color = Color3(0.5f, 0.5f, 1f)
+            alpha = 1f
         }
         container += child
 
@@ -148,7 +152,8 @@ class ColorInheritanceTest {
         val renderer = FakeRenderer()
         val container = Container().apply {
             tintChildren = true
-            color = Color4(0.5f, 0.5f, 1f, 1f)
+            color = Color3(0.5f, 0.5f, 1f)
+            alpha = 1f
         }
         renderer.begin()
         container.draw(renderer)
@@ -163,7 +168,8 @@ class ColorInheritanceTest {
         val child = ProbeBox()
         val container = Container().apply {
             tintChildren = true
-            color = Color4(0.5f, 0.5f, 1f, 1f)
+            color = Color3(0.5f, 0.5f, 1f)
+            alpha = 1f
         }
         container += child
 

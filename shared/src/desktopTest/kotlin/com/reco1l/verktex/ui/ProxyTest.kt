@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui
 
+import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.data.Color4
 import com.reco1l.verktex.data.Vec2
 import com.reco1l.verktex.data.Vec4
@@ -95,7 +96,8 @@ class ProxyTest {
 
     @Test
     fun `Proxied component takes the alpha and tint of its ancestors`() {
-        owner.color = Color4(0.5f, 1f, 1f, 0.5f)
+        owner.color = Color3(0.5f, 1f, 1f)
+        owner.alpha = 0.5f
         layer.alpha = 0.5f
 
         draw(root)

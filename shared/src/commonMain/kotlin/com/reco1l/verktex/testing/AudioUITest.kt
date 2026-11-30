@@ -1,10 +1,10 @@
 package com.reco1l.verktex.testing
 
+import com.reco1l.verktex.data.Colors
 import com.reco1l.verktex.Platform
 import com.reco1l.verktex.Verktex
 import com.reco1l.verktex.audio.AudioPlayback
 import com.reco1l.verktex.audio.Sounds
-import com.reco1l.verktex.data.Color4
 import com.reco1l.verktex.data.dip
 import com.reco1l.verktex.math.toFixed
 import com.reco1l.verktex.ui.container.LinearContainer.Orientation
@@ -132,7 +132,7 @@ internal fun UITestStage.audioTest() {
                     bars += box {
                         width = 6f.dip
                         height = 1f.dip
-                        color = Color4.Blue400
+                        color = Colors.Blue400
                     }
                 }
             }

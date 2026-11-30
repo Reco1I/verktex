@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui
 
+import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.math.toFixed
 import com.reco1l.verktex.data.Background
 import com.reco1l.verktex.data.CornerRadius
@@ -135,7 +136,8 @@ class PerformanceOverlay : ClickableContainer() {
                     +Text().apply {
                         text = label
                         fontSize = 9f.dip
-                        color = GUIDE_COLOR
+                        color = GUIDE_COLOR.rgb
+                        alpha = GUIDE_COLOR.alpha
                         padding = Padding(3f.dip, 0f.dip)
                         radius = CornerRadius(3f.dip)
                         background = Background.Color(BACKGROUND_COLOR)
@@ -323,11 +325,11 @@ class PerformanceOverlay : ClickableContainer() {
 
         private val BACKGROUND_COLOR = Color4(0xCC11111B)
         private val GRAPH_BACKGROUND_COLOR = Color4(0x40000000)
-        private val SECONDARY_TEXT_COLOR = Color4(0xFFA6ADC8)
+        private val SECONDARY_TEXT_COLOR = Color3(0xA6ADC8)
         private val GUIDE_COLOR = Color4(0x80FFFFFF)
-        private val GOOD_COLOR = Color4(0xFFA6E3A1)
-        private val OK_COLOR = Color4(0xFFF9E2AF)
-        private val BAD_COLOR = Color4(0xFFF38BA8)
+        private val GOOD_COLOR = Color3(0xA6E3A1)
+        private val OK_COLOR = Color3(0xF9E2AF)
+        private val BAD_COLOR = Color3(0xF38BA8)
 
         // The time between two refreshes of the display, see PerformanceOverlay.onUpdate.
         private var displayFrameTime = 1000f / 60f

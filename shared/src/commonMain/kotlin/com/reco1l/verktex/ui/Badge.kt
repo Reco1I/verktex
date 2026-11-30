@@ -46,12 +46,12 @@ open class Badge : Text() {
         color = themed { if (variant == Variant.Solid) palette.contentOnSolid else palette.accent }
 
         background = themed {
-            Background.Color(when (variant) {
-                Variant.Solid -> palette.badgeBackgroundSolid
-                Variant.Soft -> palette.badgeBackgroundSoft
-                Variant.Surface -> palette.badgeBackgroundSurface
-                Variant.Outline -> Color4.Transparent
-            })
+            when (variant) {
+                Variant.Solid -> Background.Color(palette.badgeBackgroundSolid)
+                Variant.Soft -> Background.Color(palette.badgeBackgroundSoft)
+                Variant.Surface -> Background.Color(palette.badgeBackgroundSurface)
+                Variant.Outline -> Background.Color(Color4.Transparent)
+            }
         }
 
         fontSize = themed { badgeStyle[density].fontSize }

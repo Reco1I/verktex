@@ -1,6 +1,7 @@
 package com.reco1l.verktex.ui
 
-import com.reco1l.verktex.data.Color4
+import com.reco1l.verktex.data.Colors
+import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.data.px
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.time.FramedClock
@@ -86,13 +87,14 @@ class ChoreographyStatesTest {
     @Test
     fun `Resetting the animated state clears the animations and their values`() {
         val component = TestComponent().also { it.timing.source = time }
-        component.choreographAt(0f) { it.fadeTo(0.3f).scaleTo(2f).rotateTo(45f).moveTo(10f, 20f).colorTo(Color4(1f, 0f, 0f)) }
+        component.choreographAt(0f) { it.fadeTo(0.3f).scaleTo(2f).rotateTo(45f).moveTo(10f, 20f).colorTo(Color3(1f, 0f, 0f)) }
         component.update(frames)
 
         component.resetAnimatedState()
 
         assertEquals(Float.NEGATIVE_INFINITY, component.latestChoreographyEndTime(), 0f)
-        assertEquals(Color4.White, component.color)
+        assertEquals(Colors.White, component.color)
+        assertEquals(1f, component.alpha, 0f)
         assertEquals(1f, component.scaleX, 0f)
         assertEquals(1f, component.scaleY, 0f)
         assertEquals(0f, component.rotationZ, 0f)

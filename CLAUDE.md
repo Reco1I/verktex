@@ -111,6 +111,10 @@ includes this build the same tasks are `:verktex:<project>:<task>`.
 - On a clock that can jump (gameplay), reactions to a state or result are `ChoreographyTransitions`
   played into the choreography at a time (`docs/choreography.md`). A component drawn in another layer
   than its parent's is drawn through a `Proxy` (`docs/proxies.md`).
+- A component's color is a `Color3` (`Component.color`) and its opacity its own `alpha`, so changing
+  one never changes the other (`colorTo`/`fadeTo`). Colors with an opacity of their own (backgrounds,
+  borders, shadows, vertex colors) are `Color4`s; `Color3.alpha(a)` gives one and `Color4.rgb` takes
+  it back. The default palette is `Colors`, and `rgb()`/`oklch()` give `Color3`s.
 - Textures and shader outputs are premultiplied, see `docs/plans/texture-blending.md`.
 - Textures are kept in `TextureStore`s (`Textures.store(name)`, `Textures.default` when none is given), each
   with atlases of its own, so a store is unloaded at once by releasing them (`unloadAll()`); sounds likewise

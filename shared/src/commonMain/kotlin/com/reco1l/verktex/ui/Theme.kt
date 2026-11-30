@@ -1,6 +1,7 @@
 package com.reco1l.verktex.ui
 
 import com.reco1l.verktex.data.Border
+import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.data.Color4
 import com.reco1l.verktex.data.Dimension
 import com.reco1l.verktex.data.Padding
@@ -328,12 +329,12 @@ open class Theme(
     /**
      * A class that holds color palette information.
      *
-     * Every color is the accent [scaled][Color4.scale], its red, green and blue multiplied by a
+     * Every color is the accent [scaled][Color3.scale], its red, green and blue multiplied by a
      * factor, which keeps its hue and saturation. Components use these tokens instead of deriving
      * colors themselves, at most changing their alpha, so a theme decides them all.
      */
     open class ColorPalette(
-        val accent: Color4
+        val accent: Color3
     ) {
 
         //region Backgrounds, from the darkest
@@ -450,6 +451,6 @@ open class Theme(
         /**
          * The default accent color used in the theme.
          */
-        val DEFAULT_ACCENT_COLOR = Color4(0xFFC2CAFF)
+        val DEFAULT_ACCENT_COLOR = Color3(0xC2CAFF)
     }
 }

@@ -1,5 +1,7 @@
 package com.reco1l.verktex.ui
 
+import com.reco1l.verktex.data.Color3
+import com.reco1l.verktex.data.Colors
 import com.reco1l.verktex.Verktex
 import com.reco1l.verktex.data.Background
 import com.reco1l.verktex.data.Border
@@ -27,8 +29,8 @@ import org.junit.Test
  */
 class ThemedValuesTest {
 
-    private val redTheme = Theme(palette = Theme.ColorPalette(Color4.Red500), radius = breakpoints(4f))
-    private val blueTheme = Theme(palette = Theme.ColorPalette(Color4.Blue500), radius = breakpoints(8f))
+    private val redTheme = Theme(palette = Theme.ColorPalette(Colors.Red500), radius = breakpoints(4f))
+    private val blueTheme = Theme(palette = Theme.ColorPalette(Colors.Blue500), radius = breakpoints(8f))
 
     private lateinit var previousTheme: Theme
 
@@ -59,7 +61,7 @@ class ThemedValuesTest {
         box.color = themed { palette.accent }
         box.radius = themed { CornerRadius(radius.md) }
 
-        assertEquals(Color4.Red500, box.color)
+        assertEquals(Colors.Red500, box.color)
         assertEquals(CornerRadius(4f.px), box.radius)
     }
 
@@ -69,10 +71,10 @@ class ThemedValuesTest {
         box.color = themed { palette.accent }
 
         Verktex.theme = blueTheme
-        assertEquals(Color4.Red500, box.color)
+        assertEquals(Colors.Red500, box.color)
 
         box.updateOnce()
-        assertEquals(Color4.Blue500, box.color)
+        assertEquals(Colors.Blue500, box.color)
     }
 
     @Test
@@ -85,7 +87,7 @@ class ThemedValuesTest {
         Verktex.theme = blueTheme
         parent.updateOnce()
 
-        assertEquals(Color4.Blue500, box.color)
+        assertEquals(Colors.Blue500, box.color)
     }
 
     @Test
@@ -132,7 +134,7 @@ class ThemedValuesTest {
 
         Verktex.theme = blueTheme
         component.theme.reapply()
-        assertEquals(Color4.Blue500, box.color)
+        assertEquals(Colors.Blue500, box.color)
         assertEquals(1, changes)
 
         // Already applied.
@@ -206,11 +208,10 @@ class ThemedValuesTest {
     fun plainValuesReplaceTheBinding() {
         val box = Box().apply { theme.override = redTheme }
         box.color = themed { palette.accent }
-        box.color = Color4.White
-
+        box.color = Colors.White
         box.theme.override = blueTheme
 
-        assertEquals(Color4.White, box.color)
+        assertEquals(Colors.White, box.color)
     }
 
     @Test
@@ -221,7 +222,8 @@ class ThemedValuesTest {
 
         box.theme.override = blueTheme
 
-        assertEquals(Color4.Blue500.alpha(0.5f), box.color)
+        assertEquals(Colors.Blue500, box.color)
+        assertEquals(0.5f, box.alpha, 0f)
     }
 
     @Test
@@ -233,23 +235,23 @@ class ThemedValuesTest {
         box.theme.override = blueTheme
 
         assertEquals(Padding(8f.px), box.padding)
-        assertEquals(Border(1f.px, Color4.Blue500), box.border)
+        assertEquals(Border(1f.px, Colors.Blue500), box.border)
         assertFalse(box.padding.isThemed)
     }
 
     @Test
     fun boundValuesAreAppliedAgain() {
         val box = Box().apply { theme.override = redTheme }
-        var applied: Color4? = null
+        var applied: Color3? = null
         box.theme.bind("key", { palette.accent }) { applied = it }
-        assertEquals(Color4.Red500, applied)
+        assertEquals(Colors.Red500, applied)
 
         box.theme.override = blueTheme
-        assertEquals(Color4.Blue500, applied)
+        assertEquals(Colors.Blue500, applied)
 
         box.theme.unbind("key")
         box.theme.override = redTheme
-        assertEquals(Color4.Blue500, applied)
+        assertEquals(Colors.Blue500, applied)
     }
 
     @Test
@@ -299,12 +301,12 @@ class ThemedValuesTest {
     @Test
     fun themedBordersResolveWithTheThemeOfTheirComponent() {
         val box = Box().apply { theme.override = redTheme }
-        box.border = themed { Border(1f.px, top = palette.accent, bottom = Color4.Black) }
+        box.border = themed { Border(1f.px, top = palette.accent.alpha(1f), bottom = Color4.Black) }
 
-        assertEquals(Border(1f.px, top = Color4.Red500, bottom = Color4.Black), box.border)
+        assertEquals(Border(1f.px, top = Colors.Red500.alpha(1f), bottom = Color4.Black), box.border)
 
         box.theme.override = blueTheme
-        assertEquals(Border(1f.px, top = Color4.Blue500, bottom = Color4.Black), box.border)
+        assertEquals(Border(1f.px, top = Colors.Blue500.alpha(1f), bottom = Color4.Black), box.border)
     }
 
     @Test
@@ -337,10 +339,10 @@ class ThemedValuesTest {
         val box = Box().apply { theme.override = redTheme }
         box.background = Background.Color(themed { palette.accent })
 
-        assertEquals(Background.Color(Color4.Red500), box.background)
+        assertEquals(Background.Color(Colors.Red500), box.background)
 
         box.theme.override = blueTheme
-        assertEquals(Background.Color(Color4.Blue500), box.background)
+        assertEquals(Background.Color(Colors.Blue500), box.background)
     }
 
     @Test
@@ -348,10 +350,10 @@ class ThemedValuesTest {
         val box = Box().apply { theme.override = redTheme }
         box.background = themed { Background.Color(palette.accent.alpha(0.5f)) }
 
-        assertEquals(Background.Color(Color4.Red500.alpha(0.5f)), box.background)
+        assertEquals(Background.Color(Colors.Red500.alpha(0.5f)), box.background)
 
         box.theme.override = blueTheme
-        assertEquals(Background.Color(Color4.Blue500.alpha(0.5f)), box.background)
+        assertEquals(Background.Color(Colors.Blue500.alpha(0.5f)), box.background)
 
         box.background = Background.None
         box.theme.override = redTheme

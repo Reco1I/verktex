@@ -1,6 +1,6 @@
 package com.reco1l.verktex.ui
 
-import com.reco1l.verktex.data.Color4
+import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.math.Easing
 
@@ -59,9 +59,9 @@ class StateHighlight(private val component: Component) {
     }
 
     /**
-     * Draws the highlight in [color], whose alpha is ignored.
+     * Draws the highlight in [color].
      */
-    fun draw(renderer: Renderer, color: Color4) {
+    fun draw(renderer: Renderer, color: Color3) {
         if (opacity <= 0f) {
             return
         }

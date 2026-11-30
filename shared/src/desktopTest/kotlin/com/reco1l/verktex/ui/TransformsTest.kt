@@ -1,6 +1,8 @@
 package com.reco1l.verktex.ui
 
+import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.data.Color4
+import com.reco1l.verktex.data.Colors
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.time.FramedClock
 import com.reco1l.verktex.time.ManualClock
@@ -189,5 +191,25 @@ class TransformsTest {
         advanceTo(2f)
         assertEquals(1f, component.alpha, 1e-4f)
         assertTrue(!component.isAnimating)
+    }
+
+    @Test
+    fun `Changing the color keeps the alpha`() {
+        component.alpha = 0.5f
+        component.color = Colors.Red500
+
+        assertEquals(0.5f, component.alpha, 0f)
+        assertEquals(Colors.Red500, component.color)
+    }
+
+    @Test
+    fun `A color and a fade run together`() {
+        component.alpha = 0f
+        component.fadeTo(1f, 1f)
+        component.colorTo(Color3(1f, 0f, 0f), 1f)
+
+        advanceTo(2f)
+        assertEquals(1f, component.alpha, 1e-4f)
+        assertEquals(Color3(1f, 0f, 0f), component.color)
     }
 }

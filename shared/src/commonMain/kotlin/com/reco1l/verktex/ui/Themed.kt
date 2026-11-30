@@ -3,6 +3,7 @@
 package com.reco1l.verktex.ui
 
 import com.reco1l.verktex.Verktex
+import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.data.Color4
 import com.reco1l.verktex.data.Background
 import com.reco1l.verktex.data.Border
@@ -54,6 +55,16 @@ fun themed(block: Theme.() -> Dimension.Fixed): Dimension.Fixed = Dimension.Fixe
 /**
  * A color taken from the theme, e.g. `color = themed { palette.accent }`. Inside the block, `this`
  * is the theme of the component it's assigned to.
+ *
+ * Used outside a themeable property it takes the channels of the color in [Verktex.theme] when
+ * created.
+ */
+@OverloadResolutionByLambdaReturnType
+fun themed(block: Theme.() -> Color3): Color3 = ThemedColor3(block)
+
+/**
+ * A color with an alpha taken from the theme, e.g. `background = Background.Color(themed { palette.surface.alpha(0.5f) })`.
+ * Inside the block, `this` is the theme of the component it's assigned to.
  *
  * Used outside a themeable property it takes the channels of the color in [Verktex.theme] when
  * created.
@@ -131,8 +142,43 @@ val Any?.isThemed: Boolean
 
 
 /**
+ * A [Color3] taken from the theme, see [themed]. Its channels are the ones of the color in
+ * [Verktex.theme] when created, and [alpha] gives a [ThemedColor4].
+ */
+class ThemedColor3 private constructor(
+    val block: Theme.() -> Color3,
+    snapshot: Color3,
+) : Color3(snapshot.red, snapshot.green, snapshot.blue) {
+
+    constructor(block: Theme.() -> Color3) : this(block, Verktex.theme.block())
+
+    override val isThemed get() = true
+
+    override fun resolve(theme: Theme): Color3 = resolveThemed(theme.block(), theme)
+
+    override fun alpha(value: Float): Color4 {
+        val block = block
+        return ThemedColor4 { resolveThemed(block(), this).alpha(value) }
+    }
+
+    override fun copy(red: Float, green: Float, blue: Float): Color3 {
+        if (red == this.red && green == this.green && blue == this.blue) return this
+        return Color3(red, green, blue)
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        return other is ThemedColor3 && block == other.block
+    }
+
+    override fun hashCode() = block.hashCode()
+
+    override fun toString() = "ThemedColor3(${super.toString()})"
+}
+
+/**
  * A [Color4] taken from the theme, see [themed]. The channels set through [copy] override the ones
- * of the resolved color, so changing the alpha of a component keeps its color themed.
+ * of the resolved color, so changing the alpha of a themed color keeps its channels themed.
  */
 class ThemedColor4 private constructor(
     val block: Theme.() -> Color4,
@@ -172,6 +218,9 @@ class ThemedColor4 private constructor(
             alphaOverride ?: color.alpha,
         )
     }
+
+    override val rgb: Color3
+        get() = ThemedColor3 { this@ThemedColor4.resolve(this).rgb }
 
     override fun copy(red: Float, green: Float, blue: Float, alpha: Float): Color4 {
         // Only the channels that change are overridden, the others keep following the theme.

@@ -89,6 +89,11 @@ sealed class Background : ThemeDependent<Background> {
      */
     class Color(val color: Color4) : Background() {
 
+        /**
+         * An opaque background of [color], which stays [themed] if it is.
+         */
+        constructor(color: Color3) : this(color.alpha(1f))
+
         override val isVisible get() = color.alpha > 0f
 
         override val isThemed get() = color.isThemed

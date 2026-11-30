@@ -90,7 +90,7 @@ class Checkbox(initialValue: Boolean = false) : Control<Boolean>(initialValue) {
         val targetBackground = if (value) palette.controlActiveBackground else palette.controlInactiveBackground
 
         backgroundTransition.run {
-            animateColor(backgroundColor, targetBackground, 0.2f, Easing.OutQuint)
+            animateColor(backgroundColor, targetBackground.alpha(1f), 0.2f, Easing.OutQuint)
                 // Themed again once there, so it follows theme changes.
                 .after { background = themedBackground() }
         }

@@ -1,5 +1,7 @@
 package com.reco1l.verktex.testing
 
+import com.reco1l.verktex.data.Color3
+import com.reco1l.verktex.data.Colors
 import com.reco1l.verktex.BuiltIn
 import com.reco1l.verktex.data.Padding
 import com.reco1l.verktex.fonts.Font
@@ -124,13 +126,13 @@ object VerktexUITests : UITestSuite("Verktex") {
                     linearContainer {
                         orientation = Orientation.Vertical
                         spacing = 4f.dip
-                        text { text = label; color = Color4(1f, 1f, 1f, 0.6f) }
+                        text { text = label; color = Colors.White; alpha = 0.6f }
                         text {
                             text = "SS 98.7%"
                             fontFamily = BuiltIn.Fonts.Fredoka
                             fontWeight = Font.Weight.Bold
                             fontSize = size.dip
-                            color = Color4.White
+                            color = Colors.White
                             // Room for the effects, which don't change the measured size.
                             padding = Padding(12f.dip)
                             block()
@@ -158,7 +160,7 @@ object VerktexUITests : UITestSuite("Verktex") {
 
                     // The glow pulses through effectsAlpha.
                     sample("Pulsing glow", 96f) {
-                        color = Color4("#88DA20")
+                        color = Color3("#88DA20")
                         effects = listOf(TextEffect.Glow(Color4("#88DA20"), 24f.dip, 1.5f))
                         var time = 0f
                         onEachFrame {
@@ -186,7 +188,7 @@ object VerktexUITests : UITestSuite("Verktex") {
                         linearContainer {
                             orientation = Orientation.Vertical
                             spacing = 4f.dip
-                            text { text = name; color = Color4(1f, 1f, 1f, 0.6f) }
+                            text { text = name; color = Colors.White; alpha = 0.6f }
                             for (weight in 100..900 step 100) {
                                 text {
                                     text = "Weight $weight"
@@ -204,7 +206,7 @@ object VerktexUITests : UITestSuite("Verktex") {
                         linearContainer {
                             orientation = Orientation.Vertical
                             spacing = 4f.dip
-                            text { text = name; color = Color4(1f, 1f, 1f, 0.6f) }
+                            text { text = name; color = Colors.White; alpha = 0.6f }
                             for ((label, weight, style) in listOf(
                                 Triple("Regular", Font.Weight.Normal, Font.Style.Normal),
                                 Triple("Bold", Font.Weight.Bold, Font.Style.Normal),
@@ -252,7 +254,7 @@ object VerktexUITests : UITestSuite("Verktex") {
                     text {
                         spans {
                             +"Plain, "
-                            color(Color4.Red400) { +"colored, " }
+                            color(Colors.Red400) { +"colored, " }
                             bold { +"bold, " }
                             italic { +"italic, " }
                             bold { italic { +"both, " } }
@@ -276,7 +278,7 @@ object VerktexUITests : UITestSuite("Verktex") {
                     text {
                         spans {
                             +"Icons "
-                            color(Color4.Red400) { icon(FAIcon.Heart) }
+                            color(Colors.Red400) { icon(FAIcon.Heart) }
                             +" in the middle "
                             icon(FAIcon.Music)
                             +" of a text"
@@ -314,7 +316,7 @@ object VerktexUITests : UITestSuite("Verktex") {
                             +"A paragraph with "
                             bold { +"bold words" }
                             +" and "
-                            color(Color4.Red400) { +"colored ones" }
+                            color(Colors.Red400) { +"colored ones" }
                             +" that wraps between words, even "
                             icon(FAIcon.Star)
                             +" around icons and "
@@ -580,13 +582,13 @@ object VerktexUITests : UITestSuite("Verktex") {
         test("Shapes") {
             column {
                 section("Shapes") {
-                    box { width = 80f.dip; height = 80f.dip; color = Color4.Red400 }
-                    box { width = 80f.dip; height = 80f.dip; radius = CornerRadius(16f.dip); color = Color4.Green400 }
-                    circle { width = 80f.dip; height = 80f.dip; color = Color4.Blue400 }
-                    circle { width = 80f.dip; height = 80f.dip; endAngle = 270f; color = Color4.Yellow400 }
-                    triangle { width = 80f.dip; height = 80f.dip; color = Color4.Purple400 }
+                    box { width = 80f.dip; height = 80f.dip; color = Colors.Red400 }
+                    box { width = 80f.dip; height = 80f.dip; radius = CornerRadius(16f.dip); color = Colors.Green400 }
+                    circle { width = 80f.dip; height = 80f.dip; color = Colors.Blue400 }
+                    circle { width = 80f.dip; height = 80f.dip; endAngle = 270f; color = Colors.Yellow400 }
+                    triangle { width = 80f.dip; height = 80f.dip; color = Colors.Purple400 }
                     // Skewed around its center, the bounds and the layout stay those of the box.
-                    box { width = 160f.dip; height = 80f.dip; skewX = -15f; radius = CornerRadius(12f.dip); color = Color4.Orange400 }
+                    box { width = 160f.dip; height = 80f.dip; skewX = -15f; radius = CornerRadius(12f.dip); color = Colors.Orange400 }
                 }
 
                 section("Lines") {
@@ -604,8 +606,8 @@ object VerktexUITests : UITestSuite("Verktex") {
                             width = 120f.dip
                             height = 80f.dip
                             gradientAngle = angle
-                            colorStart = Color4.Pink400
-                            colorEnd = Color4.Blue600
+                            colorStart = Colors.Pink400.alpha(1f)
+                            colorEnd = Colors.Blue600.alpha(1f)
                         }
                     }
                 }
@@ -620,13 +622,13 @@ object VerktexUITests : UITestSuite("Verktex") {
                 }
 
                 section("Arcs") {
-                    arc { width = 80f.dip; height = 80f.dip; thickness = 8f.dip.toPixels(); color = Color4.Blue400 }
-                    arc { width = 80f.dip; height = 80f.dip; thickness = 8f.dip.toPixels(); progress = 0.6f; color = Color4.Green400 }
-                    arc { width = 80f.dip; height = 80f.dip; thickness = 12f.dip.toPixels(); progress = 0.6f; roundedCaps = true; color = Color4.Yellow400 }
-                    arc { width = 80f.dip; height = 80f.dip; thickness = 4f.dip.toPixels(); startAngle = 180f; progress = -0.3f; roundedCaps = true; color = Color4.Pink400 }
+                    arc { width = 80f.dip; height = 80f.dip; thickness = 8f.dip.toPixels(); color = Colors.Blue400 }
+                    arc { width = 80f.dip; height = 80f.dip; thickness = 8f.dip.toPixels(); progress = 0.6f; color = Colors.Green400 }
+                    arc { width = 80f.dip; height = 80f.dip; thickness = 12f.dip.toPixels(); progress = 0.6f; roundedCaps = true; color = Colors.Yellow400 }
+                    arc { width = 80f.dip; height = 80f.dip; thickness = 4f.dip.toPixels(); startAngle = 180f; progress = -0.3f; roundedCaps = true; color = Colors.Pink400 }
 
                     // Fills and empties, with round caps.
-                    val looping = arc { width = 80f.dip; height = 80f.dip; thickness = 10f.dip.toPixels(); roundedCaps = true; color = Color4.Orange400 }
+                    val looping = arc { width = 80f.dip; height = 80f.dip; thickness = 10f.dip.toPixels(); roundedCaps = true; color = Colors.Orange400 }
                     var time = 0f
                     onEachFrame { clock ->
                         time = (time + clock.elapsedFrameTime) % 2f
@@ -640,7 +642,7 @@ object VerktexUITests : UITestSuite("Verktex") {
             column {
                 val factors = listOf(1.2f, 1f, 0.93f, 0.87f, 0.8f, 0.72f, 0.65f, 0.5f, 0.37f, 0.3f, 0.24f, 0.17f, 0.09f)
 
-                fun Container.ramp(title: String, accent: Color4) = section(title) {
+                fun Container.ramp(title: String, accent: Color3) = section(title) {
                     for (factor in factors) {
                         linearContainer {
                             orientation = Orientation.Vertical
@@ -651,7 +653,7 @@ object VerktexUITests : UITestSuite("Verktex") {
                                 radius = CornerRadius(8f.dip)
                                 color = accent.scale(factor)
                             }
-                            text { text = "$factor"; color = Color4(1f, 1f, 1f, 0.6f) }
+                            text { text = "$factor"; color = Colors.White; alpha = 0.6f }
                         }
                     }
                 }
@@ -681,7 +683,7 @@ object VerktexUITests : UITestSuite("Verktex") {
                                 radius = CornerRadius(8f.dip)
                                 this.color = color
                             }
-                            text { text = name; this.color = Color4(1f, 1f, 1f, 0.6f) }
+                            text { text = name; this.color = Colors.White; alpha = 0.6f }
                         }
                     }
                 }
@@ -691,8 +693,8 @@ object VerktexUITests : UITestSuite("Verktex") {
                 for (hue in listOf(25f, 90f, 150f, 210f, 300f)) {
                     ramp("Pastel, hue $hue", com.reco1l.verktex.data.oklch(0.85f, 0.09f, hue))
                 }
-                ramp("Saturated red", Color4.Red500)
-                ramp("Gray", Color4(0.8f, 0.8f, 0.8f))
+                ramp("Saturated red", Colors.Red500)
+                ramp("Gray", Color3(0.8f, 0.8f, 0.8f))
             }
         }
 
@@ -705,10 +707,10 @@ object VerktexUITests : UITestSuite("Verktex") {
                 this.border = border
             }
 
-            val red = Color4.Red400
-            val green = Color4.Green400
-            val blue = Color4.Blue400
-            val yellow = Color4.Yellow400
+            val red = Colors.Red400.alpha(1f)
+            val green = Colors.Green400.alpha(1f)
+            val blue = Colors.Blue400.alpha(1f)
+            val yellow = Colors.Yellow400.alpha(1f)
 
             column {
                 section("Corners") {
@@ -755,11 +757,11 @@ object VerktexUITests : UITestSuite("Verktex") {
                     x = (-30f).dip
                     y = (-30f).dip
                     gradientAngle = 45f
-                    colorStart = Color4.Pink400
-                    colorEnd = Color4.Blue600
+                    colorStart = Colors.Pink400.alpha(1f)
+                    colorEnd = Colors.Blue600.alpha(1f)
                 }
-                triangle { width = 90f.dip; height = 90f.dip; x = 90f.dip; y = 40f.dip; color = Color4.Yellow400 }
-                box { width = 60f.dip; height = 60f.dip; x = (-20f).dip; y = 60f.dip; color = Color4.Green400 }
+                triangle { width = 90f.dip; height = 90f.dip; x = 90f.dip; y = 40f.dip; color = Colors.Yellow400 }
+                box { width = 60f.dip; height = 60f.dip; x = (-20f).dip; y = 60f.dip; color = Colors.Green400 }
                 text { text = "Clipped text that overflows"; x = 8f.dip; y = 8f.dip }
             }
 
@@ -828,9 +830,9 @@ object VerktexUITests : UITestSuite("Verktex") {
                 halfWidth = 14f
                 borderWidth = 2.5f
                 hintWidth = 4f
-                bodyColor = Color4.Pink400.alpha(0.7f)
+                bodyColor = Colors.Pink400.alpha(0.7f)
                 borderColor = Color4.White
-                hintColor = Color4.Pink200.alpha(0.5f)
+                hintColor = Colors.Pink200.alpha(0.5f)
                 block()
             }.also { this += it }
 
@@ -858,16 +860,16 @@ object VerktexUITests : UITestSuite("Verktex") {
                         path(wave()) {
                             hintWidth = 0f
                             shadowWidth = 3f
-                            bodyColor = Color4.Pink600.alpha(0.7f)
-                            bodyCenterColor = Color4.Pink200.alpha(0.7f)
+                            bodyColor = Colors.Pink600.alpha(0.7f)
+                            bodyCenterColor = Colors.Pink200.alpha(0.7f)
                         }
                     }
                     pathCell {
                         path(loop()) {
                             hintWidth = 0f
                             shadowWidth = 3f
-                            bodyColor = Color4.Blue600.alpha(0.7f)
-                            bodyCenterColor = Color4.Blue200.alpha(0.7f)
+                            bodyColor = Colors.Blue600.alpha(0.7f)
+                            bodyCenterColor = Colors.Blue200.alpha(0.7f)
                         }
                     }
                 }
@@ -898,7 +900,7 @@ object VerktexUITests : UITestSuite("Verktex") {
                 section("Sizes") {
                     loadingIndicator { width = 24f.dip; height = 24f.dip }
                     loadingIndicator { width = 48f.dip; height = 48f.dip; thickness = 5f.dip }
-                    loadingIndicator { width = 96f.dip; height = 96f.dip; thickness = 8f.dip; arcColor = Color4.Pink400 }
+                    loadingIndicator { width = 96f.dip; height = 96f.dip; thickness = 8f.dip; arcColor = Colors.Pink400.alpha(1f) }
                 }
             }
         }
@@ -910,7 +912,7 @@ object VerktexUITests : UITestSuite("Verktex") {
                 width = 100f.dip
                 height = 100f.dip
                 radius = CornerRadius(12f.dip)
-                background = Background.Color(Color4.Pink400)
+                background = Background.Color(Colors.Pink400)
             }
 
             linearContainer {
@@ -948,7 +950,7 @@ object VerktexUITests : UITestSuite("Verktex") {
         test("Proxies") {
             // Each card owns a dot overlapping the next card, which draws over it unless the dot is proxied into
             // the layer above every card.
-            val colors = listOf(Color4.Pink400, Color4(0.4f, 0.6f, 1f), Color4(0.4f, 0.85f, 0.6f), Color4(1f, 0.75f, 0.3f))
+            val colors = listOf(Colors.Pink400, Color3(0.4f, 0.6f, 1f), Color3(0.4f, 0.85f, 0.6f), Color3(1f, 0.75f, 0.3f))
             val dots = mutableListOf<Component>()
 
             val cards = container {
@@ -968,7 +970,7 @@ object VerktexUITests : UITestSuite("Verktex") {
                             origin = Anchor.Center
                             width = 36f.dip
                             height = 36f.dip
-                            color = Color4.White
+                            color = Colors.White
                         }
                     }
                 }
@@ -1037,10 +1039,10 @@ object VerktexUITests : UITestSuite("Verktex") {
                             width = 96f.dip
                             height = 96f.dip
                             radius = CornerRadius(12f.dip)
-                            background = Background.Color(Color4.Pink400)
+                            background = Background.Color(Colors.Pink400)
                             transitions {
-                                idle { rotateTo(0f, 0.3f, Easing.OutBack); colorTo(Color4.White, 0.2f) }
-                                hovered { rotateTo(8f, 0.3f, Easing.OutBack); colorTo(Color4(0.7f, 0.7f, 1f), 0.2f) }
+                                idle { rotateTo(0f, 0.3f, Easing.OutBack); colorTo(Colors.White, 0.2f) }
+                                hovered { rotateTo(8f, 0.3f, Easing.OutBack); colorTo(Color3(0.7f, 0.7f, 1f), 0.2f) }
                             }
                             interaction.onStateChange = { log("Box $i: $it") }
                         }
@@ -1093,8 +1095,8 @@ object VerktexUITests : UITestSuite("Verktex") {
     }
 
     private val BACKGROUND_COLORS = arrayOf(
-        Color4(0.2f, 0.25f, 0.4f),
-        Color4(0.35f, 0.2f, 0.3f),
-        Color4(0.2f, 0.35f, 0.25f),
+        Color3(0.2f, 0.25f, 0.4f),
+        Color3(0.35f, 0.2f, 0.3f),
+        Color3(0.2f, 0.35f, 0.25f),
     )
 }

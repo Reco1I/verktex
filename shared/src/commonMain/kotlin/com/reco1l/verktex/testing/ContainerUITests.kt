@@ -1,5 +1,7 @@
 package com.reco1l.verktex.testing
 
+import com.reco1l.verktex.data.Color3
+import com.reco1l.verktex.data.Colors
 import com.reco1l.verktex.math.toFixed
 import com.reco1l.verktex.data.Background
 import com.reco1l.verktex.data.CornerRadius
@@ -33,9 +35,9 @@ import kotlin.math.sin
 
 private val FAINT = Color4(1f, 1f, 1f, 0.08f)
 
-private val COLORS = listOf(Color4.Red400, Color4.Orange400, Color4.Yellow400, Color4.Green400, Color4.Blue400, Color4.Purple400, Color4.Pink400)
+private val COLORS = listOf(Colors.Red400, Colors.Orange400, Colors.Yellow400, Colors.Green400, Colors.Blue400, Colors.Purple400, Colors.Pink400)
 
-private fun colorAt(index: Int) = COLORS[index % COLORS.size]
+private fun colorAt(index: Int) = COLORS[index % COLORS.size].alpha(1f)
 
 
 /**
@@ -51,7 +53,7 @@ private inline fun Container.block(label: String, tint: Color4, builder: Contain
         anchor = Anchor.Center
         origin = Anchor.Center
         text = label
-        color = Color4.Black
+        color = Colors.Black
         fontSize = Verktex.theme.typography.caption.size
     }
 }
