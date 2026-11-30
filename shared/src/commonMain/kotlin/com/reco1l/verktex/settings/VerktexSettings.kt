@@ -8,12 +8,6 @@ import kotlin.jvm.JvmField
 object VerktexSettings {
 
     /**
-     * Whether every component is outlined, to see its bounds.
-     */
-    @JvmField
-    val ShowComponentBoundaries = setting("show_component_boundaries", false)
-
-    /**
      * Whether the frame times and the other performance statistics are shown above everything.
      */
     @JvmField

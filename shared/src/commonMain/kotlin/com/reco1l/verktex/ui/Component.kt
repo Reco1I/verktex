@@ -1009,7 +1009,7 @@ abstract class Component {
         drawContent(renderer)
 
         // Debug outline
-        if (showComponentBoundaries || isOutliningBoundaries) {
+        if (isOutliningBoundaries) {
             renderer.drawRect(0f, 0f, bounds.width, bounds.height, Color4.Transparent, 1f, Color4.White, 0f)
         }
 
@@ -1197,8 +1197,6 @@ abstract class Component {
     //endregion
 
     companion object {
-        private val showComponentBoundaries by VerktexSettings.ShowComponentBoundaries
-
         /**
          * Whether the components drawn meanwhile are outlined as with the setting, e.g. the content
          * of the UI test browser's stage.
