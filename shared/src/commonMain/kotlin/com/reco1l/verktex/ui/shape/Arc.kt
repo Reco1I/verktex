@@ -54,7 +54,7 @@ open class Arc : Canvas() {
         val width = bounds.width
         val height = bounds.height
 
-        renderer.drawArcStroke(0f, 0f, width, height, thickness, startAngle, endAngle, contentColor)
+        renderer.drawArcStroke(0f, 0f, width, height, thickness, startAngle, endAngle, color)
 
         if (roundedCaps && abs(progress) < 1f) {
             drawCap(renderer, startAngle, width, height)
@@ -68,6 +68,6 @@ open class Arc : Canvas() {
         val x = width / 2f + (width / 2f - thickness / 2f) * cos(radians)
         val y = height / 2f + (height / 2f - thickness / 2f) * sin(radians)
 
-        renderer.drawRect(x - thickness / 2f, y - thickness / 2f, thickness, thickness, color = contentColor, radius = thickness / 2f)
+        renderer.drawRect(x - thickness / 2f, y - thickness / 2f, thickness, thickness, color = color, radius = thickness / 2f)
     }
 }

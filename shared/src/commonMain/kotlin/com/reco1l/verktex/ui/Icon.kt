@@ -98,7 +98,7 @@ open class Icon(iconCode: Int = FAIcon.Question) : Canvas() {
             text = codePointToString(iconCode),
             x = layoutPadding.x + (contentWidth - font[iconCode].advance) / 2f,
             y = layoutPadding.y + (contentHeight - font.metrics.lineHeight) / 2f,
-            color = contentColor
+            color = color
         )
     }
 

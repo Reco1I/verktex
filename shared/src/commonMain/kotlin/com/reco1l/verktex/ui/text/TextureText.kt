@@ -200,7 +200,7 @@ open class TextureText(private val references: Map<Char, TextureReference?>) : C
                 0f,
                 textureWidth,
                 region.displayHeight * textureScaleY,
-                color = contentColor
+                color = color
             )
 
             offsetX += cellWidth + spacing

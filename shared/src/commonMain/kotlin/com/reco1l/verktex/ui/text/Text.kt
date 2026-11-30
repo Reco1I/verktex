@@ -596,14 +596,13 @@ open class Text : Canvas() {
 
         forEachFragment(left, top, contentWidth) { fragment, x, _, _, y ->
             if (fragment.text.isNotEmpty()) {
-                renderer.drawText(
-                    color = gradient?.top ?: fragment.color ?: contentColor,
-                    bottomColor = gradient?.bottom,
-                    font = fragment.font,
-                    text = fragment.text,
-                    x = x,
-                    y = y
-                )
+                // A gradient and a fragment's own color have an alpha, the text's color doesn't.
+                val fragmentColor = gradient?.top ?: fragment.color
+                if (fragmentColor != null) {
+                    renderer.drawText(fragment.text, fragment.font, x, y, fragmentColor, gradient?.bottom)
+                } else {
+                    renderer.drawText(fragment.text, fragment.font, x, y, color)
+                }
             }
         }
     }

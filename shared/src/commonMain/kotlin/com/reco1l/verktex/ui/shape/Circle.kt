@@ -43,7 +43,7 @@ open class Circle : Canvas() {
             height = bounds.height,
             startAngle = startAngle,
             endAngle = endAngle,
-            color = contentColor
+            color = color
         )
     }
 

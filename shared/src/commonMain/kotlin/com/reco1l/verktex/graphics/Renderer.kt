@@ -564,6 +564,22 @@ abstract class Renderer {
     }
 
     /**
+     * [transformColorPacked] of an opaque [color], packed with an alpha of 1 before the alpha
+     * pushed is applied.
+     */
+    fun transformColorPacked(color: Color3): Int {
+        val alpha = currentAlpha
+        if (tintDepth == 0 && alpha == 1f) {
+            return color.packedRGBA
+        }
+
+        return channel8(color.red * tintRed) or
+            (channel8(color.green * tintGreen) shl 8) or
+            (channel8(color.blue * tintBlue) shl 16) or
+            (channel8(alpha) shl 24)
+    }
+
+    /**
      * [transformColorPacked] of the color [fraction] of the way from [from] to [to], clamped to
      * them, without allocating a color.
      */
@@ -1158,6 +1174,44 @@ abstract class Renderer {
         borderBottom: Color4? = borderColor,
         borderLeft: Color4? = borderColor
     ) {
+        drawRectPacked(
+            x, y, width, height, transformColorPacked(color), borderWidth,
+            radiusTopLeft, radiusTopRight, radiusBottomRight, radiusBottomLeft,
+            borderTop, borderRight, borderBottom, borderLeft,
+            softness, inset
+        )
+    }
+
+    /**
+     * Draws a rectangle like [drawRect], filled with an opaque [color], without a border.
+     */
+    fun drawRect(
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+        color: Color3,
+        radius: Float = 0f,
+        radiusTopLeft: Float = radius,
+        radiusTopRight: Float = radius,
+        radiusBottomRight: Float = radius,
+        radiusBottomLeft: Float = radius,
+    ) {
+        drawRectPacked(
+            x, y, width, height, transformColorPacked(color), 0f,
+            radiusTopLeft, radiusTopRight, radiusBottomRight, radiusBottomLeft,
+            Color4.Transparent, Color4.Transparent, Color4.Transparent, Color4.Transparent,
+            0f, 0f
+        )
+    }
+
+    // drawRect with its fill already transformed and packed.
+    private fun drawRectPacked(
+        x: Float, y: Float, width: Float, height: Float, fill: Int, borderWidth: Float,
+        radiusTopLeft: Float, radiusTopRight: Float, radiusBottomRight: Float, radiusBottomLeft: Float,
+        borderTop: Color4?, borderRight: Color4?, borderBottom: Color4?, borderLeft: Color4?,
+        softness: Float, inset: Float,
+    ) {
         setUIState(null)
 
         setUIBox(
@@ -1167,7 +1221,6 @@ abstract class Renderer {
             softness, inset
         )
 
-        val fill = transformColorPacked(color)
         addUIQuad(x, y, width, height, fill, fill, fill, fill)
     }
 
@@ -1249,7 +1302,21 @@ abstract class Renderer {
         height: Float,
         middle: Float = 0.5f,
         color: Color4 = Color4.White
-    ) {
+    ) = drawTrianglePacked(x, y, width, height, middle, transformColorPacked(color))
+
+    /**
+     * Draws a triangle like [drawTriangle] in an opaque [color].
+     */
+    fun drawTriangle(
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+        middle: Float = 0.5f,
+        color: Color3
+    ) = drawTrianglePacked(x, y, width, height, middle, transformColorPacked(color))
+
+    private fun drawTrianglePacked(x: Float, y: Float, width: Float, height: Float, middle: Float, color: Int) {
         setState(
             shader = BuiltIn.Shaders.SolidQuad,
             uniformSet = EMPTY_UNIFORMS
@@ -1258,8 +1325,6 @@ abstract class Renderer {
         // The quad shader fades out at UV edges, so every vertex samples its center to keep the
         // shape opaque up to its geometric edges.
         drawGeometry { transform, _ ->
-            val color = transformColorPacked(color)
-
             val p = points
 
             transform.transform(x, y, p, 0)
@@ -1312,7 +1377,15 @@ abstract class Renderer {
         y2: Float,
         lineWidth: Float,
         color: Color4 = Color4.White
-    ) {
+    ) = drawLinePacked(x1, y1, x2, y2, lineWidth, transformColorPacked(color))
+
+    /**
+     * Draws a line like [drawLine] in an opaque [color].
+     */
+    fun drawLine(x1: Float, y1: Float, x2: Float, y2: Float, lineWidth: Float, color: Color3) =
+        drawLinePacked(x1, y1, x2, y2, lineWidth, transformColorPacked(color))
+
+    private fun drawLinePacked(x1: Float, y1: Float, x2: Float, y2: Float, lineWidth: Float, fill: Int) {
         val length = hypot(x2 - x1, y2 - y1)
         if (length <= 0f || lineWidth <= 0f) return
 
@@ -1352,7 +1425,6 @@ abstract class Renderer {
         transform.transform(x2 + alongX + acrossX, y2 + alongY + acrossY, p, 4)
         transform.transform(x1 - alongX + acrossX, y1 - alongY + acrossY, p, 6)
 
-        val fill = transformColorPacked(color)
         val box = uiBox
         buffer.addUIVertex(p[0], p[1], u0, v0, fill, box)
         buffer.addUIVertex(p[2], p[3], u1, v0, fill, box)
@@ -1426,10 +1498,29 @@ abstract class Renderer {
         startAngle: Float = 0f,
         endAngle: Float = 360f,
         color: Color4 = Color4.White
-    ) {
+    ) = drawArcPacked(x, y, width, height, startAngle, endAngle, transformColorPacked(color))
+
+    /**
+     * Draws an arc like [drawArc] in an opaque [color].
+     */
+    fun drawArc(
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+        startAngle: Float = 0f,
+        endAngle: Float = 360f,
+        color: Color3
+    ) = drawArcPacked(x, y, width, height, startAngle, endAngle, transformColorPacked(color))
+
+    private fun drawArcPacked(x: Float, y: Float, width: Float, height: Float, startAngle: Float, endAngle: Float, color: Int) {
         // A full circle is a single rounded box instead of a fan of segments.
         if (canDrawAsRoundedBox(width, height, startAngle, endAngle)) {
-            drawRect(x, y, width, height, color = color, radius = width / 2f)
+            val radius = width / 2f
+            drawRectPacked(
+                x, y, width, height, color, 0f, radius, radius, radius, radius,
+                Color4.Transparent, Color4.Transparent, Color4.Transparent, Color4.Transparent, 0f, 0f
+            )
             return
         }
 
@@ -1441,8 +1532,6 @@ abstract class Renderer {
         )
 
         drawGeometry { transform, _ ->
-            val color = transformColorPacked(color)
-
             val cx = x + width / 2f
             val cy = y + height / 2f
             val w = width / 2f
@@ -1502,6 +1591,24 @@ abstract class Renderer {
         startAngle: Float = 0f,
         endAngle: Float = 360f,
         color: Color4 = Color4.White
+    ) = drawArcStrokePacked(x, y, width, height, thickness, startAngle, endAngle, transformColorPacked(color))
+
+    /**
+     * Draws the outline of an arc like [drawArcStroke] in an opaque [color].
+     */
+    fun drawArcStroke(
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+        thickness: Float,
+        startAngle: Float = 0f,
+        endAngle: Float = 360f,
+        color: Color3
+    ) = drawArcStrokePacked(x, y, width, height, thickness, startAngle, endAngle, transformColorPacked(color))
+
+    private fun drawArcStrokePacked(
+        x: Float, y: Float, width: Float, height: Float, thickness: Float, startAngle: Float, endAngle: Float, color: Int,
     ) {
         if (thickness <= 0f) return
 
@@ -1516,8 +1623,6 @@ abstract class Renderer {
         )
 
         drawGeometry { transform, _ ->
-            val color = transformColorPacked(color)
-
             val cx = x + width / 2f
             val cy = y + height / 2f
             val outerX = width / 2f
@@ -1576,6 +1681,32 @@ abstract class Renderer {
         maskY: Float = y,
         maskWidth: Float = width,
         maskHeight: Float = height
+    ) = drawTexturePacked(
+        texture, region, x, y, width, height, transformColorPacked(color), uv,
+        radiusTopLeft, radiusTopRight, radiusBottomRight, radiusBottomLeft, maskX, maskY, maskWidth, maskHeight
+    )
+
+    /**
+     * Draws a texture like [drawTexture] tinted by an opaque [color], without rounded corners.
+     */
+    fun drawTexture(
+        texture: Texture,
+        region: Texture.Region,
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+        color: Color3,
+        uv: Vec4 = Vec4(region.u0, region.v0, region.u1, region.v1),
+    ) = drawTexturePacked(
+        texture, region, x, y, width, height, transformColorPacked(color), uv,
+        0f, 0f, 0f, 0f, x, y, width, height
+    )
+
+    private fun drawTexturePacked(
+        texture: Texture, region: Texture.Region, x: Float, y: Float, width: Float, height: Float, color: Int, uv: Vec4,
+        radiusTopLeft: Float, radiusTopRight: Float, radiusBottomRight: Float, radiusBottomLeft: Float,
+        maskX: Float, maskY: Float, maskWidth: Float, maskHeight: Float,
     ) {
         if (region.isReleased) {
             warnReleased(region)
@@ -1614,8 +1745,6 @@ abstract class Renderer {
         )
 
         drawGeometry { transform, _ ->
-            val color = transformColorPacked(color)
-
             val p = points
 
             transform.transform(x, y, p, 0)
@@ -1649,9 +1778,17 @@ abstract class Renderer {
         y: Float,
         color: Color4 = Color4.White,
         bottomColor: Color4? = null
-    ) {
+    ) = drawTextPacked(text, font, x, y, transformColorPacked(color), color, bottomColor)
+
+    /**
+     * Draws text like [drawText] in an opaque [color].
+     */
+    fun drawText(text: String, font: Font, x: Float, y: Float, color: Color3) =
+        drawTextPacked(text, font, x, y, transformColorPacked(color), null, null)
+
+    // A gradient needs the colors themselves, from color to bottomColor.
+    private fun drawTextPacked(text: String, font: Font, x: Float, y: Float, packedColor: Int, color: Color4?, bottomColor: Color4?) {
         val transform = matrixStack.lastOrNull() ?: Mat2.Identity
-        val packedColor = transformColorPacked(color)
         val lineHeight = font.metrics.lineHeight
 
         // Glyphs are laid out in local space and every corner is transformed, so rotation and
@@ -1709,7 +1846,7 @@ abstract class Renderer {
                 var topPacked = packedColor
                 var bottomPacked = packedColor
 
-                if (bottomColor != null && lineHeight > 0f) {
+                if (color != null && bottomColor != null && lineHeight > 0f) {
                     topPacked = transformColorPackedLerp(color, bottomColor, (top - y) / lineHeight)
                     bottomPacked = transformColorPackedLerp(color, bottomColor, (bottom - y) / lineHeight)
                 }

@@ -122,7 +122,7 @@ open class Sprite(texture: TextureReference? = null) : Canvas() {
             return
         }
 
-        renderer.drawTexture(region.texture, region, p[0], p[1], p[2], p[3], color = contentColor, uv = Vec4(p[4], p[5], p[6], p[7]))
+        renderer.drawTexture(region.texture, region, p[0], p[1], p[2], p[3], color = color, uv = Vec4(p[4], p[5], p[6], p[7]))
     }
 
 }

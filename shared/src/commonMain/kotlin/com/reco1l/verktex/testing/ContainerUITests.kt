@@ -1,6 +1,5 @@
 package com.reco1l.verktex.testing
 
-import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.data.Colors
 import com.reco1l.verktex.math.toFixed
 import com.reco1l.verktex.data.Background

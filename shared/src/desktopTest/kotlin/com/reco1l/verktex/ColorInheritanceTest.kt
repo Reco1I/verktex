@@ -63,6 +63,17 @@ class ColorInheritanceTest {
     }
 
     @Test
+    fun opaqueColorsPackLikeTheirColor4() {
+        val renderer = FakeRenderer()
+        val color = Color3(0.2f, 0.4f, 0.6f)
+        assertEquals(color.alpha(1f).packedRGBA, renderer.transformColorPacked(color))
+
+        renderer.pushAlpha(0.5f)
+        renderer.pushTint(Color3(0.5f, 1f, 1f))
+        assertEquals(renderer.transformColorPacked(color.alpha(1f)), renderer.transformColorPacked(color))
+    }
+
+    @Test
     fun untintedPushKeepsRgb() {
         val renderer = FakeRenderer()
         renderer.pushAlpha(0.5f)
@@ -115,7 +126,7 @@ class ColorInheritanceTest {
 
         drawn(leaf)
 
-        // The leaf applies its own colour through contentColor, the renderer must add nothing.
+        // The leaf draws with its own colour, the renderer must add nothing.
         assertEquals(Color4.White, leaf.seen)
     }
 

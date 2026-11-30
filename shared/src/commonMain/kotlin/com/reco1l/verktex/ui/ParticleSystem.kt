@@ -154,8 +154,8 @@ open class ParticleSystem(val maxParticles: Int = 256) : Canvas() {
                 uniforms.uvRect[2] = region.u1
                 uniforms.uvRect[3] = region.v1
 
-                val color = contentColor
-                renderer.transformColorInto(color.red, color.green, color.blue, color.alpha, uniforms.colorMultiplier)
+                val color = this@ParticleSystem.color
+                renderer.transformColorInto(color.red, color.green, color.blue, 1f, uniforms.colorMultiplier)
 
                 // Column-major, with the 2D transformation in the X and Y axes.
                 uniforms.transform.let {

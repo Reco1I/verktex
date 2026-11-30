@@ -28,6 +28,6 @@ class Line : Canvas() {
 
 
     override fun onDraw(renderer: Renderer) {
-        renderer.drawLine(fromPoint.x, fromPoint.y, toPoint.x, toPoint.y, lineWidth.toPixels(), contentColor)
+        renderer.drawLine(fromPoint.x, fromPoint.y, toPoint.x, toPoint.y, lineWidth.toPixels(), color)
     }
 }

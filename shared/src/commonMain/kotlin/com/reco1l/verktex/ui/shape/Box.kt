@@ -13,7 +13,7 @@ open class Box : Canvas() {
     override fun onDraw(renderer: Renderer) {
         renderer.drawRect(
             0f, 0f, bounds.width, bounds.height,
-            color = contentColor,
+            color = color,
             radiusTopLeft = radius.topLeft.toPixels(),
             radiusTopRight = radius.topRight.toPixels(),
             radiusBottomRight = radius.bottomRight.toPixels(),

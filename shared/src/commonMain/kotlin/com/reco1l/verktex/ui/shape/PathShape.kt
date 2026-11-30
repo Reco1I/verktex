@@ -265,10 +265,10 @@ class PathShape : Canvas() {
         renderer.drawVertices(BuiltIn.Shaders.Path, pieceBuffer, LAYOUT, 0, piece.vertexCount, uniforms)
     }
 
-    // A colour tinted by the content colour and transformed as the renderer transforms colours, into a vec4.
+    // A colour tinted by the component's colour and transformed as the renderer transforms colours, into a vec4.
     private fun writeShaderColor(renderer: Renderer, color: Color4, out: FloatArray) {
-        val content = contentColor
-        renderer.transformColorInto(color.red * content.red, color.green * content.green, color.blue * content.blue,
+        val tint = this.color
+        renderer.transformColorInto(color.red * tint.red, color.green * tint.green, color.blue * tint.blue,
             color.alpha, out)
     }
 

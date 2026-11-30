@@ -491,23 +491,6 @@ abstract class Component {
      */
     var tintChildren: Boolean = true
 
-    private var contentColorSource: Color3? = null
-    private var contentColorCache = Color4.White
-
-    /**
-     * The [color] as an opaque [Color4], used to draw the component's own content. The [alpha] is
-     * already applied to everything the component draws through the renderer's alpha stack.
-     */
-    protected val contentColor: Color4
-        get() {
-            val color = color
-            if (color !== contentColorSource) {
-                contentColorSource = color
-                contentColorCache = Color4(color.red, color.green, color.blue, 1f)
-            }
-            return contentColorCache
-        }
-
     /**
      * The opacity of the component, from 0 to 1, multiplied into everything it and its children
      * draw.

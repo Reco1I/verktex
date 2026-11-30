@@ -94,6 +94,24 @@ open class Color3 @JvmOverloads constructor(
 
     override fun toString() = "Color3(red=$red, green=$green, blue=$blue)"
 
+    // Cached as a component draws with its color every frame, see packedRGBA.
+    private var packedCache = 0
+    private var isPacked = false
+
+    /**
+     * The color with an opaque alpha as 8-bit red, green, blue and alpha channels in this order in
+     * memory, the way vertex colors are stored, as a little-endian int (red in the lowest byte), as
+     * [Color4.packedRGBA].
+     */
+    val packedRGBA: Int
+        get() {
+            if (!isPacked) {
+                packedCache = red8 or (green8 shl 8) or (blue8 shl 16) or (255 shl 24)
+                isPacked = true
+            }
+            return packedCache
+        }
+
     /**
      * Returns the red channel in 8 bits representation (0..255)
      */

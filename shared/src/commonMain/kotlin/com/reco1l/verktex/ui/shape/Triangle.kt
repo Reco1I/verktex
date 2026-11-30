@@ -23,7 +23,7 @@ open class Triangle : Canvas() {
             width = bounds.width,
             height = bounds.height,
             middle = middle,
-            color = contentColor
+            color = color
         )
     }
 }
