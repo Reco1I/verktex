@@ -59,7 +59,6 @@ open class ScrollableContainer : Container() {
             field = value
             isAtEndX = true
             isAtEndY = true
-            invalidateLayout()
         }
 
     /**

@@ -40,24 +40,6 @@ open class Container : Component(), MutableIterable<Component> {
     val childCount
         get() = children.size
 
-    /**
-     * Whether this container lays out its children only when something changed: a measure pass
-     * (size, position or children), an invalidated layout below it or other bounds given by its
-     * parent. Otherwise it lays out every frame.
-     *
-     * Only for content that stays still, children positioned by an ongoing layout (like a
-     * scrolling container) would stop moving.
-     */
-    var staticLayout = false
-        set(value) {
-            if (field == value) return
-            field = value
-            invalidateLayout()
-        }
-
-    override val isLayoutStatic
-        get() = staticLayout
-
 
     init {
         width = Dimension.WrapContent
@@ -423,8 +405,6 @@ open class Container : Component(), MutableIterable<Component> {
         }
         children.remove(this)
         children.add(this)
-        // The order can matter to the layout, e.g. in a linear container.
-        this@Container.invalidateLayout()
     }
 
     /**
@@ -437,7 +417,6 @@ open class Container : Component(), MutableIterable<Component> {
         }
         children.remove(this)
         children.add(0, this)
-        this@Container.invalidateLayout()
     }
 
 

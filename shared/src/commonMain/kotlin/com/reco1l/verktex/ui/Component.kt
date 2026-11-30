@@ -168,7 +168,6 @@ abstract class Component {
         set(value) {
             if (field == value) return
             field = value
-            invalidateLayout()
         }
 
     /**
@@ -180,7 +179,6 @@ abstract class Component {
         set(value) {
             if (field == value) return
             field = value
-            invalidateLayout()
         }
 
     /**
@@ -629,21 +627,6 @@ abstract class Component {
     //region Invalidation
 
     /**
-     * Whether the component's layout is invalid and needs to be processed next frame.
-     */
-    // Laying out is cheap, so it runs every frame and this flag is never reset. Scrolling and
-    // animated positions rely on it. Only a static layout resets it, see [isLayoutStatic].
-    var layoutInvalid = true
-        private set
-
-    /**
-     * Whether this component keeps its layout until it is invalidated, instead of laying out every
-     * frame. See [Container.staticLayout].
-     */
-    protected open val isLayoutStatic
-        get() = false
-
-    /**
      * Whether the component's measurement is invalid and needs to be processed next frame.
      */
     var measureInvalid = true
@@ -654,16 +637,6 @@ abstract class Component {
      */
     var transformationsInvalid = true
         private set
-
-    /**
-     * Marks this component's layout as invalid.
-     */
-    fun invalidateLayout() {
-        layoutInvalid = true
-        // A static ancestor skips its pass while valid, so the change has to reach it to lay this
-        // component out again. Every other component is always invalid, there it changes nothing.
-        parent?.invalidateLayout()
-    }
 
     /**
      * Marks this component's measure as invalid.
@@ -760,8 +733,6 @@ abstract class Component {
 
     private var lastMeasureConstraints: LayoutConstraints? = null
 
-    private var lastLayoutBounds: Vec4? = null
-
     /**
      * Measures the component with the given layout constraints. This method will call [onMeasure]
      * to perform the actual measurement.
@@ -780,11 +751,6 @@ abstract class Component {
         // Reset before measuring, invalidations made meanwhile must trigger another pass.
         measureInvalid = false
         lastMeasureConstraints = parentContraints
-
-        // A measure pass means a size, position or child changed, which a static layout must apply.
-        if (isLayoutStatic) {
-            layoutInvalid = true
-        }
 
         val ownConstraints = parentContraints.resolve(width, height).limit(
             minWidth,
@@ -805,7 +771,6 @@ abstract class Component {
         measuredSize = ownConstraints.constrain(Vec2(contentSize.x * widthFactor, contentSize.y * heightFactor))
 
         if (oldMeasuredSize != measuredSize) {
-            invalidateLayout()
             onSizeChanged()
         }
 
@@ -823,18 +788,6 @@ abstract class Component {
      * the actual layout of the component. The bounds are expected to be in the parent's coordinate system.
      */
     open fun layout(assignedBounds: Vec4) {
-        if (isLayoutStatic) {
-            if (!layoutInvalid && assignedBounds == lastLayoutBounds) {
-                return
-            }
-
-            // Reset before laying out, invalidations made meanwhile must trigger another pass.
-            layoutInvalid = false
-            lastLayoutBounds = assignedBounds
-        } else if (!layoutInvalid) {
-            return
-        }
-
         val oldBounds = bounds
         val placement = paddingLayout.place(this, assignedBounds, placeInArea)
 
