@@ -7,9 +7,10 @@ import com.reco1l.verktex.data.Colors
 import com.reco1l.verktex.data.px
 import com.reco1l.verktex.math.ColorInterpolation
 import com.reco1l.verktex.math.Easing
+import com.reco1l.verktex.ui.container.Container
 
 /**
- * Called when a transform or a step of a choreography has finished.
+ * Called when a transform has finished.
  */
 fun interface OnTransformFinished {
     operator fun invoke(component: Component)
@@ -52,38 +53,125 @@ inline fun animatableColor(crossinline get: () -> Color4, crossinline set: (Colo
 }
 
 /**
- * A single timed change of a property of a [Component]. Created by the transform functions such as
- * [scaleTo] and advanced by [Component.update].
+ * A single timed change of a property of a [Component]. Created by the transform functions such as [scaleTo], or by
+ * a [TransformSequence], and applied by [Component.update] at the time of the component's clock
+ * ([transformTime]).
  *
- * Only the latest transform that started on a property applies: one starting replaces those that started before it on
- * the same property, which are removed without calling their callbacks. Retargeting a running animation is then just
- * adding a new transform, which starts from the current value.
+ * A transform is either:
+ *
+ * - **Running**, started relative to now ([Component.fadeTo], [transformSequence]): it starts from the value the
+ *   property has when it starts, and is removed once it has finished. The latest one to start on a property replaces
+ *   those that started before it, which are removed without calling their callbacks, so retargeting a running
+ *   animation is just adding a new transform.
+ * - **Kept**, placed at an absolute time ([transformsAt], [TransformSequence.at]): it's kept until the transforms of
+ *   the component are cleared, and the state of its properties is computed from the time alone, so seeking and going
+ *   back in time work. It starts from where the previous kept transform on the same property ends, see
+ *   [transformsAt].
  */
-class Transform internal constructor(
-    internal val target: Component,
-    private val kind: Kind,
-    internal val startTime: Float,
-    private val duration: Float,
-    private var easing: Easing,
-    private val endX: Float = 0f,
-    private val endY: Float = 0f,
-    private val endColor: Color4 = Color4.White,
-    private val floatProperty: AnimatableFloat? = null,
-    private val colorProperty: AnimatableColor? = null,
-    private val endRGB: Color3 = Colors.White,
-) {
+class Transform internal constructor(internal val target: Component) {
+
+    internal var kind = Kind.Delay
+        private set
+
+    internal var startTime = 0f
+        private set
+
+    private var duration = 0f
+    private var easing = Easing.None
+
+    internal var isKept = false
+        private set
+
+    // Bumped each time a kept transform is pooled, for whoever kept a reference to tell it's no longer the same.
+    internal var generation = 0
+        private set
+
+    internal var endX = 0f
+        private set
+    internal var endY = 0f
+        private set
+    internal var endColor = Color4.White
+        private set
+    internal var endRGB = Colors.White
+        private set
+
+    internal var floatProperty: AnimatableFloat? = null
+        private set
+    internal var colorProperty: AnimatableColor? = null
+        private set
+
+    internal var startX = 0f
+    internal var startY = 0f
+    internal var startColor = Color4.White
+    internal var startRGB = Colors.White
 
     private var hasStarted = false
-    private var startX = 0f
-    private var startY = 0f
-    private var startColor = Color4.White
-    private var startRGB = Colors.White
+
+    // Whether the value it starts from was given rather than taken from the property.
+    internal var hasFixedStart = false
+        private set
 
     internal var onFinished: OnTransformFinished? = null
         private set
 
+    // Whether the callback of a kept transform was called, which is only once.
+    internal var isCallbackCalled = false
+
     internal val endTime
         get() = startTime + duration
+
+    internal val customProperty: Any?
+        get() = floatProperty ?: colorProperty
+
+
+    internal fun set(
+        kind: Kind,
+        startTime: Float,
+        duration: Float,
+        easing: Easing,
+        isKept: Boolean,
+        endX: Float = 0f,
+        endY: Float = 0f,
+        endColor: Color4 = Color4.White,
+        floatProperty: AnimatableFloat? = null,
+        colorProperty: AnimatableColor? = null,
+        endRGB: Color3 = Colors.White,
+    ): Transform {
+        this.kind = kind
+        this.startTime = startTime
+        this.duration = duration
+        this.easing = easing
+        this.isKept = isKept
+        this.endX = endX
+        this.endY = endY
+        this.endColor = endColor
+        this.floatProperty = floatProperty
+        this.colorProperty = colorProperty
+        this.endRGB = endRGB
+        hasStarted = false
+        hasFixedStart = false
+        onFinished = null
+        isCallbackCalled = false
+        return this
+    }
+
+    /**
+     * Makes it start from [value] instead of the value the property has, for a transform of a single float property.
+     */
+    internal fun startFrom(value: Float) {
+        startX = value
+        hasFixedStart = true
+    }
+
+    /**
+     * Forgets what it refers to, before it's pooled.
+     */
+    internal fun recycle() {
+        generation++
+        onFinished = null
+        floatProperty = null
+        colorProperty = null
+    }
 
 
     /**
@@ -103,34 +191,34 @@ class Transform internal constructor(
     }
 
     /**
-     * Returns a sequence whose next transforms start when this one ends.
+     * Returns a sequence whose next transforms start when this one ends, kept as this one is.
      */
-    fun then() = TransformSequence(target, endTime)
+    fun then() = TransformSequence(target, endTime, isKept)
 
 
     /**
      * Whether [other], which started after this one, replaces it: it changes every property this one does.
      */
     internal fun isReplacedBy(other: Transform): Boolean {
-        val custom: Any? = floatProperty ?: colorProperty
+        val custom = customProperty
         if (custom != null) {
-            return custom === (other.floatProperty ?: other.colorProperty)
+            return custom === other.customProperty
         }
         val properties = kind.properties
         return properties != 0 && properties and other.kind.properties == properties
     }
 
     /**
-     * Applies this transform at the given time.
+     * Applies the properties of [mask] this transform changes at the given time.
      *
      * @return Whether it has finished.
      */
-    internal fun apply(time: Float): Boolean {
+    internal fun apply(time: Float, mask: Int = ALL_PROPERTIES): Boolean {
         if (time < startTime) {
             return false
         }
 
-        if (!hasStarted) {
+        if (!isKept && !hasStarted) {
             captureStartValues()
             hasStarted = true
         }
@@ -138,11 +226,19 @@ class Transform internal constructor(
         val hasEnded = duration <= 0f || time >= endTime
         val progress = if (hasEnded) 1f else easing.interpolate((time - startTime) / duration).coerceIn(0f, 1f)
 
+        applyProgress(progress, mask)
+        return hasEnded
+    }
+
+    /**
+     * Applies the value at the given eased [progress], 0 being the value it starts from, even without a duration.
+     */
+    internal fun applyProgress(progress: Float, mask: Int = ALL_PROPERTIES) {
         when (kind) {
             Kind.Delay -> Unit
             Kind.Scale -> {
-                target.scaleX = lerp(startX, endX, progress)
-                target.scaleY = lerp(startY, endY, progress)
+                if (mask and SCALE_X != 0) target.scaleX = lerp(startX, endX, progress)
+                if (mask and SCALE_Y != 0) target.scaleY = lerp(startY, endY, progress)
             }
             Kind.ScaleX -> target.scaleX = lerp(startX, endX, progress)
             Kind.ScaleY -> target.scaleY = lerp(startX, endX, progress)
@@ -151,15 +247,13 @@ class Transform internal constructor(
             Kind.TranslationX -> target.translationX = lerp(startX, endX, progress).px
             Kind.TranslationY -> target.translationY = lerp(startX, endX, progress).px
             Kind.Translation -> {
-                target.translationX = lerp(startX, endX, progress).px
-                target.translationY = lerp(startY, endY, progress).px
+                if (mask and TRANSLATION_X != 0) target.translationX = lerp(startX, endX, progress).px
+                if (mask and TRANSLATION_Y != 0) target.translationY = lerp(startY, endY, progress).px
             }
             Kind.Color -> target.color = ColorInterpolation.colorAt(progress, startRGB, endRGB, 0f, 1f)
             Kind.CustomFloat -> floatProperty!!.value = lerp(startX, endX, progress)
             Kind.CustomColor -> colorProperty!!.value = ColorInterpolation.colorAt(progress, startColor, endColor, 0f, 1f)
         }
-
-        return hasEnded
     }
 
     /**
@@ -174,6 +268,9 @@ class Transform internal constructor(
     }
 
     private fun captureStartValues() {
+        if (hasFixedStart) {
+            return
+        }
         when (kind) {
             Kind.Delay -> Unit
             Kind.Scale -> {
@@ -196,42 +293,78 @@ class Transform internal constructor(
         }
     }
 
+    /**
+     * Whether the given property of a two-property kind is held in [startY] and [endY].
+     */
+    internal fun isSecondValue(property: Int) =
+        (kind == Kind.Scale && property == SCALE_Y) || (kind == Kind.Translation && property == TRANSLATION_Y)
+
     private fun lerp(start: Float, end: Float, progress: Float) = start + (end - start) * progress
 
 
     // The properties of the component each kind changes, as bits, to know which transforms replace which.
     internal enum class Kind(val properties: Int) {
         Delay(0),
-        Scale(0b11),
-        ScaleX(0b1),
-        ScaleY(0b10),
-        Alpha(0b100),
-        Rotation(0b1000),
-        TranslationX(0b10000),
-        TranslationY(0b100000),
-        Translation(0b110000),
-        Color(0b1000000),
+        Scale(SCALE_X or SCALE_Y),
+        ScaleX(SCALE_X),
+        ScaleY(SCALE_Y),
+        Alpha(ALPHA),
+        Rotation(ROTATION),
+        TranslationX(TRANSLATION_X),
+        TranslationY(TRANSLATION_Y),
+        Translation(TRANSLATION_X or TRANSLATION_Y),
+        Color(COLOR),
         CustomFloat(0),
         CustomColor(0)
+    }
+
+    internal companion object {
+        const val SCALE_X = 1
+        const val SCALE_Y = 1 shl 1
+        const val ALPHA = 1 shl 2
+        const val ROTATION = 1 shl 3
+        const val TRANSLATION_X = 1 shl 4
+        const val TRANSLATION_Y = 1 shl 5
+        const val COLOR = 1 shl 6
+
+        // The float properties, those but the color.
+        const val FLOAT_PROPERTY_COUNT = 6
+        const val ALL_PROPERTIES = (1 shl 7) - 1
     }
 }
 
 
 /**
- * The transforms running on a [Component].
+ * The transforms of a [Component].
  */
 internal class TransformTracker {
 
     // The time of the engine clock, which restarts when no transforms are left. A custom clock is used as it is.
     private var accumulatedTime = 0f
 
-    // Sorted by start time, those starting at the same time in the order they were added.
+    // The running transforms, sorted by start time, those starting at the same time in the order they were added.
     private val transforms = ArrayList<Transform>()
+
+    // The kept transforms, in the order they were added: the latest added that has started wins on a property.
+    private val kept = ArrayList<Transform>()
+
+    // Kept transforms given back by clear, reused by obtain.
+    private val freeKept = ArrayList<Transform>()
 
     private val finished = ArrayList<Transform>()
 
+    private val dueCallbacks = ArrayList<OnTransformFinished>()
+
+    private val appliedCustom = ArrayList<Any>()
+
     // The transforms added while recording, see recordAdded.
     private var recording: ArrayList<Transform>? = null
+
+    // The value each property ends at after the kept transforms added so far, for the next one to start from.
+    private var chainedProperties = 0
+    private val chainedValues = FloatArray(Transform.FLOAT_PROPERTY_COUNT)
+    private var chainedRGB = Colors.White
+    private var chainedCustom: HashMap<Any, Any>? = null
 
 
     /**
@@ -239,22 +372,136 @@ internal class TransformTracker {
      */
     fun currentTime(target: Component) = target.timing.active?.time ?: accumulatedTime
 
+    /**
+     * A transform to set and add, reused from the pool if it will be kept.
+     */
+    fun obtain(target: Component, isKept: Boolean): Transform =
+        if (isKept) freeKept.removeLastOrNull() ?: Transform(target) else Transform(target)
+
     fun add(transform: Transform): Transform {
-        var index = transforms.size
-        while (index > 0 && transforms[index - 1].startTime > transform.startTime) {
-            index--
+        if (transform.isKept) {
+            chain(transform)
+            kept.add(transform)
+        } else {
+            var index = transforms.size
+            while (index > 0 && transforms[index - 1].startTime > transform.startTime) {
+                index--
+            }
+            transforms.add(index, transform)
+            transform.startIfDue(currentTime(transform.target))
         }
-        transforms.add(index, transform)
         recording?.add(transform)
-        transform.startIfDue(currentTime(transform.target))
         return transform
     }
 
-    val hasTransforms
-        get() = transforms.isNotEmpty()
+    /**
+     * Makes a kept transform start from where the previous kept one on its property ends, or from the current value.
+     */
+    private fun chain(transform: Transform) {
+        val target = transform.target
 
+        when (transform.kind) {
+            Transform.Kind.Delay -> Unit
+
+            Transform.Kind.Color -> {
+                transform.startRGB = if (chainedProperties and Transform.COLOR != 0) chainedRGB else target.color
+                chainedRGB = transform.endRGB
+                chainedProperties = chainedProperties or Transform.COLOR
+            }
+
+            Transform.Kind.CustomFloat -> {
+                val property = transform.floatProperty!!
+                val custom = chainedCustom ?: HashMap<Any, Any>().also { chainedCustom = it }
+                if (!transform.hasFixedStart) {
+                    transform.startX = custom[property] as Float? ?: property.value
+                }
+                custom[property] = transform.endX
+            }
+
+            Transform.Kind.CustomColor -> {
+                val property = transform.colorProperty!!
+                val custom = chainedCustom ?: HashMap<Any, Any>().also { chainedCustom = it }
+                transform.startColor = custom[property] as Color4? ?: property.value
+                custom[property] = transform.endColor
+            }
+
+            else -> {
+                var properties = transform.kind.properties
+                while (properties != 0) {
+                    val property = properties.takeLowestOneBit()
+                    val index = property.countTrailingZeroBits()
+                    val isSecond = transform.isSecondValue(property)
+
+                    if (!transform.hasFixedStart) {
+                        val start = if (chainedProperties and property != 0) chainedValues[index] else currentValue(target, property)
+                        if (isSecond) transform.startY = start else transform.startX = start
+                    }
+
+                    chainedValues[index] = if (isSecond) transform.endY else transform.endX
+                    chainedProperties = chainedProperties or property
+                    properties = properties and property.inv()
+                }
+            }
+        }
+    }
+
+    private fun currentValue(target: Component, property: Int) = when (property) {
+        Transform.SCALE_X -> target.scaleX
+        Transform.SCALE_Y -> target.scaleY
+        Transform.ALPHA -> target.alpha
+        Transform.ROTATION -> target.rotationZ
+        Transform.TRANSLATION_X -> target.translationX.resolve(target.bounds.width)
+        Transform.TRANSLATION_Y -> target.translationY.resolve(target.bounds.height)
+        else -> 0f
+    }
+
+    val hasTransforms
+        get() = transforms.isNotEmpty() || kept.isNotEmpty()
+
+    /**
+     * Whether a transform is still running: a running one, or a kept one not ended yet.
+     */
+    fun isAnimating(target: Component): Boolean {
+        if (transforms.isNotEmpty()) {
+            return true
+        }
+        val time = currentTime(target)
+        for (i in kept.indices) {
+            if (time < kept[i].endTime) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /**
+     * The time the last transform ends at, [Float.NEGATIVE_INFINITY] if there's none.
+     */
+    fun endTime(): Float {
+        var end = Float.NEGATIVE_INFINITY
+        for (i in transforms.indices) {
+            end = maxOf(end, transforms[i].endTime)
+        }
+        for (i in kept.indices) {
+            end = maxOf(end, kept[i].endTime)
+        }
+        return end
+    }
+
+    /**
+     * Removes every transform, without calling their callbacks. Kept transforms are pooled for the next ones.
+     */
     fun clear() {
         transforms.clear()
+
+        for (i in kept.indices) {
+            kept[i].recycle()
+        }
+        freeKept.addAll(kept)
+        kept.clear()
+
+        chainedProperties = 0
+        chainedCustom?.clear()
     }
 
     /**
@@ -274,16 +521,67 @@ internal class TransformTracker {
     }
 
     /**
-     * Removes [cancelled] if they're still running, without calling their callbacks.
+     * Removes [cancelled] if they're still there, without calling their callbacks. Each is only removed if its
+     * generation is still the one given, a kept transform being reused once pooled.
      */
-    fun cancel(cancelled: List<Transform>) {
-        if (cancelled.isNotEmpty()) {
-            transforms.removeAll(cancelled.toSet())
+    fun cancel(cancelled: List<Transform>, generations: IntArray) {
+        var removedKept = false
+
+        for (i in cancelled.indices) {
+            val transform = cancelled[i]
+            if (transform.generation != generations[i]) {
+                continue
+            }
+            if (transform.isKept) {
+                removedKept = kept.remove(transform) || removedKept
+            } else {
+                transforms.remove(transform)
+            }
+        }
+
+        if (removedKept) {
+            rebuildChain()
+        }
+    }
+
+    // The next kept transform on a property starts from where the remaining ones end, or from its current value.
+    private fun rebuildChain() {
+        chainedProperties = 0
+        chainedCustom?.clear()
+
+        for (i in kept.indices) {
+            val transform = kept[i]
+
+            when (transform.kind) {
+                Transform.Kind.Delay -> Unit
+                Transform.Kind.Color -> {
+                    chainedRGB = transform.endRGB
+                    chainedProperties = chainedProperties or Transform.COLOR
+                }
+                Transform.Kind.CustomFloat -> {
+                    val custom = chainedCustom ?: HashMap<Any, Any>().also { chainedCustom = it }
+                    custom[transform.floatProperty!!] = transform.endX
+                }
+                Transform.Kind.CustomColor -> {
+                    val custom = chainedCustom ?: HashMap<Any, Any>().also { chainedCustom = it }
+                    custom[transform.colorProperty!!] = transform.endColor
+                }
+                else -> {
+                    var properties = transform.kind.properties
+                    while (properties != 0) {
+                        val property = properties.takeLowestOneBit()
+                        chainedValues[property.countTrailingZeroBits()] =
+                            if (transform.isSecondValue(property)) transform.endY else transform.endX
+                        chainedProperties = chainedProperties or property
+                        properties = properties and property.inv()
+                    }
+                }
+            }
         }
     }
 
     fun update(target: Component, elapsedTime: Float) {
-        if (transforms.isEmpty()) {
+        if (transforms.isEmpty() && kept.isEmpty()) {
             accumulatedTime = 0f
             return
         }
@@ -292,6 +590,89 @@ internal class TransformTracker {
 
         val time = currentTime(target)
 
+        if (transforms.isNotEmpty()) {
+            updateRunning(target, time)
+        }
+
+        // After the running ones: a property with kept transforms is theirs.
+        if (kept.isNotEmpty()) {
+            applyKept(time)
+            callKeptCallbacks(target, time)
+        }
+    }
+
+    private fun applyKept(time: Float) {
+        var applied = 0
+        appliedCustom.clear()
+
+        // Only the latest added that already started matters on each property.
+        for (i in kept.indices.reversed()) {
+            val transform = kept[i]
+            if (transform.startTime > time) {
+                continue
+            }
+
+            val custom = transform.customProperty
+            if (custom != null) {
+                if (appliedCustom.none { it === custom }) {
+                    appliedCustom.add(custom)
+                    transform.apply(time)
+                }
+                continue
+            }
+
+            val properties = transform.kind.properties and applied.inv()
+            if (properties != 0) {
+                applied = applied or properties
+                transform.apply(time, properties)
+            }
+        }
+
+        // Properties whose first transform didn't start yet are held at the value it starts from.
+        for (i in kept.indices) {
+            val transform = kept[i]
+
+            val custom = transform.customProperty
+            if (custom != null) {
+                if (appliedCustom.none { it === custom }) {
+                    appliedCustom.add(custom)
+                    transform.applyProgress(0f)
+                }
+                continue
+            }
+
+            val properties = transform.kind.properties and applied.inv()
+            if (properties != 0) {
+                applied = applied or properties
+                transform.applyProgress(0f, properties)
+            }
+        }
+    }
+
+    private fun callKeptCallbacks(target: Component, time: Float) {
+        for (i in kept.indices) {
+            val transform = kept[i]
+            val callback = transform.onFinished
+
+            if (callback != null && !transform.isCallbackCalled && time >= transform.endTime) {
+                transform.isCallbackCalled = true
+                dueCallbacks.add(callback)
+            }
+        }
+
+        if (dueCallbacks.isEmpty()) {
+            return
+        }
+
+        // Called once the list is consistent, they can add or clear transforms.
+        val callbacks = dueCallbacks.toTypedArray()
+        dueCallbacks.clear()
+        for (callback in callbacks) {
+            callback(target)
+        }
+    }
+
+    private fun updateRunning(target: Component, time: Float) {
         // Callbacks can add transforms starting right away, which are applied in the same frame. Bounded in case
         // callbacks keep adding transforms that finish at once.
         for (pass in 0 until MAX_PASSES) {
@@ -329,24 +710,39 @@ internal class TransformTracker {
         }
     }
 
-    // Removes the started transforms that a transform started after them replaces.
+    // Removes the started running transforms that a transform started after them replaces, kept ones included.
     private fun removeReplaced(time: Float) {
-        var i = transforms.size - 2
+        var i = transforms.size - 1
         while (i >= 0) {
             val transform = transforms[i]
 
-            if (transform.startTime <= time) {
-                for (j in i + 1 until transforms.size) {
-                    val other = transforms[j]
-                    // One that ended before the other started just finished, its callback is called.
-                    if (other.startTime <= time && other.startTime < transform.endTime && transform.isReplacedBy(other)) {
-                        transforms.removeAt(i)
-                        break
-                    }
-                }
+            if (transform.startTime <= time && (isReplacedByRunning(i, time) || isReplacedByKept(transform, time))) {
+                transforms.removeAt(i)
             }
             i--
         }
+    }
+
+    private fun isReplacedByRunning(index: Int, time: Float): Boolean {
+        val transform = transforms[index]
+        for (j in index + 1 until transforms.size) {
+            val other = transforms[j]
+            // One that ended before the other started just finished, its callback is called.
+            if (other.startTime <= time && other.startTime < transform.endTime && transform.isReplacedBy(other)) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun isReplacedByKept(transform: Transform, time: Float): Boolean {
+        for (i in kept.indices) {
+            val other = kept[i]
+            if (other.startTime <= time && other.startTime >= transform.startTime && other.startTime < transform.endTime && transform.isReplacedBy(other)) {
+                return true
+            }
+        }
+        return false
     }
 
     private companion object {
@@ -356,10 +752,21 @@ internal class TransformTracker {
 
 
 /**
- * A group of transforms on the same [Component]. Transforms added one after another run at the same
- * time, use [then] or [delay] to make the next ones wait.
+ * A group of transforms on the same [Component], placed at a cursor: transforms added one after another start at the
+ * same time, use [then] or [delay] to make the next ones wait.
+ *
+ * A sequence started relative to now ([transformSequence], [Transform.then]) adds running transforms. One placed at an
+ * absolute time ([transformsAt], or once [at] is called) adds kept transforms, which stay until the transforms of the
+ * component are cleared so that going back in time works, see [Transform].
  */
-class TransformSequence internal constructor(private val target: Component, private var cursor: Float) {
+class TransformSequence internal constructor(
+    private val target: Component,
+    private var cursor: Float,
+    private var isAbsolute: Boolean,
+) {
+
+    // The time the transforms added since the sequence started, or since the last at, end at.
+    private var chainEnd = cursor
 
     private var last: Transform? = null
 
@@ -374,14 +781,79 @@ class TransformSequence internal constructor(private val target: Component, priv
         floatProperty: AnimatableFloat? = null,
         colorProperty: AnimatableColor? = null,
         rgb: Color3 = Colors.White,
+        from: Float = Float.NaN,
     ): TransformSequence {
-        val transform = Transform(target, kind, cursor, duration, easing, x, y, color, floatProperty, colorProperty, rgb)
-        target.transformTracker().add(transform)
+        val tracker = target.transformTracker()
+        val transform = tracker.obtain(target, isAbsolute)
+            .set(kind, cursor, duration, easing, isAbsolute, x, y, color, floatProperty, colorProperty, rgb)
+
+        if (!from.isNaN()) {
+            transform.startFrom(from)
+        }
+        tracker.add(transform)
+
+        chainEnd = maxOf(chainEnd, transform.endTime)
 
         val currentLast = last
         if (currentLast == null || transform.endTime >= currentLast.endTime) {
             last = transform
         }
+        return this
+    }
+
+
+    /**
+     * Makes the next transforms start at the given time on the clock of the component, and the sequence add kept
+     * transforms, see [Transform].
+     */
+    fun at(time: Float): TransformSequence {
+        cursor = time
+        chainEnd = time
+        last = null
+        isAbsolute = true
+        return this
+    }
+
+    /**
+     * Makes the next transforms start [duration] seconds after the current position of the sequence.
+     */
+    fun delay(duration: Float): TransformSequence {
+        add(Transform.Kind.Delay, duration, Easing.None)
+        cursor += duration
+        return this
+    }
+
+    /**
+     * Makes the next transforms start once all the previous ones, since the sequence started or the last [at], have
+     * ended.
+     */
+    fun then(): TransformSequence {
+        cursor = chainEnd
+        return this
+    }
+
+    /**
+     * Makes the next transforms start [delay] seconds after all the previous ones, since the sequence started or the
+     * last [at], have ended.
+     */
+    fun then(delay: Float): TransformSequence {
+        cursor = chainEnd + delay
+        return this
+    }
+
+    /**
+     * Calls [onFinished] once the previous transforms, since the sequence started or the last [at], have ended. On a
+     * kept sequence it's called once, not again if time goes back and passes it again.
+     */
+    fun after(onFinished: OnTransformFinished): TransformSequence {
+        val currentLast = last
+        if (currentLast == null || currentLast.onFinished != null) {
+            val position = cursor
+            cursor = chainEnd
+            add(Transform.Kind.Delay, 0f, Easing.None)
+            cursor = position
+        }
+        last!!.after(onFinished)
         return this
     }
 
@@ -402,6 +874,12 @@ class TransformSequence internal constructor(private val target: Component, priv
 
     fun fadeOut(duration: Float = 0f, easing: Easing = Easing.None) = fadeTo(0f, duration, easing)
 
+    /**
+     * Fades in starting from [from], whatever the alpha was before.
+     */
+    fun fadeInFrom(from: Float, duration: Float = 0f, easing: Easing = Easing.None) =
+        add(Transform.Kind.Alpha, duration, easing, 1f, from = from)
+
     fun moveTo(x: Float, y: Float, duration: Float = 0f, easing: Easing = Easing.None) =
         add(Transform.Kind.Translation, duration, easing, x, y)
 
@@ -414,42 +892,20 @@ class TransformSequence internal constructor(private val target: Component, priv
     fun rotateTo(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
         add(Transform.Kind.Rotation, duration, easing, value)
 
+    /**
+     * Changes the component's [Component.color]. Its alpha is changed by [fadeTo].
+     */
     fun colorTo(color: Color3, duration: Float = 0f, easing: Easing = Easing.None) =
         add(Transform.Kind.Color, duration, easing, rgb = color)
+
+    fun colorTo(red: Float, green: Float, blue: Float, duration: Float = 0f, easing: Easing = Easing.None) =
+        colorTo(Color3(red, green, blue), duration, easing)
 
     fun animate(property: AnimatableFloat, value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
         add(Transform.Kind.CustomFloat, duration, easing, value, floatProperty = property)
 
     fun animateColor(property: AnimatableColor, color: Color4, duration: Float = 0f, easing: Easing = Easing.None) =
         add(Transform.Kind.CustomColor, duration, easing, color = color, colorProperty = property)
-
-    /**
-     * Makes the next transforms start [duration] seconds after the current position of the sequence.
-     */
-    fun delay(duration: Float): TransformSequence {
-        add(Transform.Kind.Delay, duration, Easing.None)
-        cursor += duration
-        return this
-    }
-
-    /**
-     * Makes the next transforms start once all the previous ones have ended.
-     */
-    fun then(): TransformSequence {
-        last?.let { cursor = it.endTime }
-        return this
-    }
-
-    /**
-     * Sets the callback called when the last transform of this sequence to end has finished.
-     */
-    fun after(onFinished: OnTransformFinished): TransformSequence {
-        if (last == null) {
-            add(Transform.Kind.Delay, 0f, Easing.None)
-        }
-        last!!.after(onFinished)
-        return this
-    }
 }
 
 
@@ -465,11 +921,20 @@ private fun Component.addTransform(
     rgb: Color3 = Colors.White,
 ): Transform {
     val tracker = transformTracker()
-    return tracker.add(Transform(this, kind, tracker.currentTime(this), duration, easing, x, y, color, floatProperty, colorProperty, rgb))
+    val transform = tracker.obtain(this, false)
+        .set(kind, tracker.currentTime(this), duration, easing, false, x, y, color, floatProperty, colorProperty, rgb)
+    return tracker.add(transform)
 }
 
 /**
- * Creates a group of transforms starting after [delay] seconds, see [TransformSequence]. A negative delay
+ * The time the transforms of this component are placed at, in seconds: the time of its clock ([Component.timing]),
+ * or for a component paced by the engine's, a time that starts over whenever it has no transforms.
+ */
+val Component.transformTime: Float
+    get() = transforms?.currentTime(this) ?: timing.active?.time ?: 0f
+
+/**
+ * Creates a group of running transforms starting after [delay] seconds, see [TransformSequence]. A negative delay
  * makes them start in the past, as if they were already running.
  */
 inline fun Component.transformSequence(delay: Float = 0f, block: TransformSequence.() -> Unit): TransformSequence {
@@ -478,7 +943,38 @@ inline fun Component.transformSequence(delay: Float = 0f, block: TransformSequen
 
 @PublishedApi
 internal fun Component.newTransformSequence(delay: Float): TransformSequence {
-    return TransformSequence(this, transformTracker().currentTime(this) + delay)
+    return TransformSequence(this, transformTracker().currentTime(this) + delay, false)
+}
+
+/**
+ * Creates a group of kept transforms starting at [time] on the clock of this component ([transformTime]), see
+ * [TransformSequence]. They stay until the transforms are cleared, and the component's state is computed from the
+ * time alone, so seeking and going back in time work:
+ *
+ * ```
+ * circle.transformsAt(hitTime - preempt) { fadeIn(fadeInDuration) }
+ * circle.transformsAt(hitTime) { fadeOut(0.2f).scaleTo(1.5f, 0.2f, Easing.OutQuad) }
+ * ```
+ *
+ * Each kept transform starts from where the previous kept one on the same property ends, in the order they were
+ * added, or from the property's current value if it's the first: add those of a property in chronological order.
+ * Where several have started, the latest added applies, and before the first one on a property starts, the property
+ * is held at the value it starts from.
+ */
+inline fun Component.transformsAt(time: Float, block: TransformSequence.() -> Unit = {}): TransformSequence {
+    return newAbsoluteSequence(time).apply(block)
+}
+
+/**
+ * Creates a group of kept transforms starting now, see [transformsAt].
+ */
+inline fun Component.transformsNow(block: TransformSequence.() -> Unit = {}): TransformSequence {
+    return newAbsoluteSequence(transformTime).apply(block)
+}
+
+@PublishedApi
+internal fun Component.newAbsoluteSequence(time: Float): TransformSequence {
+    return TransformSequence(this, time, true)
 }
 
 /**
@@ -576,11 +1072,49 @@ fun Component.animateColor(property: AnimatableColor, color: Color4, duration: F
 fun Component.delay(duration: Float) = addTransform(Transform.Kind.Delay, duration, Easing.None)
 
 /**
- * Stops all transforms of this component, leaving its properties at their current values. Their
- * [Transform.after] callbacks are not called.
+ * Removes all the transforms of this component, running and kept, leaving its properties at their current values.
+ * Their callbacks are not called. Kept transforms are pooled, so a pooled component can be given new ones without
+ * allocating.
  */
 fun Component.clearTransforms() {
     transforms?.clear()
+}
+
+/**
+ * The time the last transform of this component ends at, running or kept, [Float.NEGATIVE_INFINITY] if it has none.
+ */
+fun Component.transformsEndTime(): Float = transforms?.endTime() ?: Float.NEGATIVE_INFINITY
+
+/**
+ * The time the last transform of this component and its descendants ends at, see [transformsEndTime], or
+ * [Float.NEGATIVE_INFINITY] when none has one. E.g. the end of everything a hit object and its pieces play, to end
+ * its lifetime with, as osu!lazer's `LatestTransformEndTime`.
+ */
+fun Component.latestTransformEndTime(): Float {
+    var end = transformsEndTime()
+
+    if (this is Container) {
+        for (i in 0 until childCount) {
+            end = maxOf(end, this[i].latestTransformEndTime())
+        }
+    }
+    return end
+}
+
+/**
+ * Clears the transforms of this component and gives back the defaults of what they change: the alpha, the color, the
+ * scale, the rotation and the translation. For a pooled component, before it's used again, so nothing of its last
+ * use is drawn. Its descendants are left as they are: a component resets its own parts.
+ */
+fun Component.resetAnimatedState() {
+    clearTransforms()
+    color = Colors.White
+    alpha = 1f
+    scaleX = 1f
+    scaleY = 1f
+    rotationZ = 0f
+    translationX = 0f.px
+    translationY = 0f.px
 }
 
 
@@ -600,21 +1134,26 @@ class TransitionSlot internal constructor(private val target: Component) {
 
     private var running: List<Transform> = emptyList()
 
+    // The generation of each of running when it was added, see Transform.generation.
+    private var generations = IntArray(0)
+
     /**
      * Cancels what the previous run started and runs [block], whose transforms this slot then tracks.
      */
     fun run(block: Component.() -> Unit) {
         val tracker = target.transformTracker()
-        tracker.cancel(running)
+        tracker.cancel(running, generations)
         running = tracker.recordAdded { target.block() }
+        generations = IntArray(running.size) { running[it].generation }
     }
 
     /**
      * Cancels what the last run started, leaving the properties at their current values.
      */
     fun cancel() {
-        target.transforms?.cancel(running)
+        target.transforms?.cancel(running, generations)
         running = emptyList()
+        generations = IntArray(0)
     }
 }
 

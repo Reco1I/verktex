@@ -1,15 +1,24 @@
 # Transforms
 
 Transforms are timed changes to a component's properties: scale, alpha, rotation, translation and
-color. They're the way to animate UI. A transform runs once from the property's current value to a
-target and is then removed.
+color. They're the one way to animate components, in two forms:
 
-For animations whose state must depend only on a time that can go back, such as gameplay objects
-during seeking, use a [choreography](choreography.md). For animations that follow how the user
-interacts with a component (hover, press, disabled), use [transitions](transitions.md), which are
-built on transforms.
+- **Running transforms** start relative to now (`fadeTo(…)`, `transformSequence { }`). Each runs once
+  from the property's current value to a target and is then removed. They're for UI.
+- **Kept transforms** are placed at an absolute time on the component's clock
+  (`transformsAt(time) { }`). They're kept until cleared and the component's state is computed from
+  the time alone, so seeking and going back in time work. They're for timelines on a clock that can
+  jump, such as the hit objects of gameplay, their effects and storyboards. See
+  [Kept transforms](#kept-transforms).
 
-Source: `shared/src/commonMain/kotlin/com/reco1l/verktex/ui/Transforms.kt`.
+For animations that follow how the user interacts with a component (hover, press, disabled), use
+[transitions](transitions.md), which are built on running transforms.
+
+Sources:
+
+- `shared/src/commonMain/kotlin/com/reco1l/verktex/ui/Transforms.kt`, `TimedTransitions.kt` and `TimedStates.kt`.
+- `TransformsTest`, `KeptTransformsTest`, `TimedTransitionsTest` and `TimedStatesTest`
+  (`shared/src/desktopTest/.../ui/`) cover the behavior described here.
 
 ## Quick start
 
@@ -68,10 +77,15 @@ starts.
 
 - **Transforms added one after another run at the same time**, starting at the sequence's cursor.
 - `then()` moves the cursor to the end of the transforms that end last, so the next ones wait for
-  all of them.
+  all of them. `then(delay)` moves it `delay` seconds after that end.
 - `delay(duration)` moves the cursor later by `duration`, from where it is.
-- `after { … }` calls back when the transform that ends last finishes. On an empty sequence, it calls
-  back on the next update.
+- `at(time)` moves the cursor to an absolute time, starts a new chain for `then` and `after`, and
+  makes the sequence add kept transforms from then on.
+- `after { … }` calls back when the transforms added so far (since the last `at`) have ended. On an
+  empty sequence, it calls back on the next update.
+
+Besides the functions above, a sequence has `scaleXTo`/`scaleYTo`, `moveToY`, `colorTo(r, g, b)`,
+`animate`/`animateColor`, and `fadeInFrom(from)`, which fades in from `from` whatever the alpha was.
 
 ```kotlin
 target.transformSequence(delay = 0.5f) {
@@ -94,15 +108,14 @@ advance in `Component.update`, before `onUpdate`:
 
 - **A transform takes its start value when it starts**, not when it's created. A delayed `fadeTo`
   starts from the alpha the component has once its delay ends.
-- **Transforms apply in the order they were added.** Two transforms on the same property at the same
-  time both set it, and the one added last wins on each frame. Starting a `scaleTo` while another is
-  running takes over smoothly from the current value, but the older one keeps running underneath
-  until it ends. Call `clearTransforms()` first to replace a running animation outright.
+- **The latest transform to start on a property replaces the others.** Starting a `scaleTo` while
+  another is running takes over smoothly from the current value, and the older one is removed
+  without calling its callback.
 - **A finished transform is removed**, then its `after` callback is called. Callbacks can add or
   clear transforms.
-- `clearTransforms()` stops all of them where they are, without calling their callbacks.
-  `clearAnimations()` also clears the choreography.
-- `isAnimating` is true while a transform (or a step of the choreography) is running.
+- `clearTransforms()` stops all of them where they are, running and kept, without calling their
+  callbacks.
+- `isAnimating` is true while a running transform is left, or a kept one hasn't ended.
 
 ### Time
 
@@ -110,10 +123,10 @@ By default transforms follow the engine's frame time: each update adds the frame
 That count restarts at 0 whenever the component has no transforms left.
 
 When the component or one of its ancestors has a clock (`Component.timing.source`, see `timing.active`),
-transforms use that clock's time instead. They then pause when it pauses and follow its rate. They
-don't rewind, though: going back before a transform's start only holds it, and doesn't restore the
-earlier value. For animations that must follow a clock both ways, use a
-[choreography](choreography.md).
+transforms use that clock's time instead. They then pause when it pauses and follow its rate.
+Running transforms don't rewind, though: going back before one's start only holds it, and doesn't
+restore the earlier value. For animations that must follow a clock both ways, use
+[kept transforms](#kept-transforms). `transformTime` is the time transforms are placed at.
 
 `ignoreUpdate = true` freezes a component and its children, including their transforms.
 
@@ -123,17 +136,125 @@ Transforms set properties during the update, so anything that sets the same prop
 frame wins:
 
 - the component's `onUpdate`, such as `Button` easing its scale while pressed;
-- its `choreography`, which applies after transforms;
+- its kept transforms, which apply after running ones;
 - code that sets the property directly every frame.
 
 Give each property one owner.
 
-## Choosing between transforms, choreography and transitions
+## Kept transforms
 
-|                       | Transforms                       | Choreography                            | Transitions                  |
-|-----------------------|----------------------------------|-----------------------------------------|------------------------------|
-| For                   | UI animations                    | Timelines tied to a clock, e.g. gameplay | Reactions to hover and press |
-| Start value           | The current value when it starts | The previous step's end value           | As transforms                |
-| Going back in time    | Not supported                    | Supported, the state depends on the time | Not supported               |
-| When finished         | Removed                          | Kept until cleared                      | Removed                      |
-| Times                 | Relative to now                  | Absolute, on the component's clock      | Relative to the state change |
+A transform placed at an absolute time is kept: it stays after it ends, until the transforms are
+cleared, and the component's state is computed from the time alone. The result doesn't depend on
+the frames played before, and seeking or going back in time just works.
+
+```kotlin
+// Times are in seconds on the clock of the component, e.g. the gameplay clock.
+circle.timing.source = gameplayClock
+
+circle.transformsAt(hitTime - preempt) { fadeIn(fadeInDuration) }
+circle.transformsAt(hitTime) {
+    fadeOut(0.2f)
+    scaleTo(1.5f, 0.2f, Easing.OutQuad)
+}
+```
+
+| Function                    | Starts the kept transforms at                               |
+|-----------------------------|-------------------------------------------------------------|
+| `transformsAt(time) { … }`  | `time`.                                                     |
+| `transformsNow { … }`       | The current time of the component's clock (`transformTime`). |
+| `at(time)` in any sequence  | `time`, and the sequence keeps what it adds from then on.   |
+
+On each update, for each property:
+
+- **Each kept transform starts from where the previous kept one on the same property ends**, in the
+  order they were added, or from the property's value when it's added if it's the first. Add those
+  of a property in chronological order. `fadeInFrom(from)` starts from `from` instead.
+- **The latest added that has started sets the value.** It interpolates from its start to its end
+  value, and once it ends holds its end value. A reaction added later, at an earlier time (e.g. a
+  hit before an object's scheduled fade out), takes over from then on.
+- **Before its first kept transform starts, a property is held at the value it starts from.** E.g.
+  `fadeInFrom(0f)` at a future time makes the component transparent until then.
+- **Properties without kept transforms are left alone**, and kept transforms apply after running
+  ones, so a property with kept transforms ignores running ones. Give each property one owner.
+- `after { }` callbacks of kept transforms are called once, the first time the time passes them, not
+  again when the time goes back and passes them again.
+
+Clearing and reusing:
+
+- `clearTransforms()` removes them and pools them, so a pooled component (e.g. a hit object's piece)
+  gets new ones without allocating. Set the properties' starting values before adding again.
+- A `TransitionSlot` can hold kept transforms too: running it again cancels those it added, and the
+  next kept transforms start from where the remaining ones end.
+- `transformsEndTime()` is when the last transform of a component ends, and
+  `latestTransformEndTime()` the same for a component and its descendants, e.g. to end the lifetime
+  of a hit object once everything its pieces play has ended, as osu!lazer's `LatestTransformEndTime`.
+- `resetAnimatedState()` clears them and gives back the defaults of what they change (alpha, color,
+  scale, rotation and translation), for a pooled component before it's used again. Its descendants
+  are left as they are.
+
+### Transitions keyed by a state
+
+`TimedTransitions<S>` (`timedTransitions { }`) holds a block of kept transforms per state, of any
+type, and plays one on a component at a given time. It's the counterpart of
+[transitions](transitions.md) for a clock that can jump, e.g. the judgement of a hit object keyed by
+its result:
+
+```kotlin
+val judgement = timedTransitions<HitResult> {
+    this[HitResult.Miss] = { fadeInFrom(0f, 0.15f).moveToY(40f, 0.5f, Easing.InQuad).then().fadeOut(0.2f) }
+    otherwise { scaleTo(1.4f, 0.1f).then().scaleTo(1f, 0.1f).delay(0.6f).fadeOut(0.2f) }
+}
+
+val endTime = judgement.play(piece, result, hitTime)
+```
+
+- `this[state] = { … }` sets the block of a state, and `otherwise { … }` the one of every state
+  without its own. A state with neither plays nothing.
+- `play(target, state, time)` builds the block with `transformsAt(time)`. It returns the target's
+  `transformsEndTime()` (or `time` when nothing played), to extend a lifetime with.
+- Nothing is polled nor cancelled: playing is an event at a time, and its transforms are kept, so
+  seeking back before `time` shows the earlier state again. Clear the transforms to play it anew.
+- It keeps no state, so one instance can be shared by every component it animates.
+
+`TimedStates<S, T>` (`timedStates { }`) is the same for a target of any type `T` that animates
+several components at once, e.g. a hit object, whose pieces each play their part when it's hit or
+missed. A block gets the target as its receiver and the time the state is played at:
+
+```kotlin
+private val states = timedStates<ArmedState, HitCircle> {
+    this[ArmedState.Hit] = { time -> circle.transformsAt(time) { scaleTo(1.4f, 0.2f).fadeOut(0.2f) } }
+    otherwise { time -> circle.transformsAt(time) { fadeOut(0.1f) } }
+}
+
+states.play(this, ArmedState.Hit, hitTime)
+```
+
+`play` returns whether the state had a block (its own or `otherwise`).
+
+### Testing
+
+Give the component a `ManualClock`, set its time, and update the component with a `FramedClock`
+over it, as `KeptTransformsTest` does:
+
+```kotlin
+val time = ManualClock()
+val frames = FramedClock(time, false)
+component.timing.source = time
+
+fun seek(to: Float) {
+    time.time = to
+    frames.processFrame()
+    component.update(frames)
+}
+```
+
+## Choosing between running transforms, kept transforms and transitions
+
+|                    | Running transforms               | Kept transforms                          | Transitions                  |
+|--------------------|----------------------------------|------------------------------------------|------------------------------|
+| For                | UI animations                    | Timelines tied to a clock, e.g. gameplay | Reactions to hover and press |
+| Created with       | `fadeTo(…)`, `transformSequence` | `transformsAt`, `transformsNow`, `at`    | `transitions { }`            |
+| Start value        | The current value when it starts | The previous kept one's end value        | As running transforms        |
+| Going back in time | Not supported                    | Supported, the state depends on the time | Not supported                |
+| When finished      | Removed                          | Kept until cleared                       | Removed                      |
+| Times              | Relative to now                  | Absolute, on the component's clock       | Relative to the state change |

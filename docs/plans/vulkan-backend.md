@@ -4,7 +4,7 @@
 **Feasible, medium-to-large effort.** The draw-command level is already backend neutral: a
 `DrawCommand` carries the whole state of a draw (shader, texture, scissor, blend, depth, vertex
 layout, uniforms, quads/instancing, depth clear, framebuffer capture), which maps cleanly onto a
-Vulkan pipeline + dynamic state. The UI tree, layout, `Choreography` and the app never touch GL
+Vulkan pipeline + dynamic state. The UI tree, layout, transforms and the app never touch GL
 directly. What is *not* neutral are the resource and upload contracts below them; those need a
 refactor (useful for any future backend, e.g. Metal/WebGPU) before a Vulkan backend can be written.
 

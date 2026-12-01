@@ -3,7 +3,7 @@ package com.reco1l.verktex.ui
 import com.reco1l.verktex.time.Clock
 
 /**
- * The time of a [Component] ([Component.timing]): the clock pacing its transforms and its choreography,
+ * The time of a [Component] ([Component.timing]): the clock pacing its transforms,
  * and those of its children.
  */
 class Timing internal constructor(private val owner: Component) {

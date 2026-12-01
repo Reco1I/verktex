@@ -1092,12 +1092,12 @@ abstract class Component {
     //region Animation
 
     /**
-     * The clock pacing the transforms and the choreography of this component and its children, see [Timing].
+     * The clock pacing the transforms of this component and its children, see [Timing].
      */
     val timing = Timing(this)
 
     /**
-     * The transforms running on this component, created when the first one is added.
+     * The transforms of this component, created when the first one is added.
      */
     internal var transforms: TransformTracker? = null
         private set
@@ -1105,23 +1105,10 @@ abstract class Component {
     internal fun transformTracker() = transforms ?: TransformTracker().also { transforms = it }
 
     /**
-     * The timeline of this component, see [Choreography].
-     */
-    var choreography: Choreography? = null
-
-    /**
-     * Whether a transform or a step of the choreography is still running.
+     * Whether a transform is still running: a running one, or a kept one that hasn't ended yet, see [Transform].
      */
     val isAnimating: Boolean
-        get() = transforms?.hasTransforms == true || choreography?.let { timing.time < it.endTime } == true
-
-    /**
-     * Removes all the transforms and the choreography, leaving the properties at their current values.
-     */
-    fun clearAnimations() {
-        transforms?.clear()
-        choreography?.clear()
-    }
+        get() = transforms?.isAnimating(this) == true
 
     //endregion
 
@@ -1147,7 +1134,6 @@ abstract class Component {
             locale.applyIfChanged()
             interaction?.update()
             transforms?.update(this, clock.elapsedFrameTime)
-            choreography?.update(timing.time)
             background.update(clock)
             onUpdate(clock)
         }

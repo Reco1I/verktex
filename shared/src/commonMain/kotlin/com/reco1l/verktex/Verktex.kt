@@ -171,7 +171,7 @@ object Verktex {
     /**
      * The clock used across the engine. A frame advances it by at most [MAX_ELAPSED_FRAME_TIME], so that the UI
      * animating on it slows down through a stall instead of skipping ahead. Whatever has to keep to the audio or the
-     * wall clock (gameplay, its choreographies) has a clock of its own.
+     * wall clock (gameplay, its kept transforms) has a clock of its own.
      */
     @JvmStatic
     val clock: FrameClock

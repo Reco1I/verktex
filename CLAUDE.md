@@ -87,7 +87,8 @@ includes this build the same tasks are `:verktex:<project>:<task>`.
   a `PaddingLayout`.
 - Dependency and plugin versions go in `gradle/libs.versions.toml`.
 - UI is a tree of `Component`s measured and laid out through `LayoutConstraints`, animated with
-  transforms, and with `Choreography` for anything whose state must depend only on the time.
+  transforms (`docs/transforms.md`): running ones, relative to now, for UI, and kept ones, placed at
+  an absolute time (`transformsAt`), for anything whose state must depend only on the time.
   Children are placed by containers: `LinearContainer` (a row or a column), `GridContainer` (cells
   of `columns`, or of at least `minColumnWidth`), and `RecyclerContainer`, which only keeps
   components for the visible items of its `data`, in one column or a grid, appends with `addData`,
@@ -108,8 +109,8 @@ includes this build the same tasks are `:verktex:<project>:<task>`.
   `TransitionSlot` per animated state (expanded, checked, shown…), and `transitions`/
   `defaultTransitions` for the interaction state. `FrameClock.interpolateFloat` is only for values
   following a target that keeps moving (a dragged thumb, a menu following its trigger).
-- On a clock that can jump (gameplay), reactions to a state or result are `ChoreographyTransitions`
-  played into the choreography at a time (`docs/choreography.md`). A component drawn in another layer
+- On a clock that can jump (gameplay), reactions to a state or result are kept transforms
+  played at a time, through `TimedTransitions`/`TimedStates` (`docs/transforms.md#kept-transforms`). A component drawn in another layer
   than its parent's is drawn through a `Proxy` (`docs/proxies.md`).
 - A component's color is a `Color3` (`Component.color`) and its opacity its own `alpha`, so changing
   one never changes the other (`colorTo`/`fadeTo`). Colors with an opacity of their own (backgrounds,

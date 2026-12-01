@@ -12,7 +12,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class ChoreographyStatesTest {
+class TimedStatesTest {
 
     private class TestComponent : Component() {
         override fun onDraw(renderer: Renderer) = Unit
@@ -34,12 +34,12 @@ class ChoreographyStatesTest {
     private val frames = FramedClock(time, false)
     private val target = Target().also { it.root.timing.source = time }
 
-    private val states = choreographyStates<State, Target> {
+    private val states = timedStates<State, Target> {
         this[State.Hit] = { at ->
-            circle.choreographAt(at) { it.scaleTo(2f, 0.5f) }
-            ring.choreographAt(at) { it.fadeOut(1f) }
+            circle.transformsAt(at) { scaleTo(2f, 0.5f) }
+            ring.transformsAt(at) { fadeOut(1f) }
         }
-        this[State.Miss] = { at -> circle.choreographAt(at) { it.fadeOut(0.2f) } }
+        this[State.Miss] = { at -> circle.transformsAt(at) { fadeOut(0.2f) } }
     }
 
     private fun seek(to: Float) {
@@ -65,34 +65,34 @@ class ChoreographyStatesTest {
     @Test
     fun `A state without a block plays the fallback or nothing`() {
         assertFalse(states.play(target, State.Idle, 10f))
-        assertEquals(Float.NEGATIVE_INFINITY, target.root.latestChoreographyEndTime(), 0f)
+        assertEquals(Float.NEGATIVE_INFINITY, target.root.latestTransformEndTime(), 0f)
 
-        val withFallback = choreographyStates<State, Target> {
-            otherwise { at -> ring.choreographAt(at) { it.fadeOut(0.3f) } }
+        val withFallback = timedStates<State, Target> {
+            otherwise { at -> ring.transformsAt(at) { fadeOut(0.3f) } }
         }
         assertTrue(withFallback.play(target, State.Idle, 10f))
-        assertEquals(10.3f, target.root.latestChoreographyEndTime(), 1e-4f)
+        assertEquals(10.3f, target.root.latestTransformEndTime(), 1e-4f)
     }
 
     @Test
-    fun `The latest end time is the one of the last choreography of the subtree`() {
+    fun `The latest end time is the one of the last transform of the subtree`() {
         states.play(target, State.Hit, 10f)
-        assertEquals(11f, target.root.latestChoreographyEndTime(), 1e-4f)
+        assertEquals(11f, target.root.latestTransformEndTime(), 1e-4f)
 
-        // A cleared choreography no longer counts.
-        target.ring.clearAnimations()
-        assertEquals(10.5f, target.root.latestChoreographyEndTime(), 1e-4f)
+        // Cleared transforms no longer counts.
+        target.ring.clearTransforms()
+        assertEquals(10.5f, target.root.latestTransformEndTime(), 1e-4f)
     }
 
     @Test
     fun `Resetting the animated state clears the animations and their values`() {
         val component = TestComponent().also { it.timing.source = time }
-        component.choreographAt(0f) { it.fadeTo(0.3f).scaleTo(2f).rotateTo(45f).moveTo(10f, 20f).colorTo(Color3(1f, 0f, 0f)) }
+        component.transformsAt(0f) { fadeTo(0.3f).scaleTo(2f).rotateTo(45f).moveTo(10f, 20f).colorTo(Color3(1f, 0f, 0f)) }
         component.update(frames)
 
         component.resetAnimatedState()
 
-        assertEquals(Float.NEGATIVE_INFINITY, component.latestChoreographyEndTime(), 0f)
+        assertEquals(Float.NEGATIVE_INFINITY, component.latestTransformEndTime(), 0f)
         assertEquals(Colors.White, component.color)
         assertEquals(1f, component.alpha, 0f)
         assertEquals(1f, component.scaleX, 0f)

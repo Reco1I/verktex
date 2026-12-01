@@ -34,7 +34,7 @@ Sources:
   The ones of the proxy's ancestors apply as well, on top. The target isn't drawn while it has no
   parent (removing it from its parent hides it, as without a proxy) or one of its ancestors is
   invisible.
-- **Only drawing moves.** The target is updated, animated (transforms and choreography) and gets
+- **Only drawing moves.** The target is updated, animated (its transforms) and gets
   input through its parent. The proxy takes no space, no input, and is culled by its target's
   bounds.
 

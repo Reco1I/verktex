@@ -151,8 +151,8 @@ buttons and the accent on the others. The other controls draw it in the accent.
 - A disabled `FormControl` takes the hover itself, so its control doesn't highlight.
 
 Things that set properties every frame override transitions on the same property. This applies to
-`onUpdate` easing like the button's, and to a [choreography](choreography.md), which applies after
-transforms. Don't combine them on the same property.
+`onUpdate` easing like the button's, and to [kept transforms](transforms.md#kept-transforms), which apply
+after running ones. Don't combine them on the same property.
 
 ## Hover
 

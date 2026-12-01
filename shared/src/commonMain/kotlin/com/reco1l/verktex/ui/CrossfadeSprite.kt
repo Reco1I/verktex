@@ -64,8 +64,8 @@ open class CrossfadeSprite : Container() {
         val back = sprites[backIndex]
 
         // A fade still running is finished at once.
-        front.clearAnimations()
-        back.clearAnimations()
+        front.clearTransforms()
+        back.clearTransforms()
 
         back.textureRegion = region
 

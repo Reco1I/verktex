@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class ChoreographyTransitionsTest {
+class TimedTransitionsTest {
 
     private class TestComponent : Component() {
         override fun onDraw(renderer: Renderer) = Unit
@@ -19,7 +19,7 @@ class ChoreographyTransitionsTest {
     private val frames = FramedClock(time, false)
     private val component = TestComponent().also { it.timing.source = time }
 
-    private val transitions = choreographyTransitions<Result> {
+    private val transitions = timedTransitions<Result> {
         this[Result.Miss] = { fadeOut(1f) }
         otherwise { scaleTo(2f, 0.5f).then().fadeOut(0.5f) }
     }
@@ -54,10 +54,10 @@ class ChoreographyTransitionsTest {
 
     @Test
     fun `Nothing plays without a block nor a fallback`() {
-        val strict = choreographyTransitions<Result> { this[Result.Miss] = { fadeOut(1f) } }
+        val strict = timedTransitions<Result> { this[Result.Miss] = { fadeOut(1f) } }
 
         assertEquals(10f, strict.play(component, Result.Hit, 10f), 1e-4f)
-        assertNull(component.choreography)
+        assertNull(component.transforms)
     }
 
     @Test
