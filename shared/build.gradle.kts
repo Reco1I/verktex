@@ -150,6 +150,16 @@ kotlin {
     }
 }
 
+// The Android host tests run on Java 17, whatever JDK runs Gradle: Robolectric reads the class files
+// of the JDK it runs on, and newer JDKs have versions it can't read.
+val java17Launcher = javaToolchains.launcherFor {
+    languageVersion = JavaLanguageVersion.of(17)
+}
+
+tasks.withType<Test>().matching { it.name == "testAndroidHostTest" }.configureEach {
+    javaLauncher.set(java17Launcher)
+}
+
 androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addStaticSourceDirectory(sharedAssets.asFile.path)

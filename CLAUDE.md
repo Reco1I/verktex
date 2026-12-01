@@ -22,7 +22,9 @@ cmake -S natives/audio -B build/audio -DVERKTEX_AUDIO_TESTS=ON && cmake --build 
 
 Requires **Java 17**, and for the Android target the **Android NDK 22.1.7171670** and the **android-36.1**
 SDK platform, with `sdk.dir` in `local.properties` or `ANDROID_HOME`. From an application that
-includes this build the same tasks are `:verktex:<project>:<task>`.
+includes this build the same tasks are `:verktex:<project>:<task>`. The Android host tests
+(Robolectric, which can't read the class files of newer JDKs) run on a Java 17 toolchain whatever
+JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
 
 ## Modules
 

@@ -9,6 +9,12 @@ pluginManagement {
     }
 }
 
+// Downloads the JDKs the build asks for when the machine lacks them, e.g. the Java 17 the Android host
+// tests run on.
+plugins {
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
+
 dependencyResolutionManagement {
     repositories {
         // Libraries the Android platform uses that are published nowhere, see maven/README.md.
