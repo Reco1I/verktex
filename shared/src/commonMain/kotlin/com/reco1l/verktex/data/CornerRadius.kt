@@ -13,10 +13,10 @@ import com.reco1l.verktex.ui.themed
  * `themed { CornerRadius(radius.md) }`, see [Themed].
  */
 open class CornerRadius(
-    open val topLeft: Dimension.Fixed,
-    open val topRight: Dimension.Fixed,
-    open val bottomRight: Dimension.Fixed,
-    open val bottomLeft: Dimension.Fixed,
+    open val topLeft: Dimension.Fixed = Dimension.Zero,
+    open val topRight: Dimension.Fixed = Dimension.Zero,
+    open val bottomRight: Dimension.Fixed = Dimension.Zero,
+    open val bottomLeft: Dimension.Fixed = Dimension.Zero,
 ) : ThemeDependent<CornerRadius> {
 
     /**
