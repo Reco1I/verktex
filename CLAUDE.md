@@ -87,6 +87,10 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   `Background` draws, lays out and attaches itself, and a `Padding` covering its parent's padding or
   extending into the safe area (`Padding.CoverParent`, `Padding.SafeArea`) places its component through
   a `PaddingLayout`.
+- Values others follow are `Bindable`s (`bindables/`): `bindValueChanged`, `bindTo`
+  and `getBoundCopy` to share a value, `BindableNumber`s (`BindableInt`, `BindableFloat`…) clamped to
+  their range, and `BindableList`. Listeners run on the thread that sets the value. A component follows
+  a longer-lived one through its `bindings` (`bindings.bind(bindable) { … }`), released as it's detached.
 - Dependency and plugin versions go in `gradle/libs.versions.toml`.
 - UI is a tree of `Component`s measured and laid out through `LayoutConstraints`, animated with
   transforms (`docs/transforms.md`): running ones, relative to now, for UI, and kept ones, placed at

@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui
 
+import com.reco1l.verktex.bindables.ComponentBindings
 import com.reco1l.verktex.PerformanceStats
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.ui.container.Container
@@ -575,7 +576,10 @@ abstract class Component {
             field?.onChildDetached(this)
             field = value
 
-            if (value == null) background.onOwnerRemoved()
+            if (value == null) {
+                background.onOwnerRemoved()
+                bindingsOrNull?.release()
+            }
             field?.onChildAttached(this)
 
             // Themed values are resolved on construction, before the component has a parent. If
@@ -584,6 +588,15 @@ abstract class Component {
                 theme.reapply()
             }
         }
+
+    private var bindingsOrNull: ComponentBindings? = null
+
+    /**
+     * What the component follows of longer-lived [com.reco1l.verktex.bindables.Bindable]s, released as it's
+     * detached from its parent: `bindings.bind(processor.combo) { text = it.newValue.toString() }`.
+     */
+    val bindings: ComponentBindings
+        get() = bindingsOrNull ?: ComponentBindings().also { bindingsOrNull = it }
 
     /**
      * Called when the component is attached to a parent.
