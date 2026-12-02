@@ -6,6 +6,15 @@ import com.reco1l.verktex.ui.ThemeDependent
 import com.reco1l.verktex.ui.isThemed
 import com.reco1l.verktex.ui.themed
 
+fun fadingBorder(
+    width: Dimension.Fixed,
+    top: Color4? = null,
+    right: Color4? = null,
+    bottom: Color4? = null,
+    left: Color4? = null
+) = Border(width, top, right, bottom, left)
+
+
 /**
  * A border drawn along the inner edge of a component, following its shape.
  *
@@ -26,29 +35,24 @@ open class Border(
     open val width: Dimension.Fixed,
 
     /**
-     * The color of the sides not given one of their own, null for none.
-     */
-    color: Color4? = null,
-
-    /**
      * The color of the top side, or null to fade between the left and right ones.
      */
-    open val top: Color4? = color,
+    open val top: Color4? = Color4.Transparent,
 
     /**
      * The color of the right side, or null to fade between the top and bottom ones.
      */
-    open val right: Color4? = color,
+    open val right: Color4? = Color4.Transparent,
 
     /**
      * The color of the bottom side, or null to fade between the left and right ones.
      */
-    open val bottom: Color4? = color,
+    open val bottom: Color4? = Color4.Transparent,
 
     /**
      * The color of the left side, or null to fade between the top and bottom ones.
      */
-    open val left: Color4? = color,
+    open val left: Color4? = Color4.Transparent,
 
 ) : ThemeDependent<Border> {
 
@@ -57,6 +61,11 @@ open class Border(
      */
     constructor(width: Dimension.Fixed, color: Color3) : this(width, color.alpha(1f))
 
+    /**
+     * A border of [color] on every side.
+     */
+    constructor(width: Dimension.Fixed, color: Color4) : this(width, color, color, color, color)
+
 
     /**
      * The color of the border, the one of the top side.
@@ -64,11 +73,6 @@ open class Border(
     val color: Color4
         get() = top ?: left ?: right ?: bottom ?: Color4.Transparent
 
-    /**
-     * The color of the border at the bottom, which the sides without a color fade to from [color].
-     */
-    val colorBottom: Color4
-        get() = bottom ?: color
 
     /**
      * Whether the border is visible at all.

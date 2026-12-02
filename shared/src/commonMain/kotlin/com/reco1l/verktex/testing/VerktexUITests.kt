@@ -22,6 +22,7 @@ import com.reco1l.verktex.data.Color4
 import com.reco1l.verktex.data.Vec2
 import com.reco1l.verktex.data.dip
 import com.reco1l.verktex.data.fill
+import com.reco1l.verktex.data.fadingBorder
 import com.reco1l.verktex.math.Easing
 import com.reco1l.verktex.ui.FAIcon
 import com.reco1l.verktex.ui.Component
@@ -723,16 +724,16 @@ object VerktexUITests : UITestSuite("Verktex") {
                 section("Sides") {
                     panel(CornerRadius(8f.dip), Border(6f.dip, top = red, right = green, bottom = blue, left = yellow))
                     panel(CornerRadius(30f.dip, 0f.dip, 30f.dip, 0f.dip), Border(6f.dip, top = red, right = green, bottom = blue, left = yellow))
-                    panel(CornerRadius(8f.dip), Border(6f.dip, top = Color4.Transparent, right = Color4.Transparent, bottom = Color4.White, left = Color4.Transparent))
+                    panel(CornerRadius(8f.dip), Border(6f.dip,  bottom = Color4.White))
                 }
 
                 section("Fading sides") {
                     // Left and right fade from the top color to the bottom one, the gradient of a bezel.
-                    panel(CornerRadius(8f.dip), Border(6f.dip, top = red, bottom = blue))
+                    panel(CornerRadius(8f.dip), fadingBorder(6f.dip, top = red, bottom = blue))
                     // Top and bottom fade from left to right.
-                    panel(CornerRadius(8f.dip), Border(6f.dip, right = green, left = yellow))
+                    panel(CornerRadius(8f.dip), fadingBorder(6f.dip, right = green, left = yellow))
                     // Only the left side fades, between the top and bottom colors.
-                    panel(CornerRadius(8f.dip), Border(6f.dip, top = red, right = green, bottom = blue))
+                    panel(CornerRadius(8f.dip), fadingBorder(6f.dip, top = red, right = green, bottom = blue))
                 }
 
                 section("Themed") {
