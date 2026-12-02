@@ -876,12 +876,13 @@ abstract class Renderer {
         }
         val margin = 2f / scale
 
-        // Radii larger than the box are reduced by the shader the same way.
+        // How far each corner's curve reaches along the sides, as the shader computes it: further
+        // than the radius, the corners being squircles (lib/sdf.glsl), but at most half the box.
         val maxRadius = min(width, height) / 2f
-        val radiusTopLeft = min(box[4], maxRadius)
-        val radiusTopRight = min(box[5], maxRadius)
-        val radiusBottomRight = min(box[6], maxRadius)
-        val radiusBottomLeft = min(box[7], maxRadius)
+        val radiusTopLeft = min(box[4] * SQUIRCLE_EXTENT, maxRadius)
+        val radiusTopRight = min(box[5] * SQUIRCLE_EXTENT, maxRadius)
+        val radiusBottomRight = min(box[6] * SQUIRCLE_EXTENT, maxRadius)
+        val radiusBottomLeft = min(box[7] * SQUIRCLE_EXTENT, maxRadius)
         val borderWidth = max(box[2], 0f)
 
         val top = max(max(radiusTopLeft, radiusTopRight), borderWidth) + margin
@@ -1928,6 +1929,12 @@ abstract class Renderer {
 
         // The floats after the color in a vertex of VertexLayout.UI.
         private const val UI_BOX_FLOATS = 16
+
+        /**
+         * How much further than its radius a rounded corner's curve reaches along the sides: the
+         * corners are squircles, see `lib/sdf.glsl`, which has the same value.
+         */
+        const val SQUIRCLE_EXTENT = 1.528f
 
         // The modes of the UI shader, see ui.frag.
         private const val UI_MODE_BOX = 0

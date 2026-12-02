@@ -52,7 +52,7 @@ Libraries end in `.glsl`, so the build doesn't compile them as shaders of their 
 |---|---|
 | `lib/viewport.glsl` | `toNDC`: pixels from the top left to normalized device coordinates. |
 | `lib/color.glsl` | `premultiply`: colors given to shaders have straight alpha, textures and the output are premultiplied. |
-| `lib/sdf.glsl` | `roundedBoxSDF`: the signed distance to a box with a radius per corner. |
+| `lib/sdf.glsl` | `roundedBoxSDF`: the signed distance to a box with a radius per corner, whose corners are squircles (superellipses reaching `SQUIRCLE_EXTENT` times the radius along the sides, as round as a circle of the radius at their middle; circles and pills stay round). |
 | `lib/clip.glsl` | `clipCoverage`: the coverage of the current clip, see below. |
 
 ## Clipping
