@@ -93,6 +93,13 @@ Oboe is built from source (pinned, see `gradle/libs.versions.toml`) with `add_su
 links with the static STL the Vulkan library already uses: its Prefab AAR is built against
 `c++_shared`.
 
+## Without a track
+
+`VirtualAudioStream` (`commonMain`, `audio/`) is a silent `AudioStream` of a given length:
+its position advances with the time while it plays, at the rate its speed, pitch and frequency give,
+and it ends, loops and calls `onEnd` as a stream does. An application plays it in place of a track it can't play
+(none, or no audio output), so what follows the track's position keeps running. It needs no backend.
+
 ## The setting in applications
 
 osu!droid offers the choice in its audio settings (an "Output" category) when
