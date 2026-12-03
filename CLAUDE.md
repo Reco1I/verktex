@@ -83,7 +83,7 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
 - `Component` delegates what isn't its own: its theme is a `ThemeScope` (`theme.override`,
   `theme.resolved`, `theme.bind`, `theme.reapply`), what depends on the strings of the locale a `LocaleScope`
   (`locale.bind`), both `BindingScope`s, applied again on the component's next update
-  after a global change (`Verktex.themeVersion`, `Localization.version`), its clock a `Timing` (`timing.source`, `timing.time`; a `FrameStabilityContainer` is the clock of its children and updates them with it, a frame-stable step at a time, calling `onFrame` before and `onFrameUpdated` after), a
+  after a global change (`Verktex.themeVersion`, `Localization.version`), its clock a `Timing` (`timing.source`, `timing.time`; a `FrameStabilityContainer` is the clock of its children and updates them with it, a frame-stable step at a time, calling `onFrame` before and `onFrameUpdated` after, and `fastForward` plays its children forward to a time, a bounded time per update, through `FrameStableClock.processFrameAt`), a
   `Background` draws, lays out and attaches itself, and a `Padding` covering its parent's padding or
   extending into the safe area (`Padding.CoverParent`, `Padding.SafeArea`) places its component through
   a `PaddingLayout`.

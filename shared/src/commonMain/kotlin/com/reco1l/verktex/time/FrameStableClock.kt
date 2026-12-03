@@ -103,6 +103,28 @@ class FrameStableClock(private val referenceClock: SongClock) :
         updateClock()
     }
 
+    /**
+     * Processes a frame at [time] instead of the reference clock's time, as a fast-forward does (see
+     * [com.reco1l.verktex.ui.container.FrameStabilityContainer.fastForward]): the clock moves by the time from its
+     * last frame, none after a [seek]. The reference clock isn't followed until the clock is seeked again.
+     */
+    fun processFrameAt(time: Float) {
+        wallClock.restart()
+        wallElapsedSeconds = 0f
+        requiresCatchUp = false
+
+        manualClock.rate = referenceClock.rate
+        manualClock.isRunning = true
+        manualClock.time = time
+        framedClock.processFrame()
+
+        // After a seek the clock starts there, without moving.
+        if (firstConsumption) {
+            firstConsumption = false
+            framedClock.processFrame()
+        }
+    }
+
     private fun resetState() {
         firstConsumption = true
         invalidTimeLogCount = 0
