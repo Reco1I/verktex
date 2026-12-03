@@ -17,6 +17,12 @@ object Sounds {
      */
     val default = SoundStore("default")
 
+    /**
+     * The volume of every [Sample], multiplying each channel's own. Channels apply it as they play and as their
+     * volume changes.
+     */
+    var sampleVolume = 1f
+
 
     /**
      * The store named [name], created when it's first asked for.

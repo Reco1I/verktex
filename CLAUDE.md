@@ -135,6 +135,10 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   (`Region.isReleased`, never drawn). Whatever outlives a texture refers to it through a
   `TextureReference.Lookup` (e.g. `storedTexture(key, store)`), which `Sprite`, `AnimatedSprite`,
   `TextureText` and `ParticleSystem` follow.
+- A sound effect is a `Sample` over a stored `AudioSample`. Each play is a `SampleChannel` of its
+  own (`play()`, or `getChannel()` to set it up first), with up to `concurrency` plays overlapping
+  (2 by default; one more stops the oldest) on playbacks it keeps and reuses, since backends only
+  release a playback with its sample. `Sounds.sampleVolume` scales every channel.
 - Shaders are GLSL ES 3.00 in `shared/assets/shaders/`, sharing code from `lib/*.glsl` with
   `#import "lib/x.glsl"`, expanded before any translation (`ShaderImports`). Built-in fragment
   shaders multiply their output by `clipCoverage()` (`lib/clip.glsl`), which clips to rounded and

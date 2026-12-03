@@ -31,6 +31,9 @@ android-natives                                        OboeOutput (AudioOutput o
 - `AudioDriver` creates the sources of samples and streams, `Provider` doesn't: switching drivers
   switches every resource the engine and the application load (`Sounds`, and sources created with
   `Verktex.audio`).
+- `Sample` (commonMain) plays an `AudioSample` on pooled channels (`SampleChannel`), up to its
+  `concurrency` at once, over a fixed set of the sample's playbacks: neither BASS nor Oboe frees a
+  playback before its sample.
 - `AudioBackend` lists the backends, `Platform.availableAudioBackends` those the platform has
   (`[BASS, Oboe]` on Android, `[BASS]` on desktop, so applications don't offer a choice there).
 - `createAudioDriver()` (in each platform's source set) reads the setting and falls back to BASS.
