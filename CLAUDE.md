@@ -91,6 +91,11 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   and `getBoundCopy` to share a value, `BindableNumber`s (`BindableInt`, `BindableFloat`…) clamped to
   their range, and `BindableList`. Listeners run on the thread that sets the value. A component follows
   a longer-lived one through its `bindings` (`bindings.bind(bindable) { … }`), released as it's detached.
+- What lives over a span of time is a `LifetimeEntry` (`ui/lifetime/`): a
+  `LifetimeEntryManager` tells which entries become alive or dead as its time moves, either way. Components
+  made often are pooled (`ComponentPool` of `PoolableContainer`s: `get`, then `free`), and a
+  `PoolableContainerWithLifetime` is applied to an entry (`onApply`, `onFree`), which keeps what must outlive a
+  use; `PooledContainerWithLifetime` shows its entries' components while they live.
 - Dependency and plugin versions go in `gradle/libs.versions.toml`.
 - UI is a tree of `Component`s measured and laid out through `LayoutConstraints`, animated with
   transforms (`docs/transforms.md`): running ones, relative to now, for UI, and kept ones, placed at
