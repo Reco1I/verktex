@@ -3,6 +3,7 @@ package com.reco1l.verktex.web.audio
 import com.reco1l.verktex.Logger
 import com.reco1l.verktex.Platform
 import com.reco1l.verktex.audio.AudioBackend
+import com.reco1l.verktex.audio.AudioDuration
 import com.reco1l.verktex.audio.AudioDevice
 import com.reco1l.verktex.audio.AudioDriver
 import com.reco1l.verktex.audio.AudioPlayback
@@ -51,13 +52,15 @@ class WebAudioDriver : AudioDriver() {
 
     override fun createStreamSource(path: String, isExternal: Boolean): AudioStream.Source? {
         val bytes = Platform.provider.read(path, isExternal) ?: return null
+        // The element only knows its duration once it read the file, after the stream is made.
+        val duration = AudioDuration.of(bytes) ?: 0.0
         return object : AudioStream.Source {
-            override fun createStream(): AudioStream = WebAudioStream(createStreamJs(bytes.toUint8Array(), null))
+            override fun createStream(): AudioStream = WebAudioStream(createStreamJs(bytes.toUint8Array(), null), duration)
         }
     }
 
     override fun createUrlStreamSource(url: String): AudioStream.Source = object : AudioStream.Source {
-        override fun createStream(): AudioStream = WebAudioStream(createStreamJs(null, url))
+        override fun createStream(): AudioStream = WebAudioStream(createStreamJs(null, url), 0.0)
     }
 
     override fun onEnumerateDevices(): List<AudioDevice> = if (isAudioSupported()) listOf(device) else emptyList()
@@ -111,12 +114,13 @@ private class WebAudioSample(private val handle: JsAny) : AudioSample() {
 }
 
 
-private class WebAudioStream(private val handle: JsAny) : AudioStream() {
+// knownDuration: its duration as read from the file's headers, until the element knows it.
+private class WebAudioStream(private val handle: JsAny, private val knownDuration: Double) : AudioStream() {
 
     override val isPlaying get() = streamState(handle) == 1
     override val isPaused get() = streamState(handle) == 2
     override val isStalled get() = streamState(handle) == 3
-    override val length get() = streamLength(handle)
+    override val length get() = streamLength(handle).takeIf { it > 0.0 } ?: knownDuration
 
     override var position: Double
         get() = streamPosition(handle)
