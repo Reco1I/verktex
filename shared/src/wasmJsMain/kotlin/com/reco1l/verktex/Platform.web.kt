@@ -159,21 +159,28 @@ actual object Platform {
 
     // The files are copied into the cache, which lives in memory.
     actual fun pickFiles(mimeType: String, onPicked: (List<Path>) -> Unit) {
-        val folder = attached.storage.cacheDirectory / "picked"
         val accept = if (mimeType == "application/octet-stream" || mimeType == "*/*") "" else mimeType
+        pickFilesJs(accept) { names, contents -> copyPicked(names, contents).takeIf { it.isNotEmpty() }?.let(onPicked) }
+    }
 
-        pickFilesJs(accept) { names, contents ->
-            val count = names.length
-            val paths = ArrayList<Path>(count)
-            fileSystem.createDirectories(folder)
-            for (i in 0 until count) {
-                val name = names[i].toString().replace('/', '_')
-                val path = folder / name
-                fileSystem.write(path) { write(Uint8Array(contents[i]).toByteArray()) }
-                paths += path
-            }
-            if (paths.isNotEmpty()) onPicked(paths)
+    /**
+     * Calls [onDropped] with the files dropped on the page, copied into `/cache/picked` as the
+     * picked ones are.
+     */
+    internal fun onFilesDropped(onDropped: (List<Path>) -> Unit) {
+        installFileDropJs { names, contents -> copyPicked(names, contents).takeIf { it.isNotEmpty() }?.let(onDropped) }
+    }
+
+    private fun copyPicked(names: JsStringArray, contents: JsBufferArray): List<Path> {
+        val folder = attached.storage.cacheDirectory / "picked"
+        val paths = ArrayList<Path>(names.length)
+        fileSystem.createDirectories(folder)
+        for (i in 0 until names.length) {
+            val path = folder / names[i].toString().replace('/', '_')
+            fileSystem.write(path) { write(Uint8Array(contents[i]).toByteArray()) }
+            paths += path
         }
+        return paths
     }
 
     actual fun createVideoDecoder(path: String): VideoDecoder? = null
@@ -226,6 +233,17 @@ private fun vibratePattern(pattern: String): Unit = js("{ navigator.vibrate(patt
 private fun openWindow(url: String): Unit = js("{ window.open(url, '_blank', 'noopener'); }")
 
 private fun writeClipboard(text: String): Unit = js("{ navigator.clipboard?.writeText(text).catch(() => {}); }")
+
+// Files dropped anywhere on the page: dropping them doesn't open them in the tab.
+private fun installFileDropJs(onDropped: (JsStringArray, JsBufferArray) -> Unit): Unit = js("""{
+    window.addEventListener('dragover', event => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; });
+    window.addEventListener('drop', event => {
+        event.preventDefault();
+        const files = Array.from(event.dataTransfer.files || []);
+        if (files.length === 0) return;
+        Promise.all(files.map(file => file.arrayBuffer())).then(buffers => onDropped(files.map(file => file.name), buffers));
+    });
+}""")
 
 private fun pickFilesJs(accept: String, onPicked: (JsStringArray, JsBufferArray) -> Unit): Unit = js("""{
     const input = document.createElement('input');

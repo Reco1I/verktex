@@ -16,6 +16,7 @@ import com.reco1l.verktex.web.gl.GLDevice
 import com.reco1l.verktex.web.gl.GLRenderer
 import com.reco1l.verktex.web.gl.WebGLContext
 import kotlinx.browser.document
+import okio.Path
 import org.w3c.dom.HTMLCanvasElement
 
 /**
@@ -109,6 +110,12 @@ abstract class WebGameHost(
     open fun onPlatformAttached() {}
 
     /**
+     * Called with the files dropped on the page, copied into the cache directory, e.g. archives to
+     * import. Nothing by default.
+     */
+    open fun onFilesDropped(files: List<Path>) {}
+
+    /**
      * What closing the application does. A page can't close its tab, so nothing by default.
      */
     open fun onExit() {}
@@ -153,6 +160,8 @@ abstract class WebGameHost(
 
         context.window.windowWidth = canvas.width
         context.window.windowHeight = canvas.height
+
+        Platform.onFilesDropped { files -> Verktex.withTreeLock { onFilesDropped(files) } }
     }
 
     // action: 0 down, 1 move, 2 up, 3 cancel. button: 0 left, 2 right, -1 none (touches, pens).
