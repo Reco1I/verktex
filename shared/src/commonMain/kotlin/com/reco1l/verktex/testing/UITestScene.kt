@@ -110,10 +110,10 @@ class UITestScene(
     private var hasSafeArea = true
 
     /**
-     * Whether the browser can give the window a [SimulatedSafeArea]: on desktop, which has none.
-     * Android's window has the device's, which it would replace with its own on the next change.
+     * Whether the browser can give the window a [SimulatedSafeArea]: on desktop and the web, which have
+     * none. Android's window has the device's, which it would replace with its own on the next change.
      */
-    private val canSimulateSafeArea = Platform.target == PlatformTarget.Desktop
+    private val canSimulateSafeArea = Platform.target == PlatformTarget.Desktop || Platform.target == PlatformTarget.Web
 
     /**
      * The safe area given to the window while the browser is shown. Everything reads it from the

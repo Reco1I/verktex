@@ -2,6 +2,7 @@ import java.net.URI
 import java.security.MessageDigest
 import java.util.zip.ZipFile
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // The engine, one Kotlin Multiplatform module with a target per platform, shared by the applications
@@ -14,6 +15,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 // - androidMain: the Android platform. Its native code is in :android-natives.
 // - desktopMain: the desktop platform (OpenGL 3.3 through LWJGL and GLFW, BASS through JNA), see
 //   docs/desktop-platform.md.
+// - wasmJsMain: the web platform (Kotlin/Wasm, WebGL 2, the browser's single thread), see
+//   docs/web-platform.md.
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kotlinMultiplatformLibrary)
@@ -22,6 +25,12 @@ plugins {
 // The built-in shaders and fonts, a plain folder each platform packages: as assets on Android, and
 // as resources on desktop.
 val sharedAssets: Directory = layout.projectDirectory.dir("assets")
+
+// The shader import expander of :shadertools, compiled into the web platform, see wasmJsMain.
+val syncShaderImports = tasks.register<Sync>("syncShaderImports") {
+    from(rootProject.layout.projectDirectory.file("shadertools/src/main/kotlin/com/reco1l/verktex/shaders/ShaderImports.kt"))
+    into(layout.buildDirectory.dir("generated/shaderImports/com/reco1l/verktex/shaders"))
+}
 
 val lwjglNatives = listOf("natives-windows", "natives-linux", "natives-linux-arm64", "natives-macos", "natives-macos-arm64")
 
@@ -69,6 +78,12 @@ kotlin {
             jvmTarget.set(JvmTarget.JVM_11)
             freeCompilerArgs.add("-Xjdk-release=11")
         }
+    }
+
+    // The web, see docs/web-platform.md. Applications (e.g. :webApp) are executables of their own.
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        browser()
     }
 
     compilerOptions {
@@ -141,6 +156,20 @@ kotlin {
                 }
 
                 implementation(libs.jna)
+            }
+        }
+
+        getByName("wasmJsMain") {
+            // The shader imports are expanded at runtime, as on the other platforms, with the
+            // expander of :shadertools, a JVM module the web can't depend on: its source is compiled in.
+            kotlin.srcDir(syncShaderImports)
+
+            dependencies {
+                implementation(libs.kotlinx.browser)
+                // Files live in memory, see Platform.fileSystem.
+                implementation(libs.okio.fakefilesystem)
+                // The HTTP engine of Network, over the browser's fetch.
+                implementation(libs.ktor.client.js)
             }
         }
 

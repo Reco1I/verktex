@@ -68,7 +68,8 @@ fun Verktex.initializeAndroid(
  */
 internal fun createAudioDriver(context: Context): AudioDriver {
     return when (AudioBackend.fromName(Settings[VerktexSettings.AudioBackend])) {
-        AudioBackend.BASS -> BASSAudioDriver(context)
+        // Web Audio is the web's, a setting copied from it is BASS here.
+        AudioBackend.BASS, AudioBackend.WebAudio -> BASSAudioDriver(context)
         AudioBackend.Oboe -> OboeAudioDriver.create(context) ?: run {
             Logger.w("Verktex", "Oboe couldn't be started, falling back to BASS")
             BASSAudioDriver(context)

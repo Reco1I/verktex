@@ -18,6 +18,9 @@ cmake -S natives/audio -B build/audio -DVERKTEX_AUDIO_TESTS=ON && cmake --build 
 
 # The UI test browser on desktop; --test opens a test, --screenshot saves a frame and exits
 ./gradlew :desktopApp:run --args="--test 'Verktex/Text' --screenshot build/text.png"
+
+# The UI test browser on the web (?test=Verktex/Text opens a test)
+./gradlew :webApp:wasmJsBrowserDevelopmentRun
 ```
 
 Requires **Java 17**, and for the Android target the **Android NDK 22.1.7171670** and the **android-36.1**
@@ -28,8 +31,8 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
 
 ## Modules
 
-- `:shared` (`shared/`): the engine, one Kotlin Multiplatform module with an `android` and a
-  `desktop` target, which applications depend on as `com.reco1l.verktex:shared`. Its source sets:
+- `:shared` (`shared/`): the engine, one Kotlin Multiplatform module with an `android`, a
+  `desktop` and a `wasmJs` target, which applications depend on as `com.reco1l.verktex:shared`. Its source sets:
   - `commonMain`: everything platform independent: rendering, audio, input, clocks (`time/`), the UI
     components (`Component`, `Container`, `Scene`, `Sprite`…), settings, localization and
     networking.
@@ -41,10 +44,12 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
     video.
   - `desktopMain`: the desktop platform: OpenGL 3.3 through LWJGL (or the experimental Vulkan
     backend, `desktop/vulkan/`), BASS through JNA and FFmpeg video, see `docs/desktop-platform.md`.
+  - `wasmJsMain`: the web platform (`com/reco1l/verktex/web/`): WebGL 2, Web Audio, the browser's
+    single thread, assets fetched when the page starts and files in memory, see `docs/web-platform.md`.
   - `desktopTest` (the common and desktop tests) and `androidHostTest` (Robolectric).
   - `assets/`: the built-in shaders and fonts, a plain folder each platform packages.
-- `:androidApp` and `:desktopApp`: the applications, with only their entry points: the browsers of
-  the engine's own UI tests (`VerktexUITestActivity`, `VerktexUITestsMain`). The layout follows
+- `:androidApp`, `:desktopApp` and `:webApp`: the applications, with only their entry points: the
+  browsers of the engine's own UI tests (`VerktexUITestActivity`, `VerktexUITestsMain`). The layout follows
   https://kotlinlang.org/docs/multiplatform/multiplatform-project-recommended-structure.html.
 - `:android-natives`: what the Android platform needs from the NDK, which the Kotlin Multiplatform
   Android plugin can't build: the native library of the Vulkan backend (its sources are shared with
@@ -61,8 +66,8 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
 - Verktex never depends on an application, in code or in its build: no paths outside this folder.
 - `commonMain` never depends on Android or the JVM (including `org.json`). What differs per
   platform is expected there and actual in each target's source set: `Platform` is an
-  `expect object`, which `AndroidGameHost` and `DesktopGameHost` attach themselves to
-  (`Platform.attach`). Everything else comes from multiplatform libraries.
+  `expect object`, which `AndroidGameHost`, `DesktopGameHost` and `WebGameHost` attach themselves to
+  (`Platform.attach`). Nothing in it may block waiting for another thread: on the web there is one. Everything else comes from multiplatform libraries.
 - Interfaces are kept where a platform has several implementations or tests replace them:
   `Renderer`, `AudioDriver`, `VideoDecoder`, `Logger.Implementation`.
 - The audio driver (`Verktex.audio`) opens audio files (`createSampleSource`, `createStreamSource`),
@@ -143,8 +148,8 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   `#import "lib/x.glsl"`, expanded before any translation (`ShaderImports`). Built-in fragment
   shaders multiply their output by `clipCoverage()` (`lib/clip.glsl`), which clips to rounded and
   transformed components (`Renderer.pushClip`). See `docs/plans/shaders.md`.
-- UI tests are `UITestSuite`s (`commonMain/.../testing/`), browsed by `UITestActivity` on Android
-  and `UITestApplication` on desktop; `VerktexUITests` covers the engine's components. On desktop
+- UI tests are `UITestSuite`s (`commonMain/.../testing/`), browsed by `UITestActivity` on Android,
+  `UITestApplication` on desktop and `WebUITestApplication` on the web; `VerktexUITests` covers the engine's components. On desktop
   the browser gives the window a phone's safe area (`SimulatedSafeArea`, `--safe-area <name>`).
 
 ## Docs

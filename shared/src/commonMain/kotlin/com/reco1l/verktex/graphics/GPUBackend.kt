@@ -38,7 +38,8 @@ enum class GPUBackend(
     /**
      * Desktop OpenGL 3.3 (core profile), the backend of the desktop platform.
      */
-    OpenGL("OpenGL");
+    OpenGL("OpenGL"),
+    WebGL2("WebGL 2");
 
 
     companion object {

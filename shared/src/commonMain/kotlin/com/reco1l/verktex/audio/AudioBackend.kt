@@ -21,7 +21,8 @@ enum class AudioBackend(
      * Oboe (https://github.com/google/oboe) over the engine's native audio core, on Android only,
      * falling back to [BASS] where it can't be started. Experimental: users opt in.
      */
-    Oboe("Oboe");
+    Oboe("Oboe"),
+    WebAudio("Web Audio");
 
 
     companion object {

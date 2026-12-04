@@ -32,6 +32,7 @@ include(":shared")
 // The applications: the browsers of the engine's own UI tests on each platform.
 include(":androidApp")
 include(":desktopApp")
+include(":webApp")
 
 // The native code and the compiled shaders of the Android platform.
 include(":android-natives")

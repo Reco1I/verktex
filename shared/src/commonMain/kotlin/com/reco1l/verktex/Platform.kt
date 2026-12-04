@@ -295,5 +295,6 @@ data class PlatformDisplay(
  */
 enum class PlatformTarget {
     Android,
-    Desktop
+    Desktop,
+    Web
 }

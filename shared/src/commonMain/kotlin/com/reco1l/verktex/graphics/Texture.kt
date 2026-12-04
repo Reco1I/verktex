@@ -250,7 +250,15 @@ abstract class Texture : GPUResource() {
     private fun writePendingUploads() {
         if (pendingUploads.isEmpty()) return
 
+        // Regions whose source isn't ready yet are kept, they're uploaded on a later bind.
+        var waiting: MutableList<Region>? = null
+
         for (region in pendingUploads) {
+            if (!region.source.isReady) {
+                (waiting ?: mutableListOf<Region>().also { waiting = it }) += region
+                continue
+            }
+
             val regionX = region.x.toInt()
             val regionY = region.y.toInt()
             val regionWidth = region.width.toInt()
@@ -269,6 +277,7 @@ abstract class Texture : GPUResource() {
             }, regionX, regionY)
         }
         pendingUploads.clear()
+        waiting?.let { pendingUploads += it }
     }
 
     /**
@@ -402,6 +411,14 @@ abstract class Texture : GPUResource() {
          * The height of the source in pixels.
          */
         val height: Float
+
+        /**
+         * Whether the pixels can be written. A source decoded in the background (e.g. an image on the
+         * web, where the browser decodes them asynchronously) knows its size first: its region is
+         * uploaded once it's ready.
+         */
+        val isReady: Boolean
+            get() = true
 
         /**
          * Writes the source's pixels into [target] with their top-left corner at ([x], [y]) in the
