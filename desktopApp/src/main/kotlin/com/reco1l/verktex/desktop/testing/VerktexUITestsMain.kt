@@ -15,7 +15,8 @@ import kotlin.system.exitProcess
  * `--test` opens a test first (`suite/test` or the test name), `--screenshot` saves a frame after a
  * moment and exits, `--vsync` caps the frame rate to the display's refresh rate, `--backend` opens with
  * a graphics backend (e.g. `Vulkan`), `--safe-area` simulates a phone's safe area (a
- * `SimulatedSafeArea`, e.g. `CutoutLeft`).
+ * `SimulatedSafeArea`, e.g. `CutoutLeft`), and `--run` runs the test's steps in sequence once it's shown,
+ * printing their log.
  */
 fun main(args: Array<String>) {
     var test: String? = null
@@ -23,6 +24,7 @@ fun main(args: Array<String>) {
     var vsync = false
     var backend: String? = null
     var safeArea: SimulatedSafeArea? = null
+    var runsSteps = false
 
     var i = 0
     while (i < args.size) {
@@ -32,15 +34,16 @@ fun main(args: Array<String>) {
             "--vsync" -> vsync = true
             "--backend" -> backend = args.getOrNull(++i)
             "--safe-area" -> safeArea = UITestApplication.parseSafeArea(args.getOrNull(++i))
+            "--run" -> runsSteps = true
             else -> {
-                System.err.println("Unknown argument: ${args[i]}. Usage: [--test <suite/test>] [--screenshot <file.png>] [--vsync] [--backend <name>] [--safe-area <name>]")
+                System.err.println("Unknown argument: ${args[i]}. Usage: [--test <suite/test>] [--screenshot <file.png>] [--vsync] [--backend <name>] [--safe-area <name>] [--run]")
                 exitProcess(2)
             }
         }
         i++
     }
 
-    object : UITestApplication(test, screenshot, vsync, backend = backend, safeArea = safeArea) {
+    object : UITestApplication(test, screenshot, vsync, backend = backend, safeArea = safeArea, runsSteps = runsSteps) {
         override fun createSuites() = listOf(VerktexUITests)
     }.run()
 }

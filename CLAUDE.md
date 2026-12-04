@@ -16,7 +16,7 @@ applications include it (`includeBuild`) and depend on `com.reco1l.verktex:<modu
 # The native audio core's tests (CMake and a C++17 compiler)
 cmake -S natives/audio -B build/audio -DVERKTEX_AUDIO_TESTS=ON && cmake --build build/audio && ctest --test-dir build/audio
 
-# The UI test browser on desktop; --test opens a test, --screenshot saves a frame and exits
+# The UI test browser on desktop; --test opens a test, --screenshot saves a frame and exits, --run runs its steps
 ./gradlew :desktopApp:run --args="--test 'Verktex/Text' --screenshot build/text.png"
 
 # The UI test browser on the web (?test=Verktex/Text opens a test)

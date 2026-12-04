@@ -29,6 +29,8 @@ import java.util.prefs.Preferences
  * setting's otherwise.
  * @param safeArea The safe area to simulate, as a phone's (see [SimulatedSafeArea]). Without it,
  * the last one chosen is simulated again.
+ * @param runsSteps Whether the steps of the first test run in sequence as soon as it's shown, their log
+ * printed to the output.
  */
 abstract class UITestApplication(
     private val initialTest: String? = null,
@@ -37,6 +39,7 @@ abstract class UITestApplication(
     private val screenshotDelay: Double = SCREENSHOT_DELAY_SECONDS,
     private val backend: String? = null,
     private val safeArea: SimulatedSafeArea? = null,
+    private val runsSteps: Boolean = false,
 ) : DesktopGameHost(title = "Verktex UI tests", vsync = vsync) {
 
     private val preferences = Preferences.userRoot().node("com/reco1l/verktex/uitests")
@@ -82,6 +85,7 @@ abstract class UITestApplication(
                 onTestSelected = { id -> preferences.put(KEY_LAST_TEST, id) },
                 initialSafeArea = safeArea,
                 onSafeAreaSelected = { preferences.put(KEY_SAFE_AREA, it.name) },
+                runsSteps = runsSteps,
             ))
         }
 

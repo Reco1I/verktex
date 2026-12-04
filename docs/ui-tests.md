@@ -30,6 +30,14 @@ A test can be opened directly by its path, `suite/test` or `suite/test/subsectio
 ./gradlew :desktopApp:run --args="--test 'Verktex/Controls/Select' --screenshot build/select.png"
 ```
 
+`--run` runs the test's steps in sequence as soon as it's shown, as Run all does, and the log goes to the
+output, so steps can be checked from the command line (with `--screenshot`, the window closes after the
+screenshot's delay):
+
+```bash
+./gradlew :desktopApp:run --args="--test 'Verktex/Controls/Select' --run --screenshot build/select.png"
+```
+
 On the web, the same path goes in the address: `http://localhost:8080/?test=Verktex/Controls/Select`.
 From a game that includes Verktex, the tasks are prefixed with `:verktex:`, and the game has its own
 browser with its suites and the engine's (see the game's `CLAUDE.md`).
@@ -298,4 +306,5 @@ drops the gestures left and stops the sequence. Meanwhile:
 - Prefer the sidebar's steps to buttons inside the test, and emulated input to calling functions.
 - Make the steps of a test a sequence that can run on its own, from any state the steps before leave.
 - Undo global changes in `onDispose`.
-- Check a test with a screenshot: `--test '<path>' --screenshot build/x.png` on desktop.
+- Check a test with a screenshot: `--test '<path>' --screenshot build/x.png` on desktop, and its steps
+  with `--run`: a step that fails logs "Input failed: …".

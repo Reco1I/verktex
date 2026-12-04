@@ -95,7 +95,8 @@ class UITestInput internal constructor(private val log: (String) -> Unit) {
         moveTo({ component }, from) { _, target ->
             start = target
             end = locate(component, to, mustContain = false)
-            press(component, target)
+            // Not a press that must be taken: what scrolls takes the pointer once it moves.
+            pointer(PointerEvent.Action.Down, target)
         }
         for (i in 1..DRAG_MOVES) {
             then(seconds / DRAG_MOVES) {

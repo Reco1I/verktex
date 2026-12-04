@@ -70,6 +70,8 @@ import kotlin.random.Random
  * @param onTestSelected Called with the id of a test when it's opened.
  * @param initialSafeArea The safe area simulated first, where the window has none (on desktop).
  * @param onSafeAreaSelected Called with the simulated safe area when another one is chosen.
+ * @param runsSteps Whether the steps of the first test are run in sequence as soon as it's shown, as Run all
+ * does, e.g. to check them from the command line, whose output has the log.
  */
 class UITestScene(
     private val suites: List<UITestSuite>,
@@ -77,6 +79,7 @@ class UITestScene(
     private val onTestSelected: (id: String) -> Unit = {},
     initialSafeArea: SimulatedSafeArea = SimulatedSafeArea.None,
     private val onSafeAreaSelected: (SimulatedSafeArea) -> Unit = {},
+    private var runsSteps: Boolean = false,
 ) : Scene(), SafeAreaRoot {
 
     private val testButtons = mutableMapOf<UITest, TextButton>()
@@ -462,7 +465,11 @@ class UITestScene(
                         +virtualPointer
 
                         // Shown while the steps emulate input, which the user's own doesn't interfere with meanwhile.
-                        emulationAlert = linearContainer {
+                        // The emulated presses go through it, to what it covers.
+                        emulationAlert = object : LinearContainer() {
+                            override fun onInputEvent(event: InputEvent) =
+                                currentStage?.input?.isDispatching != true && super.onInputEvent(event)
+                        }.apply {
                             theme.override = flatTheme
                             orientation = LinearContainer.Orientation.Horizontal
                             anchor = Anchor.TopCenter
@@ -497,6 +504,7 @@ class UITestScene(
                                 }
                             }
                         }
+                        +emulationAlert
                     }
 
                     // Over the stage, text doesn't take input so the test below stays usable.
@@ -609,6 +617,12 @@ class UITestScene(
         pendingSteps?.let {
             pendingSteps = null
             buildSteps(it.first, it.second)
+
+            // Once the first test's steps are in the sidebar.
+            if (runsSteps) {
+                runsSteps = false
+                startSequence(it.second.filter { step -> step.isSequenced }, settlesFirst = true)
+            }
         }
         super.onUpdate(clock)
     }
@@ -836,7 +850,9 @@ class UITestScene(
 
     //region Sequence
 
-    private class Sequence(val steps: List<UITestStep>) {
+    // With settlesFirst, the first step waits for what the test shows to stop animating, as a step waits for the
+    // one before: the test was just opened.
+    private class Sequence(val steps: List<UITestStep>, val settlesFirst: Boolean = false) {
         var index = 0
         var current: UITestStep? = null
         var elapsed = 0f
@@ -854,9 +870,9 @@ class UITestScene(
     private val UITestStep.isSequenced
         get() = this is UITestActionStep || this is UITestWaitStep || this is UITestUntilStep
 
-    private fun startSequence(steps: List<UITestStep>) {
+    private fun startSequence(steps: List<UITestStep>, settlesFirst: Boolean = false) {
         stopSequence()
-        sequence = Sequence(steps)
+        sequence = Sequence(steps, settlesFirst)
         updateRunButton()
     }
 
@@ -917,6 +933,10 @@ class UITestScene(
                     }
                     return
                 }
+            }
+            null -> {
+                if (sequence.settlesFirst && sequence.elapsed < STEP_MAX_DURATION &&
+                    (isAnimating(stage) || currentOverlayLayer?.let(::isAnimating) == true)) return
             }
             else -> {}
         }
