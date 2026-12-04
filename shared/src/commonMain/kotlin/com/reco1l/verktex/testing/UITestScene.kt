@@ -1,5 +1,6 @@
 package com.reco1l.verktex.testing
 
+import com.reco1l.verktex.input.ScrollEvent
 import com.reco1l.verktex.data.px
 import com.reco1l.verktex.input.PointerEvent
 import com.reco1l.verktex.input.HoverEvent
@@ -188,7 +189,7 @@ class UITestScene(
 
     private lateinit var emulationAlert: LinearContainer
 
-    // Where the emulated input points, drawn over everything as a mouse cursor would be: a white ring.
+    // Where the emulated input points, drawn over the stage as a mouse cursor would be: a white ring.
     private val virtualPointer = Container().apply {
         width = 24f.dip
         height = 24f.dip
@@ -221,8 +222,8 @@ class UITestScene(
     private var wasEmulating = false
     private var wasPressing = false
 
-    // The user's pointers pressed before the emulation started, whose moves and releases still go through.
-    private val userPressedPointers = mutableSetOf<Int>()
+    // The user's pointers pressed on the stage while it emulated input, ignored until they're released.
+    private val ignoredPointers = mutableSetOf<Int>()
     private var backgroundIndex = 0
 
 
@@ -420,6 +421,9 @@ class UITestScene(
                     // The tests run on a clock of their own, so they can be paused or sped up.
                     stageHost = object : Container() {
                         override fun onInputEvent(event: InputEvent): Boolean {
+                            // Only the stage's input, the browser around it stays usable.
+                            // Keys go on to the browser, presses on the stage stop there.
+                            if (isIgnoredWhileEmulating(event)) return event is PointerEvent || event is ScrollEvent
                             return try {
                                 super.onInputEvent(event)
                             } catch (e: Exception) {
@@ -454,6 +458,8 @@ class UITestScene(
                         height = fill()
                         clipping = ClipMode.Bounds
                         +viewport
+                        // Over the stage and its overlays, clipped with them.
+                        +virtualPointer
 
                         // Shown while the steps emulate input, which the user's own doesn't interfere with meanwhile.
                         emulationAlert = linearContainer {
@@ -509,9 +515,6 @@ class UITestScene(
                 }
             }
         }
-
-        // Over everything, the overlays of the test included.
-        +virtualPointer
 
         // Opened once the browser is shown, the scenes pushed by the test go into its stage then.
         pendingTest = initialTest?.let(::findTest)
@@ -969,38 +972,43 @@ class UITestScene(
             virtualPointerPress.run { scaleTo(if (isPressing) 0.7f else 1f, 0.1f, Easing.OutQuint) }
         }
 
-        // In the scene's own space, which its padding offsets its children in.
+        // In the space of the stage's host, which is only moved within the scene.
         input?.pointerPosition?.let {
-            virtualPointer.x = (it.x - layoutPadding.x).px
-            virtualPointer.y = (it.y - layoutPadding.y).px
+            val origin = stageHost.toSceneSpace(0f, 0f)
+            virtualPointer.x = (it.x - origin.x).px
+            virtualPointer.y = (it.y - origin.y).px
         }
     }
 
-    override fun onInputEvent(event: InputEvent): Boolean {
-        val input = currentStage?.input
-        if (input == null || input.isDispatching || event is HoverEvent) {
-            return super.onInputEvent(event)
+    /**
+     * Whether the user's [event] is kept from the stage while the steps emulate input on it. Only presses on the
+     * stage reach it (the browser around stays usable), and those started while emulating are ignored until they're
+     * released. The alert's button, which stops the emulation, isn't.
+     */
+    private fun isIgnoredWhileEmulating(event: InputEvent): Boolean {
+        val input = currentStage?.input ?: return false
+        if (input.isDispatching) return false
+
+        // There's a single hover, the mouse's or the emulated pointer's, whichever moved last: the mouse's hovers the
+        // browser around the stage but nothing on it.
+        if (event is HoverEvent) {
+            val pointer = input.pointerPosition
+            return input.isBusy && (pointer == null || pointer.x != event.x || pointer.y != event.y)
         }
 
-        // While the steps emulate input, the user's is ignored, but for the buttons stopping them (the alert's and the
-        // sidebar's). The pointers pressed before still move and release.
         if (event is PointerEvent) {
-            val isBlocked = when (event.action) {
-                PointerEvent.Action.Down -> input.isBusy && !emulationAlert.containsScenePoint(event.x, event.y)
-                    && runButton?.containsScenePoint(event.x, event.y) != true
-                else -> input.isBusy && event.pointerId !in userPressedPointers
+            return when (event.action) {
+                PointerEvent.Action.Down -> {
+                    val isIgnored = input.isBusy && !emulationAlert.containsScenePoint(event.x, event.y)
+                    if (isIgnored) ignoredPointers += event.pointerId
+                    isIgnored
+                }
+                PointerEvent.Action.Move -> event.pointerId in ignoredPointers
+                else -> ignoredPointers.remove(event.pointerId)
             }
-            if (isBlocked) return true
-
-            when (event.action) {
-                PointerEvent.Action.Down -> userPressedPointers += event.pointerId
-                PointerEvent.Action.Move -> Unit
-                else -> userPressedPointers -= event.pointerId
-            }
-            return super.onInputEvent(event)
         }
 
-        return input.isBusy || super.onInputEvent(event)
+        return input.isBusy
     }
 
     private fun showProgress(step: UITestStep, progress: Float) {

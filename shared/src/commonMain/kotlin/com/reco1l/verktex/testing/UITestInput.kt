@@ -216,12 +216,6 @@ class UITestInput internal constructor(private val log: (String) -> Unit) {
         elapsed += elapsedTime
         frameTime = elapsedTime
 
-        // Kept where the emulated pointer is while it plays, whatever the mouse does.
-        val pointer = pointerPosition
-        if (queue.isNotEmpty() && pointer != null) {
-            Input.dispatchHover(pointer.x, pointer.y)
-        }
-
         while (queue.isNotEmpty()) {
             val action = queue.first()
             if (elapsed < action.delay) return
@@ -257,6 +251,7 @@ class UITestInput internal constructor(private val log: (String) -> Unit) {
      */
     internal fun cancel() {
         queue.clear()
+        typingTarget = null
         elapsed = 0f
         if (isPressing) {
             isPressing = false
@@ -304,7 +299,11 @@ class UITestInput internal constructor(private val log: (String) -> Unit) {
     private fun pointer(action: PointerEvent.Action, position: Vec2): Boolean {
         isPressing = action == PointerEvent.Action.Down || (isPressing && action == PointerEvent.Action.Move)
         pointerPosition = position
-        return dispatching { Input.dispatchPointerEvent(action, PointerEvent.Button.Left, POINTER_ID, position.x, position.y) }
+        val isConsumed = dispatching { Input.dispatchPointerEvent(action, PointerEvent.Button.Left, POINTER_ID, position.x, position.y) }
+        if (action == PointerEvent.Action.Up) {
+            typingTarget = Verktex.focusedComponent as? TextInput
+        }
+        return isConsumed
     }
 
     private inline fun <T> dispatching(block: () -> T): T {
@@ -357,9 +356,13 @@ class UITestInput internal constructor(private val log: (String) -> Unit) {
         Input.dispatchKeyboardEvent(action, key, shiftPressed = false, ctrlPressed = false, altPressed = false, metaPressed = false)
     }
 
+    // The text input the emulated clicks focused, focused again if the user's own press took its focus.
+    private var typingTarget: TextInput? = null
+
     private fun focusedTextInput(): ITextInput {
-        val focused = Verktex.focusedComponent as? TextInput ?: fail("No text input is focused, click one first")
-        return focused.imeTarget
+        val target = typingTarget ?: fail("No text input is focused, click one first")
+        if (Verktex.focusedComponent !== target) target.focus()
+        return target.imeTarget
     }
 
     // The checks of the platforms' text editing: the character limit, each character inserted, then the whole text.
