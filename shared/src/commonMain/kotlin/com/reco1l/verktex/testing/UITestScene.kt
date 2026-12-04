@@ -254,7 +254,7 @@ class UITestScene(
                         }
                     }
 
-                    +BrowserSelect<Float>().apply {
+                    +BrowserSelect<Float>(Button.Density.Medium).apply {
                         width = 80f.dip
                         options = RATES.map { Select.Option(it, formatRate(it)) }
                         value = listOf(stageClock.rate)
@@ -288,7 +288,7 @@ class UITestScene(
                     }
 
                     if (canSimulateSafeArea) {
-                        +BrowserSelect<SimulatedSafeArea>().apply {
+                        +BrowserSelect<SimulatedSafeArea>(Button.Density.Medium).apply {
                             width = 160f.dip
                             options = SimulatedSafeArea.entries.map { Select.Option(it, it.label) }
                             value = listOf(simulatedSafeArea)
@@ -354,6 +354,8 @@ class UITestScene(
                         width = 240f.dip
                         height = fill()
                         isVisible = false
+                        // Scrolled under the title bar above it otherwise.
+                        clipping = ClipMode.Bounds
                         background = Background.Color(Verktex.theme.palette.inset)
 
                         stepsList = linearContainer {
@@ -658,6 +660,7 @@ class UITestScene(
                     spacing = 8f.dip
 
                     val checkbox = Checkbox(step.value).apply {
+                        density = Button.Density.Small
                         anchor = Anchor.CenterLeft
                         origin = Anchor.CenterLeft
                         onValueChange = { value -> runStep(step) { step.value = value } }
@@ -710,8 +713,9 @@ class UITestScene(
                         fontSettings = flatTheme.typography.smallBody
                         text = step.name
                     }
-                    val select = BrowserSelect<Int>().apply {
+                    val select = BrowserSelect<Int>(Button.Density.Small).apply {
                         width = fill()
+                        button.padding = Padding(8f.dip, 6f.dip)
                         options = step.options.indices.map { Select.Option(it, step.labelAt(it)) }
                         value = listOf(step.selectedIndex)
                         onValueChange = { value ->
@@ -1059,7 +1063,12 @@ class UITestScene(
  * A select of the browser, whose menu is shown over the browser rather than in the stage's overlays,
  * where the components of the test open theirs.
  */
-private class BrowserSelect<T : Any> : Select<T>() {
+private class BrowserSelect<T : Any>(density: Button.Density) : Select<T>() {
+
+    init {
+        // As big as the buttons next to it: the toolbar's are medium, the sidebar's small.
+        this.density = density
+    }
 
     override fun onInputEvent(event: InputEvent): Boolean {
         val overlayHost = Verktex.overlayHost

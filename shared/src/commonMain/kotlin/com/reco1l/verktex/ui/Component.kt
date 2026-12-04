@@ -314,7 +314,9 @@ abstract class Component {
         }
 
     /**
-     * The rotation of the component in degrees of the X axis.
+     * The rotation of the component in degrees around the X axis, through [rotationOrigin]: it tilts
+     * forwards or backwards, projected without perspective (its height shrinks by the cosine of the
+     * angle, and past 90 degrees it shows mirrored). It doesn't affect the layout.
      */
     var rotationX = 0f
         set(value) {
@@ -324,7 +326,9 @@ abstract class Component {
         }
 
     /**
-     * The rotation of the component in degrees of the Y axis.
+     * The rotation of the component in degrees around the Y axis, through [rotationOrigin]: it turns
+     * sideways, projected without perspective (its width shrinks by the cosine of the angle, and past
+     * 90 degrees it shows mirrored). It doesn't affect the layout.
      */
     var rotationY = 0f
         set(value) {
@@ -389,7 +393,7 @@ abstract class Component {
      * * [sceneToLocalMatrix]
      *
      * Default implementation will apply the following transformations:
-     * [x], [y], [scaleX], [scaleY], [skewX], [skewY], [rotationZ]
+     * [x], [y], [scaleX], [scaleY], [skewX], [skewY], [rotationX], [rotationY], [rotationZ]
      */
     open fun calculateTransformations() {
         // Mat2 operations are applied after the existing ones, so the order here is the order in
@@ -415,12 +419,18 @@ abstract class Component {
                 translate(skewCenterX, skewCenterY)
             }
 
-            if (rotationZ != 0f) {
+            if (rotationX != 0f || rotationY != 0f || rotationZ != 0f) {
                 val rotationCenterX = bounds.width * rotationOrigin.x
                 val rotationCenterY = bounds.height * rotationOrigin.y
 
                 translate(-rotationCenterX, -rotationCenterY)
-                rotate(rotationZ)
+                // Around X and Y first, projected without perspective, then around Z in the screen's plane.
+                if (rotationX != 0f || rotationY != 0f) {
+                    rotate3D(rotationX, rotationY)
+                }
+                if (rotationZ != 0f) {
+                    rotate(rotationZ)
+                }
                 translate(rotationCenterX, rotationCenterY)
             }
 

@@ -4,6 +4,7 @@ import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.data.Colors
 import com.reco1l.verktex.ui.FAIcon
 import com.reco1l.verktex.ui.Icon
+import com.reco1l.verktex.ui.Button
 import com.reco1l.verktex.ui.TextButton
 import com.reco1l.verktex.data.Anchor
 import com.reco1l.verktex.data.Padding
@@ -58,6 +59,18 @@ open class Select<T : Any>(initialValues: List<T> = emptyList()) : Control<List<
             }
         }
 
+
+    /**
+     * The size of the button and of the options of the dropdown menu, see [Button.Density].
+     */
+    var density = Button.Density.Medium
+        set(value) {
+            if (field != value) {
+                field = value
+                button.density = value
+                listChanged = true
+            }
+        }
 
     /**
      * The mode of selection for the dropdown menu.
@@ -115,6 +128,7 @@ open class Select<T : Any>(initialValues: List<T> = emptyList()) : Control<List<
 
             dropdown.addButton {
                 text = option.text
+                density = this@Select.density
                 if (option.color != null) color = option.color
                 leadingIcon = option.leadingIcon
                 trailingIcon = option.trailingIcon

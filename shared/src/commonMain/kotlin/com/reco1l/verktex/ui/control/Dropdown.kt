@@ -258,6 +258,10 @@ class Dropdown(var trigger: Component) : ScrollableContainer() {
 
         this.host = host
 
+        // Shown in the host, it looks as its trigger does, e.g. a select in a part of the UI with a theme of its own.
+        val triggerTheme = trigger.theme.resolved
+        theme.override = triggerTheme.takeIf { it !== host.theme.resolved }
+
         wrapper.removeSelf()
         host += wrapper
 

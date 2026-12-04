@@ -11,6 +11,7 @@ import com.reco1l.verktex.ui.InteractionState
 import com.reco1l.verktex.input.PointerEvent
 import com.reco1l.verktex.data.Anchor
 import com.reco1l.verktex.math.Easing
+import com.reco1l.verktex.ui.Button
 import com.reco1l.verktex.ui.FAIcon
 import com.reco1l.verktex.ui.Icon
 import com.reco1l.verktex.ui.animatableColor
@@ -22,10 +23,21 @@ import com.reco1l.verktex.ui.transitionSlot
 
 class Checkbox(initialValue: Boolean = false) : Control<Boolean>(initialValue) {
 
+    /**
+     * The size of the checkbox: [Button.Density.Small] is as big as a small button, the others as a control.
+     */
+    var density = Button.Density.Medium
+        set(value) {
+            if (field == value) return
+            field = value
+            theme.reapply()
+        }
+
     private val checkIcon = Icon(FAIcon.Check).apply {
         anchor = Anchor.Center
         origin = Anchor.Center
         color = themed { palette.accent }
+        iconSize = themed { buttonStyle[density].iconSize }
 
         if (!initialValue) {
             scale = 0f
@@ -67,10 +79,10 @@ class Checkbox(initialValue: Boolean = false) : Control<Boolean>(initialValue) {
 
 
     init {
-        width = themed { controlStyle.minimumHeight }
-        height = themed { controlStyle.minimumHeight }
+        width = themed { if (density == Button.Density.Small) buttonStyle.small.height else controlStyle.minimumHeight }
+        height = themed { if (density == Button.Density.Small) buttonStyle.small.height else controlStyle.minimumHeight }
         background = themedBackground()
-        radius = themed { CornerRadius(radius.lg) }
+        radius = themed { CornerRadius(if (density == Button.Density.Small) buttonStyle.small.radius else radius.lg) }
         +checkIcon
     }
 

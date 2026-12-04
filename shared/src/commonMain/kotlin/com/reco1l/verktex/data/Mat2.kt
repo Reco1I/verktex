@@ -89,6 +89,34 @@ data class Mat2(
     }
 
     /**
+     * Rotates the plane around the X and then the Y axis by the specified angles in degrees, after the
+     * existing transformations, and projects it back orthographically (no perspective): with the y axis
+     * pointing down, x' = cos(ry) * x + sin(rx) * sin(ry) * y and y' = cos(rx) * y. At 90 degrees the
+     * plane is seen edge on, and past it from behind, mirrored.
+     */
+    fun rotate3D(rx: Float, ry: Float) {
+        val cosX = cos(rx.toRadians())
+        val sinX = sin(rx.toRadians())
+        val cosY = cos(ry.toRadians())
+        val sinY = sin(ry.toRadians())
+        val shear = sinX * sinY
+
+        val a1 = cosY * a + shear * b
+        val b1 = cosX * b
+        val c1 = cosY * c + shear * d
+        val d1 = cosX * d
+        val tx1 = cosY * tx + shear * ty
+        val ty1 = cosX * ty
+
+        a = a1
+        b = b1
+        c = c1
+        d = d1
+        tx = tx1
+        ty = ty1
+    }
+
+    /**
      * Rotates the matrix by the specified angle in degrees.
      * This effectively rotates the coordinate system around the origin.
      */
