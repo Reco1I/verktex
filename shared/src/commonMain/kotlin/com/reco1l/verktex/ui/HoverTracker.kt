@@ -14,6 +14,11 @@ internal class HoverTracker {
     private val chain = ArrayList<Interactive>()
     private val newChain = ArrayList<Interactive>()
 
+    /**
+     * Another pointer's tracker, whose components stay hovered when this one leaves them.
+     */
+    var other: HoverTracker? = null
+
 
     /**
      * Hovers what is under ([x], [y]) in [roots], tried in order as input events are.
@@ -53,7 +58,7 @@ internal class HoverTracker {
         // Those that left, deepest first.
         for (i in chain.indices.reversed()) {
             val component = chain[i]
-            if (component !in newChain) {
+            if (component !in newChain && other?.chain?.contains(component) != true) {
                 component.interaction.isHovered = false
             }
         }

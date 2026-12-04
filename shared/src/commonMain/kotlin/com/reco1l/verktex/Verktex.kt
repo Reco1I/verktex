@@ -696,17 +696,39 @@ object Verktex {
         hoverY = Float.NaN
     }
 
+    // A second hovering pointer, emulated by the UI tests next to the mouse, which keeps hovering what it does.
+    private val emulatedHoverTracker = HoverTracker()
+    private var emulatedHoverX = Float.NaN
+    private var emulatedHoverY = Float.NaN
+
+    init {
+        hoverTracker.other = emulatedHoverTracker
+        emulatedHoverTracker.other = hoverTracker
+    }
+
+    internal fun setEmulatedHoverPosition(x: Float, y: Float) = treeLock.withLock {
+        emulatedHoverX = x
+        emulatedHoverY = y
+    }
+
+    internal fun clearEmulatedHoverPosition() = treeLock.withLock {
+        emulatedHoverX = Float.NaN
+        emulatedHoverY = Float.NaN
+    }
+
     private fun updateHover() {
-        if (hoverX.isNaN()) {
-            hoverTracker.clear()
-        } else {
-            // In the order input events go to them.
-            hoverRoots.clear()
-            hoverRoots.add(diagnosticsContainer)
-            hoverRoots.add(overlayContainer)
-            hoverRoots.add(rootScene)
-            hoverTracker.resolve(hoverX, hoverY, hoverRoots)
-        }
+        // In the order input events go to them.
+        hoverRoots.clear()
+        hoverRoots.add(diagnosticsContainer)
+        hoverRoots.add(overlayContainer)
+        hoverRoots.add(rootScene)
+
+        resolveHover(hoverTracker, hoverX, hoverY)
+        resolveHover(emulatedHoverTracker, emulatedHoverX, emulatedHoverY)
+    }
+
+    private fun resolveHover(tracker: HoverTracker, x: Float, y: Float) {
+        if (x.isNaN()) tracker.clear() else tracker.resolve(x, y, hoverRoots)
     }
 
     //endregion

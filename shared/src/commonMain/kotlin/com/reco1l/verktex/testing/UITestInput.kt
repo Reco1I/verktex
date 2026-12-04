@@ -244,6 +244,8 @@ class UITestInput internal constructor(private val log: (String) -> Unit) {
             elapsed -= action.delay
         }
         elapsed = 0f
+        // Nothing is left hovered by the pointer once it's done.
+        Verktex.clearEmulatedHoverPosition()
     }
 
     /**
@@ -252,6 +254,7 @@ class UITestInput internal constructor(private val log: (String) -> Unit) {
     internal fun cancel() {
         queue.clear()
         typingTarget = null
+        Verktex.clearEmulatedHoverPosition()
         elapsed = 0f
         if (isPressing) {
             isPressing = false
@@ -285,9 +288,10 @@ class UITestInput internal constructor(private val log: (String) -> Unit) {
     // The time of the frame being played.
     private var frameTime = 0f
 
+    // On a hover of its own, so the mouse keeps hovering the browser.
     private fun hover(position: Vec2) {
         pointerPosition = position
-        Input.dispatchHover(position.x, position.y)
+        Verktex.setEmulatedHoverPosition(position.x, position.y)
     }
 
     private fun press(component: Component, position: Vec2) {
