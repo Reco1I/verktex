@@ -392,7 +392,13 @@ class UITestScene(
                                 currentStage?.let { showError(it, e) }
                             }
                             // On the stage's clock, so a sequence pauses and speeds up with it.
-                            advanceSequence(stageClock.elapsedFrameTime)
+                            val elapsed = stageClock.elapsedFrameTime
+                            advanceSequence(elapsed)
+
+                            // Between updates, as a platform dispatches real input.
+                            currentStage?.let { stage ->
+                                Verktex.scheduleOnUpdate { if (stage === currentStage) stage.input.update(elapsed) }
+                            }
                         }
                     }.also { +it }
 
@@ -541,6 +547,8 @@ class UITestScene(
         val stage = UITestStage(::log)
         viewport += stage
         currentStage = stage
+        // What runs after a gesture that failed would act on the wrong state.
+        stage.input.onFailure = { stopSequence() }
 
         // Overlays opened by the test (e.g. modals) are kept inside the stage, above its content,
         // instead of covering the whole browser. A scene, as in the game, keeping the stage's safe area.
@@ -764,6 +772,7 @@ class UITestScene(
     private fun stopSequence() {
         val sequence = sequence ?: return
         this.sequence = null
+        currentStage?.input?.cancel()
         sequence.current?.let {
             stepButtons[it]?.isSelected = false
             progressBars[it]?.width = Dimension.Zero
@@ -792,6 +801,8 @@ class UITestScene(
             is UITestActionStep -> {
                 showProgress(current, sequence.elapsed / sequence.expectedDuration)
                 if (sequence.elapsed < STEP_MIN_DURATION) return
+                // The gestures it queued play whatever they take, they fail on their own.
+                if (stage.input.isBusy) return
                 if (sequence.elapsed < STEP_MAX_DURATION && (isAnimating(stage) || currentOverlayLayer?.let(::isAnimating) == true)) return
             }
             is UITestWaitStep -> {
@@ -840,7 +851,7 @@ class UITestScene(
 
             // As long as the transforms it started, within the time a step may take.
             val remaining = maxOf(remainingTransformTime(stage), currentOverlayLayer?.let(::remainingTransformTime) ?: 0f)
-            this.sequence?.expectedDuration = remaining.coerceIn(STEP_MIN_DURATION, STEP_MAX_DURATION)
+            this.sequence?.expectedDuration = maxOf(remaining.coerceIn(STEP_MIN_DURATION, STEP_MAX_DURATION), stage.input.remainingTime)
         }
     }
 

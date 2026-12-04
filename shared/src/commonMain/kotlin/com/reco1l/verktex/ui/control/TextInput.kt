@@ -156,7 +156,7 @@ open class TextInput(initialValue: String = "") : Control<String>(initialValue),
 
 
     // A separate object since the value property is inherited from Control.
-    private val imeTarget = object : ITextInput {
+    internal val imeTarget = object : ITextInput {
 
         override var value: String
             get() = this@TextInput.value

@@ -31,6 +31,7 @@ import com.reco1l.verktex.ui.proxy
 import com.reco1l.verktex.ui.Badge
 import com.reco1l.verktex.ui.Button
 import com.reco1l.verktex.ui.Scene
+import com.reco1l.verktex.ui.TextButton
 import com.reco1l.verktex.ui.shape.Box
 import com.reco1l.verktex.ui.badge
 import com.reco1l.verktex.ui.card
@@ -526,8 +527,10 @@ object VerktexUITests : UITestSuite("Verktex") {
 
             scene(sceneAt(0))
 
-            step("Push a scene") { com.reco1l.verktex.Verktex.pushScene(sceneAt(++depth)) }
-            step("Pop a scene") { com.reco1l.verktex.Verktex.popScene()?.let { depth-- } }
+            // Pressing the buttons of the scene on top.
+            fun press(text: String) = input.click { currentScene?.let { scene -> findComponent<TextButton>(scene) { it.text.toString() == text } } }
+            step("Push a scene") { press("Push") }
+            step("Pop a scene") { press("Pop") }
         }
 
         addLayoutTests()

@@ -107,6 +107,12 @@ class UITestStage internal constructor(private val logger: (String) -> Unit) : C
 
 
     /**
+     * Emulates the user's input on what the test shows, for its steps to act as a person would: through
+     * presses, drags, keys and typing on its components rather than by calling their functions.
+     */
+    val input = UITestInput { logger(it) }
+
+    /**
      * Shows a message in the log bar of the browser, useful to check callbacks.
      */
     fun log(message: String) = logger(message)
@@ -266,6 +272,7 @@ class UITestStage internal constructor(private val logger: (String) -> Unit) : C
         }
         disposeListeners.clear()
         frameListeners.clear()
+        input.cancel()
         mutableSteps.forEach { it.onChanged = null }
         mutableSteps.clear()
         mutableSubsections.clear()

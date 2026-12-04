@@ -591,12 +591,17 @@ private fun UITestStage.scrollable() {
         positionText.text = "Vertical ${vertical.scrollY.toFixed(0)}  ·  Horizontal ${horizontal.scrollX.toFixed(0)}  ·  " +
             "Both ${both.scrollX.toFixed(0)}, ${both.scrollY.toFixed(0)}"
     }
+
+    step("Scroll the list down with the wheel") { input.scroll(vertical, -10f) }
+    step("Drag the list back up") { input.drag(vertical, Vec2(0.5f, 0.2f), Vec2(0.5f, 0.9f)) }
+    step("Drag the row left") { input.drag(horizontal, Vec2(0.9f, 0.5f), Vec2(0.1f, 0.5f)) }
+    step("Drag the grid diagonally") { input.drag(both, Vec2(0.9f, 0.9f), Vec2(0.1f, 0.1f)) }
 }
 
 private fun UITestStage.recycler() {
     val items = (1..10_000).toList()
 
-    +RecyclerContainer<Int, RecyclerRow>().apply {
+    val recycler = RecyclerContainer<Int, RecyclerRow>().apply {
         width = fill()
         height = fill()
         spacing = 4f.dip
@@ -604,9 +609,13 @@ private fun UITestStage.recycler() {
 
         onCreateComponent = { RecyclerRow() }
         data = items
-    }
+    }.also { +it }
 
     log("${items.size} items, only the visible ones have a component")
+
+    step("Scroll down with the wheel") { input.scroll(recycler, -20f) }
+    // Released while moving, so it keeps going.
+    step("Fling up") { input.drag(recycler, Vec2(0.5f, 0.2f), Vec2(0.5f, 0.8f), seconds = 0.15f) }
 }
 
 private fun UITestStage.gridColumns() {

@@ -7,6 +7,10 @@ import com.reco1l.verktex.data.Color4
 import com.reco1l.verktex.data.CornerRadius
 import com.reco1l.verktex.data.Padding
 import com.reco1l.verktex.data.dip
+import com.reco1l.verktex.data.Vec2
+import com.reco1l.verktex.ui.Button
+import com.reco1l.verktex.ui.TextButton
+import com.reco1l.verktex.ui.textButton
 import com.reco1l.verktex.ui.FAIcon
 import com.reco1l.verktex.ui.Modal
 import com.reco1l.verktex.ui.container.LinearContainer.Orientation
@@ -63,6 +67,9 @@ internal fun UITestSuite.addControlTests() {
 }
 
 
+// How long a menu takes to open before its options are clicked.
+private const val MENU_DELAY = 0.3f
+
 private fun UITestStage.checkboxes() {
     val checkboxes = mutableListOf<Checkbox>()
 
@@ -73,9 +80,10 @@ private fun UITestStage.checkboxes() {
         }
     }
 
-    step("Check all") { checkboxes.forEach { it.value = true } }
-    step("Uncheck all") { checkboxes.forEach { it.value = false } }
-    step("Invert") { checkboxes.forEach { it.value = !it.value } }
+    // Each clicked as a person would: only the ones that need it.
+    step("Check all") { checkboxes.filter { !it.value }.forEach { input.click(it) } }
+    step("Uncheck all") { checkboxes.filter { it.value }.forEach { input.click(it) } }
+    step("Invert") { checkboxes.forEach { input.click(it) } }
 }
 
 private fun UITestStage.sliders() {
@@ -102,11 +110,12 @@ private fun UITestStage.sliders() {
         }
     }
 
-    step("Set to the minimum") { free.value = free.min; stepped.value = stepped.min }
-    step("Set to the middle") { free.value = 0.5f; stepped.value = 0f }
-    step("Set to the maximum") { free.value = free.max; stepped.value = stepped.max }
-    // Snapped to the step, or kept in the range, by the control.
-    step("Set out of range") { free.value = 2f; stepped.value = 3.4f }
+    // Dragged past their ends, where the control keeps the value in its range.
+    step("Drag to the minimum") { listOf(free, stepped).forEach { input.drag(it, Anchor.Center, Vec2(-0.5f, 0.5f)) } }
+    step("Click the middle") { listOf(free, stepped).forEach { input.click(it) } }
+    step("Drag to the maximum") { listOf(free, stepped).forEach { input.drag(it, Anchor.Center, Vec2(1.5f, 0.5f)) } }
+    // Snapped to the step by the control as it's dragged.
+    step("Drag to a third") { listOf(free, stepped).forEach { input.drag(it, Anchor.CenterRight, Vec2(1f / 3f, 0.5f)) } }
     sliderStep("Width", 100f, 600f, 300f, step = 10f, format = { "${it.toInt()} dip" }) {
         free.width = it.dip
         stepped.width = it.dip
@@ -115,6 +124,7 @@ private fun UITestStage.sliders() {
 
 private fun UITestStage.textInputs() {
     val inputs = mutableListOf<TextInput>()
+    lateinit var integer: IntegerTextInput
 
     column {
         section("Plain") {
@@ -141,16 +151,34 @@ private fun UITestStage.textInputs() {
         }
 
         section("Integer, from 30 to 300") {
-            inputs += IntegerTextInput(120, 30, 300).apply {
+            integer = IntegerTextInput(120, 30, 300).apply {
                 width = 160f.dip
                 onValueChange = { log("Integer: $it") }
             }.also { +it }
         }
     }
 
-    step("Fill") { inputs.forEach { it.value = if (it is IntegerTextInput) "200" else "Some text" } }
-    step("Clear") { inputs.forEach { it.value = "" } }
-    step("Long text") { inputs.forEach { it.value = "A text much longer than the input is wide, to see how it scrolls" } }
+    fun replace(input: TextInput, text: String) {
+        this.input.click(input)
+        this.input.erase()
+        this.input.type(text)
+    }
+
+    step("Fill") { inputs.forEach { replace(it, "Some text") } }
+    step("Clear") {
+        inputs.forEach {
+            input.click(it)
+            input.erase()
+        }
+    }
+    step("Long text") { replace(inputs.first(), "A text much longer than the input is wide, to see how it scrolls") }
+    // A digit at a time, each checked against the range as it's typed.
+    step("Type 250 in the integer input") { replace(integer, "250") }
+    step("Type letters in the integer input") {
+        input.click(integer)
+        input.type("abc")
+    }
+    step("Confirm") { input.confirm() }
 }
 
 private fun UITestStage.selects() {
@@ -181,34 +209,49 @@ private fun UITestStage.selects() {
         }
     }
 
-    step("Select the first") { single.value = listOf("easy"); multiple.value = listOf("A") }
-    step("Select several") { multiple.value = listOf("A", "C", "D") }
-    step("Clear") { single.value = emptyList(); multiple.value = emptyList() }
+    // Opens the menu, then clicks the options that need it.
+    fun choose(select: Select<String>, values: (List<String>) -> List<String>) {
+        input.click(select)
+        input.wait(MENU_DELAY)
+        for (value in values(select.value)) {
+            input.click { select.optionButton(value) }
+        }
+        // A multiple select's menu stays open, it's closed by pressing out of it.
+        if (select.selectionMode == Select.SelectionMode.Multiple) {
+            input.click(select)
+        }
+    }
+
+    step("Choose Hard") { choose(single) { listOf("hard") } }
+    step("Choose Easy") { choose(single) { listOf("easy") } }
+    step("Choose A, C and D") { choose(multiple) { selected -> listOf("A", "C", "D").filter { it !in selected } } }
+    step("Choose B, deselect A") { choose(multiple) { selected -> listOf("B", "A").filter { (it == "B") != (it in selected) } } }
+    step("Deselect all") { choose(multiple) { it } }
 }
 
 private fun UITestStage.tabSelectors() {
     val names = listOf("General", "Audio", "Graphics")
-    lateinit var selector: TabSelector
+    val tabs = mutableListOf<TextButton>()
 
     column {
         section("Tabs") {
-            selector = TabSelector().apply {
+            +TabSelector().apply {
                 for (name in names) {
-                    addButton(name) { log("Tab: $name") }
+                    tabs += addButton(name) { log("Tab: $name") }
                 }
                 selectedTab = 0
-            }.also { +it }
+            }
         }
     }
 
     for ((index, name) in names.withIndex()) {
-        step("Select $name") { selector.selectedTab = index }
+        step("Select $name") { input.click(tabs[index]) }
     }
-    step("Select none") { selector.selectedTab = null }
 }
 
 private fun UITestStage.forms() {
     lateinit var form: FormContainer
+    lateinit var submit: TextButton
     lateinit var result: com.reco1l.verktex.ui.text.Text
 
     val json = Json { prettyPrint = true }
@@ -225,6 +268,12 @@ private fun UITestStage.forms() {
                 label = "Select"
                 key = "select"
                 options = listOf("easy", "normal", "hard").map { Select.Option(it, it.replaceFirstChar(Char::uppercaseChar)) }
+            }
+
+            submit = textButton {
+                text = "Submit"
+                variant = Button.Variant.Solid
+                onActionUp = { form.submit() }
             }
 
             onSubmit = { data ->
@@ -246,7 +295,20 @@ private fun UITestStage.forms() {
         }
     }
 
-    step("Submit") { form.submit() }
+    step("Fill") {
+        input.click(findComponent<Checkbox>(form)!!)
+        input.drag(findComponent<SeekBar>(form)!!, Anchor.Center, Vec2(0.8f, 0.5f))
+
+        input.click(findComponent<TextInput>(form)!!)
+        input.erase()
+        input.type("Typed")
+
+        val select = findComponent<Select<*>>(form)!!
+        input.click(select)
+        input.wait(MENU_DELAY)
+        input.click { (select as Select<String>).optionButton("hard") }
+    }
+    step("Submit") { input.click(submit) }
 }
 
 /**
@@ -273,22 +335,29 @@ private fun UITestStage.dialogs() {
         dialog.show()
     }
 
+    // Presses a button of the dialog shown, found by its text.
+    fun press(text: String) = input.click {
+        shown?.let { dialog -> findComponent<TextButton>(dialog) { it.text.toString() == text } }
+    }
+
     column {
         section("Dialogs") {
             text { text = "Open a dialog with the steps." }
         }
     }
 
-    step("Message") {
+    stepLabel("Message")
+    step("Show a message") {
         show(MessageDialog().apply {
             title = "Message"
             text = "A message dialog with a single button."
             addButton { text = "OK"; onActionUp = { hide() } }
         })
     }
+    step("Press OK") { press("OK") }
 
-    waitStep("Look at it", 1f)
-    step("Confirm") {
+    stepLabel("Confirm")
+    step("Ask to confirm") {
         show(ConfirmDialog().apply {
             title = "Confirm"
             text = "Do you want to continue?"
@@ -296,27 +365,33 @@ private fun UITestStage.dialogs() {
             onCancel = { log("Cancelled") }
         })
     }
+    step("Press Yes") { press("Yes") }
 
-    waitStep("Look at it", 1f)
-    step("Prompt") {
-        show(PromptDialog(IntegerTextInput(120, 30, 300)).apply {
+    stepLabel("Prompt")
+    step("Prompt a number") {
+        show(PromptDialog(IntegerTextInput(120)).apply {
             title = "BPM"
             text = "A prompt dialog asking for a number."
             addButton { text = "OK"; onActionUp = { log("Entered: $value"); hide() } }
             addButton { text = "Cancel"; onActionUp = { hide() } }
         })
     }
+    step("Type 180 and press OK") {
+        input.click { shown?.let { findComponent<TextInput>(it) } }
+        input.erase()
+        input.type("180")
+        press("OK")
+    }
 
-    waitStep("Look at it", 1f)
-    step("Long message") {
+    stepLabel("Long message")
+    step("Show a long message") {
         show(MessageDialog().apply {
             title = "A long message"
             text = List(12) { "A paragraph of a message long enough to need more room than a dialog usually has." }.joinToString("\n\n")
             addButton { text = "OK"; onActionUp = { hide() } }
         })
     }
-    waitStep("Look at it", 1f)
-    step("Close") { shown?.hide(); shown = null }
+    step("Press OK") { press("OK") }
 }
 
 private fun UITestStage.toasts() {

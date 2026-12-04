@@ -73,6 +73,12 @@ open class Select<T : Any>(initialValues: List<T> = emptyList()) : Control<List<
         }
 
     /**
+     * The button of the option of [value] in the dropdown menu, e.g. for a test to press it, or null
+     * when there's none (the menu builds its buttons as it's drawn).
+     */
+    fun optionButton(value: T): TextButton? = buttons.entries.firstOrNull { it.key.value == value }?.value
+
+    /**
      * The mode of selection for the dropdown menu.
      *
      * @see SelectionMode
