@@ -58,15 +58,7 @@ class UITestInput internal constructor(private val log: (String) -> Unit) {
     /**
      * Presses and releases [component] at [at], a point in fractions of its size (its center by default).
      */
-    fun click(component: Component, at: Vec2 = Anchor.Center) {
-        var position = Vec2.Zero
-        then(GESTURE_GAP) {
-            position = locate(component, at)
-            hover(position)
-            press(component, position)
-        }
-        then(PRESS_DURATION) { pointer(PointerEvent.Action.Up, position) }
-    }
+    fun click(component: Component, at: Vec2 = Anchor.Center) = click(at) { component }
 
     /**
      * Presses and releases the component [find] gives as the click starts, for one that doesn't exist yet
@@ -74,11 +66,9 @@ class UITestInput internal constructor(private val log: (String) -> Unit) {
      */
     fun click(at: Vec2 = Anchor.Center, find: () -> Component?) {
         var position = Vec2.Zero
-        then(GESTURE_GAP) {
-            val component = find() ?: fail("Found nothing to click")
-            position = locate(component, at)
-            hover(position)
-            press(component, position)
+        moveTo(find, at) { component, target ->
+            position = target
+            press(component, target)
         }
         then(PRESS_DURATION) { pointer(PointerEvent.Action.Up, position) }
     }
@@ -88,10 +78,9 @@ class UITestInput internal constructor(private val log: (String) -> Unit) {
      */
     fun longPress(component: Component, at: Vec2 = Anchor.Center, seconds: Float = LONG_PRESS_DURATION) {
         var position = Vec2.Zero
-        then(GESTURE_GAP) {
-            position = locate(component, at)
-            hover(position)
-            press(component, position)
+        moveTo({ component }, at) { _, target ->
+            position = target
+            press(component, target)
         }
         then(seconds) { pointer(PointerEvent.Action.Up, position) }
     }
@@ -103,11 +92,10 @@ class UITestInput internal constructor(private val log: (String) -> Unit) {
     fun drag(component: Component, from: Vec2, to: Vec2, seconds: Float = DRAG_DURATION) {
         var start = Vec2.Zero
         var end = Vec2.Zero
-        then(GESTURE_GAP) {
-            start = locate(component, from)
+        moveTo({ component }, from) { _, target ->
+            start = target
             end = locate(component, to, mustContain = false)
-            hover(start)
-            press(component, start)
+            press(component, target)
         }
         for (i in 1..DRAG_MOVES) {
             then(seconds / DRAG_MOVES) {
@@ -122,10 +110,8 @@ class UITestInput internal constructor(private val log: (String) -> Unit) {
      * Scrolls the wheel over [component] by [notches], positive scrolling up as a wheel does.
      */
     fun scroll(component: Component, notches: Float, at: Vec2 = Anchor.Center) {
-        then(GESTURE_GAP) {
-            val position = locate(component, at)
-            hover(position)
-            Input.dispatchScrollEvent(POINTER_ID, position.x, position.y, 0f, notches)
+        moveTo({ component }, at) { _, target ->
+            dispatching { Input.dispatchScrollEvent(POINTER_ID, target.x, target.y, 0f, notches) }
         }
     }
 
@@ -228,6 +214,13 @@ class UITestInput internal constructor(private val log: (String) -> Unit) {
      */
     internal fun update(elapsedTime: Float) {
         elapsed += elapsedTime
+        frameTime = elapsedTime
+
+        // Kept where the emulated pointer is while it plays, whatever the mouse does.
+        val pointer = pointerPosition
+        if (queue.isNotEmpty() && pointer != null) {
+            Input.dispatchHover(pointer.x, pointer.y)
+        }
 
         while (queue.isNotEmpty()) {
             val action = queue.first()
@@ -267,7 +260,8 @@ class UITestInput internal constructor(private val log: (String) -> Unit) {
         elapsed = 0f
         if (isPressing) {
             isPressing = false
-            Input.dispatchPointerEvent(PointerEvent.Action.Cancel, PointerEvent.Button.Left, POINTER_ID, lastPosition.x, lastPosition.y)
+            val position = pointerPosition ?: Vec2.Zero
+            dispatching { Input.dispatchPointerEvent(PointerEvent.Action.Cancel, PointerEvent.Button.Left, POINTER_ID, position.x, position.y) }
         }
     }
 
@@ -275,11 +269,31 @@ class UITestInput internal constructor(private val log: (String) -> Unit) {
 
     //region Dispatching
 
-    private var isPressing = false
+    /**
+     * Whether the pointer is pressing.
+     */
+    internal var isPressing = false
+        private set
 
-    private var lastPosition = Vec2.Zero
+    /**
+     * Where the pointer is, in scene space, or null before its first gesture.
+     */
+    internal var pointerPosition: Vec2? = null
+        private set
 
-    private fun hover(position: Vec2) = Input.dispatchHover(position.x, position.y)
+    /**
+     * Whether an event is being dispatched by the emulator, to tell it apart from the user's input.
+     */
+    internal var isDispatching = false
+        private set
+
+    // The time of the frame being played.
+    private var frameTime = 0f
+
+    private fun hover(position: Vec2) {
+        pointerPosition = position
+        Input.dispatchHover(position.x, position.y)
+    }
 
     private fun press(component: Component, position: Vec2) {
         if (!pointer(PointerEvent.Action.Down, position)) {
@@ -289,11 +303,57 @@ class UITestInput internal constructor(private val log: (String) -> Unit) {
 
     private fun pointer(action: PointerEvent.Action, position: Vec2): Boolean {
         isPressing = action == PointerEvent.Action.Down || (isPressing && action == PointerEvent.Action.Move)
-        lastPosition = position
-        return Input.dispatchPointerEvent(action, PointerEvent.Button.Left, POINTER_ID, position.x, position.y)
+        pointerPosition = position
+        return dispatching { Input.dispatchPointerEvent(action, PointerEvent.Button.Left, POINTER_ID, position.x, position.y) }
     }
 
-    private fun key(action: KeyboardEvent.Action, key: KeyboardEvent.Key) {
+    private inline fun <T> dispatching(block: () -> T): T {
+        isDispatching = true
+        try {
+            return block()
+        } finally {
+            isDispatching = false
+        }
+    }
+
+    /**
+     * Moves the pointer to [component][find] at [at], as a mouse moves, then calls [onArrived] with it and
+     * where it is then.
+     */
+    private fun moveTo(find: () -> Component?, at: Vec2, onArrived: (Component, Vec2) -> Unit) {
+        var start: Vec2? = null
+        var target = Vec2.Zero
+        var time = 0f
+
+        then(GESTURE_GAP) {}
+        repeated(0f) {
+            val from = start
+            val progress = if (from == null) {
+                target = locate(find() ?: fail("Found nothing to press"), at)
+                // Shown where it's first needed.
+                start = pointerPosition ?: target
+                0f
+            } else {
+                time += frameTime
+                (time / MOVE_DURATION).coerceAtMost(1f)
+            }
+
+            val origin = start!!
+            val eased = progress * progress * (3f - 2f * progress)
+            hover(Vec2(origin.x + (target.x - origin.x) * eased, origin.y + (target.y - origin.y) * eased))
+
+            if (progress < 1f && origin != target) return@repeated false
+
+            // Again, it may have moved meanwhile.
+            val component = find() ?: fail("Found nothing to press")
+            val position = locate(component, at)
+            hover(position)
+            onArrived(component, position)
+            true
+        }
+    }
+
+    private fun key(action: KeyboardEvent.Action, key: KeyboardEvent.Key) = dispatching {
         Input.dispatchKeyboardEvent(action, key, shiftPressed = false, ctrlPressed = false, altPressed = false, metaPressed = false)
     }
 
@@ -356,7 +416,8 @@ class UITestInput internal constructor(private val log: (String) -> Unit) {
         // Not the mouse's nor a finger's, so the user's own input doesn't interfere.
         const val POINTER_ID = 42
 
-        const val GESTURE_GAP = 0.15f
+        const val GESTURE_GAP = 0.1f
+        const val MOVE_DURATION = 0.3f
         const val PRESS_DURATION = 0.1f
         const val LONG_PRESS_DURATION = 0.8f
         const val DRAG_DURATION = 0.4f

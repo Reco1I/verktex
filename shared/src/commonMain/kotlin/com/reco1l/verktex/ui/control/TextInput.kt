@@ -389,6 +389,9 @@ sealed class RangeConstrainedTextInput<T : Comparable<T>?>(
      */
     val maxValue: T? = null,
 ) : TextInput(initialValue?.toString() ?: "") {
+    // FIXME: The range is checked on every edit, so a value typed a digit at a time is rejected when its
+    //  first digits are out of the range (with a minimum of 30, "2" on the way to 250), and so is deleting
+    //  them ("12" from 120). It should be checked once the text is confirmed or the input loses the focus.
     override fun isTextValid(text: String): Boolean {
         // Avoid calling convertValue whenever necessary, in case it is expensive
         if (!super.isTextValid(text)) {

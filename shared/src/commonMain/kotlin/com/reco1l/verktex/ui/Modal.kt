@@ -237,6 +237,9 @@ open class Modal(
             return true
         }
 
+        // FIXME: A back press (Escape, Android's back button) doesn't hide the modal, as it would on Android,
+        //  unless something in it handles it. It should, as the backdrop does when it isn't static.
+
         if (event is PointerEvent && !staticBackdrop) {
             when (event.action) {
                 PointerEvent.Action.Down -> backdropPointerId = event.pointerId

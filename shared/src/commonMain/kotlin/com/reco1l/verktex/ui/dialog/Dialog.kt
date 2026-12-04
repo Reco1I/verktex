@@ -53,6 +53,8 @@ abstract class Dialog<T : Component>(val innerContent: T) : Modal(card = LinearC
 
         card += titleText
         card += divider()
+        // FIXME: The content isn't scrollable, so one taller than the window (e.g. a long message)
+        //  overflows the dialog, pushing its buttons out of the screen.
         card += innerContent
         card += divider()
         card += buttonLayout

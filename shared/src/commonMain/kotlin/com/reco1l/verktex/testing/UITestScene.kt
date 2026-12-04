@@ -1,5 +1,13 @@
 package com.reco1l.verktex.testing
 
+import com.reco1l.verktex.data.px
+import com.reco1l.verktex.input.PointerEvent
+import com.reco1l.verktex.input.HoverEvent
+import com.reco1l.verktex.math.Easing
+import com.reco1l.verktex.ui.transitionSlot
+import com.reco1l.verktex.ui.scaleTo
+import com.reco1l.verktex.ui.fadeTo
+import com.reco1l.verktex.data.CornerRadius
 import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.data.Colors
 import com.reco1l.verktex.BuiltIn
@@ -20,6 +28,7 @@ import com.reco1l.verktex.data.Vec4
 import com.reco1l.verktex.data.dip
 import com.reco1l.verktex.data.fill
 import com.reco1l.verktex.ui.FAIcon
+import com.reco1l.verktex.ui.icon
 import com.reco1l.verktex.ui.Button
 import com.reco1l.verktex.ui.Component
 import com.reco1l.verktex.graphics.Renderer
@@ -176,6 +185,44 @@ class UITestScene(
     private var pendingTest: TestLocation? = null
 
     private var currentOverlayLayer: OverlayLayer? = null
+
+    private lateinit var emulationAlert: LinearContainer
+
+    // Where the emulated input points, drawn over everything as a mouse cursor would be: a white ring.
+    private val virtualPointer = Container().apply {
+        width = 24f.dip
+        height = 24f.dip
+        origin = Anchor.Center
+        scaleOrigin = Anchor.Center
+        alpha = 0f
+        isVisible = false
+
+        +Box().apply {
+            width = fill()
+            height = fill()
+            radius = CornerRadius(12f.dip)
+            color = Color3(1f, 1f, 1f)
+        }
+        +Box().apply {
+            width = 16f.dip
+            height = 16f.dip
+            anchor = Anchor.Center
+            origin = Anchor.Center
+            radius = CornerRadius(8f.dip)
+            color = Color3(0f, 0f, 0f)
+            alpha = 0.5f
+        }
+    }
+
+    private val virtualPointerFade = virtualPointer.transitionSlot()
+    private val virtualPointerPress = virtualPointer.transitionSlot()
+    private val emulationAlertFade by lazy { emulationAlert.transitionSlot() }
+
+    private var wasEmulating = false
+    private var wasPressing = false
+
+    // The user's pointers pressed before the emulation started, whose moves and releases still go through.
+    private val userPressedPointers = mutableSetOf<Int>()
     private var backgroundIndex = 0
 
 
@@ -407,6 +454,43 @@ class UITestScene(
                         height = fill()
                         clipping = ClipMode.Bounds
                         +viewport
+
+                        // Shown while the steps emulate input, which the user's own doesn't interfere with meanwhile.
+                        emulationAlert = linearContainer {
+                            theme.override = flatTheme
+                            orientation = LinearContainer.Orientation.Horizontal
+                            anchor = Anchor.TopCenter
+                            origin = Anchor.TopCenter
+                            y = 8f.dip
+                            padding = Padding(12f.dip, 4f.dip, 4f.dip, 4f.dip)
+                            spacing = 8f.dip
+                            background = Background.Color(Verktex.theme.palette.surface)
+                            alpha = 0f
+                            isVisible = false
+
+                            icon {
+                                iconCode = FAIcon.ArrowPointer
+                                anchor = Anchor.CenterLeft
+                                origin = Anchor.CenterLeft
+                            }
+                            text {
+                                anchor = Anchor.CenterLeft
+                                origin = Anchor.CenterLeft
+                                text = "Emulating input, yours is ignored"
+                                fontSettings = flatTheme.typography.smallBody
+                            }
+                            textButton {
+                                text = "Stop"
+                                leadingIcon = faSolidIcon(FAIcon.Stop)
+                                density = Button.Density.Small
+                                variant = Button.Variant.Surface
+                                onActionUp = {
+                                    stopSequence()
+                                    currentStage?.input?.cancel()
+                                    log("Stopped emulating input")
+                                }
+                            }
+                        }
                     }
 
                     // Over the stage, text doesn't take input so the test below stays usable.
@@ -425,6 +509,9 @@ class UITestScene(
                 }
             }
         }
+
+        // Over everything, the overlays of the test included.
+        +virtualPointer
 
         // Opened once the browser is shown, the scenes pushed by the test go into its stage then.
         pendingTest = initialTest?.let(::findTest)
@@ -510,6 +597,7 @@ class UITestScene(
     private var pendingSteps: Pair<List<String>, List<UITestStep>>? = null
 
     override fun onUpdate(clock: FrameClock) {
+        updateEmulation()
         pendingSubsection?.let {
             pendingSubsection = null
             currentSubsection = it
@@ -853,6 +941,66 @@ class UITestScene(
             val remaining = maxOf(remainingTransformTime(stage), currentOverlayLayer?.let(::remainingTransformTime) ?: 0f)
             this.sequence?.expectedDuration = maxOf(remaining.coerceIn(STEP_MIN_DURATION, STEP_MAX_DURATION), stage.input.remainingTime)
         }
+    }
+
+    // Shows the virtual pointer and the alert while the steps emulate input.
+    private fun updateEmulation() {
+        val input = currentStage?.input
+        val isEmulating = input?.isBusy == true
+
+        if (isEmulating != wasEmulating) {
+            wasEmulating = isEmulating
+            if (isEmulating) {
+                virtualPointer.isVisible = true
+                emulationAlert.isVisible = true
+            }
+            val target = if (isEmulating) 1f else 0f
+            virtualPointerFade.run {
+                fadeTo(target, 0.2f, Easing.OutQuint).after { if (!wasEmulating) virtualPointer.isVisible = false }
+            }
+            emulationAlertFade.run {
+                fadeTo(target, 0.2f, Easing.OutQuint).after { if (!wasEmulating) emulationAlert.isVisible = false }
+            }
+        }
+
+        val isPressing = input?.isPressing == true
+        if (isPressing != wasPressing) {
+            wasPressing = isPressing
+            virtualPointerPress.run { scaleTo(if (isPressing) 0.7f else 1f, 0.1f, Easing.OutQuint) }
+        }
+
+        // In the scene's own space, which its padding offsets its children in.
+        input?.pointerPosition?.let {
+            virtualPointer.x = (it.x - layoutPadding.x).px
+            virtualPointer.y = (it.y - layoutPadding.y).px
+        }
+    }
+
+    override fun onInputEvent(event: InputEvent): Boolean {
+        val input = currentStage?.input
+        if (input == null || input.isDispatching || event is HoverEvent) {
+            return super.onInputEvent(event)
+        }
+
+        // While the steps emulate input, the user's is ignored, but for the buttons stopping them (the alert's and the
+        // sidebar's). The pointers pressed before still move and release.
+        if (event is PointerEvent) {
+            val isBlocked = when (event.action) {
+                PointerEvent.Action.Down -> input.isBusy && !emulationAlert.containsScenePoint(event.x, event.y)
+                    && runButton?.containsScenePoint(event.x, event.y) != true
+                else -> input.isBusy && event.pointerId !in userPressedPointers
+            }
+            if (isBlocked) return true
+
+            when (event.action) {
+                PointerEvent.Action.Down -> userPressedPointers += event.pointerId
+                PointerEvent.Action.Move -> Unit
+                else -> userPressedPointers -= event.pointerId
+            }
+            return super.onInputEvent(event)
+        }
+
+        return input.isBusy || super.onInputEvent(event)
     }
 
     private fun showProgress(step: UITestStep, progress: Float) {
