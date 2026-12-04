@@ -4,6 +4,8 @@ import com.reco1l.verktex.data.Anchor
 import com.reco1l.verktex.data.Background
 import com.reco1l.verktex.data.CornerRadius
 import com.reco1l.verktex.data.Dimension
+import com.reco1l.verktex.data.LayoutConstraints
+import com.reco1l.verktex.data.Vec2
 import com.reco1l.verktex.data.Padding
 import com.reco1l.verktex.data.px
 import com.reco1l.verktex.math.Easing
@@ -19,6 +21,7 @@ import com.reco1l.verktex.ui.container.linearContainer
 import com.reco1l.verktex.ui.shape.Box
 import com.reco1l.verktex.ui.shape.box
 import com.reco1l.verktex.ui.themed
+import kotlin.math.max
 
 /**
  * A row of buttons where only one is selected, marked by an indicator moving between them.
@@ -99,6 +102,30 @@ class TabSelector : Container() {
         return button
     }
 
+
+    override fun onMeasure(parentConstraints: LayoutConstraints, contentConstraints: LayoutConstraints): Vec2 {
+        // The tabs share the selector's width equally. A selector wrapping them is as wide as its widest
+        // tab times their count, so none of them is narrower than its text, which would wrap.
+        if (width is Dimension.ContentSizeFraction) {
+            val unbounded = contentConstraints.loosen().copy(maxWidth = Float.POSITIVE_INFINITY)
+            var widest = 0f
+            var count = 0
+
+            buttonsContainer.forEach { button ->
+                if (button.isVisible) {
+                    widest = max(widest, button.measure(unbounded).x)
+                    count++
+                }
+            }
+
+            val spacing = buttonsContainer.spacing.toPixels() * (count - 1).coerceAtLeast(0)
+            buttonsContainer.minWidth = (widest * count + spacing).px
+        } else {
+            buttonsContainer.minWidth = null
+        }
+
+        return super.onMeasure(parentConstraints, contentConstraints)
+    }
 
     override fun onUpdate(clock: FrameClock) {
         val button = selectedButton
