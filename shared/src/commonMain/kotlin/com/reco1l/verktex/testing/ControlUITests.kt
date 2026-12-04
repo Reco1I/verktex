@@ -8,6 +8,7 @@ import com.reco1l.verktex.data.CornerRadius
 import com.reco1l.verktex.data.Padding
 import com.reco1l.verktex.data.dip
 import com.reco1l.verktex.ui.FAIcon
+import com.reco1l.verktex.ui.Modal
 import com.reco1l.verktex.ui.container.LinearContainer.Orientation
 import com.reco1l.verktex.ui.control.Checkbox
 import com.reco1l.verktex.ui.control.IntegerTextInput
@@ -264,6 +265,14 @@ private fun Any?.toJsonElement(): JsonElement = when (this) {
 }
 
 private fun UITestStage.dialogs() {
+    // Each step replaces the dialog shown, so they can run in sequence.
+    var shown: Modal? = null
+    fun show(dialog: Modal) {
+        shown?.hide()
+        shown = dialog
+        dialog.show()
+    }
+
     column {
         section("Dialogs") {
             text { text = "Open a dialog with the steps." }
@@ -271,38 +280,43 @@ private fun UITestStage.dialogs() {
     }
 
     step("Message") {
-        MessageDialog().apply {
+        show(MessageDialog().apply {
             title = "Message"
             text = "A message dialog with a single button."
             addButton { text = "OK"; onActionUp = { hide() } }
-        }.show()
+        })
     }
 
+    waitStep("Look at it", 1f)
     step("Confirm") {
-        ConfirmDialog().apply {
+        show(ConfirmDialog().apply {
             title = "Confirm"
             text = "Do you want to continue?"
             onConfirm = { log("Confirmed") }
             onCancel = { log("Cancelled") }
-        }.show()
+        })
     }
 
+    waitStep("Look at it", 1f)
     step("Prompt") {
-        PromptDialog(IntegerTextInput(120, 30, 300)).apply {
+        show(PromptDialog(IntegerTextInput(120, 30, 300)).apply {
             title = "BPM"
             text = "A prompt dialog asking for a number."
             addButton { text = "OK"; onActionUp = { log("Entered: $value"); hide() } }
             addButton { text = "Cancel"; onActionUp = { hide() } }
-        }.show()
+        })
     }
 
+    waitStep("Look at it", 1f)
     step("Long message") {
-        MessageDialog().apply {
+        show(MessageDialog().apply {
             title = "A long message"
             text = List(12) { "A paragraph of a message long enough to need more room than a dialog usually has." }.joinToString("\n\n")
             addButton { text = "OK"; onActionUp = { hide() } }
-        }.show()
+        })
     }
+    waitStep("Look at it", 1f)
+    step("Close") { shown?.hide(); shown = null }
 }
 
 private fun UITestStage.toasts() {

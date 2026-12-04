@@ -133,6 +133,16 @@ class UITestStage internal constructor(private val logger: (String) -> Unit) : C
     fun step(name: String, action: () -> Unit) = UITestActionStep(name, action).also { mutableSteps += it }
 
     /**
+     * Adds a step making the steps run in sequence wait [seconds] before the next one.
+     */
+    fun waitStep(name: String, seconds: Float) = UITestWaitStep(name, seconds).also { mutableSteps += it }
+
+    /**
+     * Adds a step making the steps run in sequence wait until [condition] is true before the next one.
+     */
+    fun untilStep(name: String, condition: () -> Boolean) = UITestUntilStep(name, condition).also { mutableSteps += it }
+
+    /**
      * Adds a step switching something on and off, calling [onChange] with its value now and every time
      * it changes.
      */

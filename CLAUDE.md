@@ -152,7 +152,9 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   `UITestApplication` on desktop and `WebUITestApplication` on the web; `VerktexUITests` covers the engine's components. On desktop
   the browser gives the window a phone's safe area (`SimulatedSafeArea`, `--safe-area <name>`). What a test lets the
   user do goes in the steps sidebar next to the stage, never in buttons of the test: `step` (an action), `toggleStep`,
-  `sliderStep` and `optionStep` (which apply their initial value as they're added), grouped by `stepLabel`. A test made
+  `sliderStep` and `optionStep` (which apply their initial value as they're added), grouped by `stepLabel`. The sidebar
+  runs the actions in sequence (Run all, or a long press on a step to run from it), each once what it started stopped
+  animating, paced by `waitStep` and `untilStep`: a test's steps should make sense run one after another. A test made
   of several demos has a `subsection` each, shown one at a time and chosen in the sidebar, opened directly as
   `suite/test/subsection` (`--test 'Verktex/Shapes/Circle'`).
 

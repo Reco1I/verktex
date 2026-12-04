@@ -6,6 +6,9 @@ import com.reco1l.verktex.math.toFixed
  * Something a [UITest] lets the user do to what it shows, listed in the steps sidebar of the browser
  * next to the stage: an action, a toggle, a slider or a choice between options. Steps are added by
  * the test while it's built, see [UITestStage.step].
+ *
+ * The sidebar runs the actions in sequence, in the order they were added: each waits for the
+ * transforms the one before started to end, and for [UITestWaitStep]s and [UITestUntilStep]s.
  */
 sealed class UITestStep(val name: String) {
 
@@ -28,6 +31,17 @@ class UITestActionStep internal constructor(name: String, private val action: ()
      */
     fun run() = action()
 }
+
+/**
+ * A step making the steps run in sequence wait [seconds] before the next one. Clicked alone, it does nothing.
+ */
+class UITestWaitStep internal constructor(name: String, val seconds: Float) : UITestStep(name)
+
+/**
+ * A step making the steps run in sequence wait until [condition] is true before the next one. Clicked alone,
+ * it logs whether it is.
+ */
+class UITestUntilStep internal constructor(name: String, internal val condition: () -> Boolean) : UITestStep(name)
 
 /**
  * A step switching something on and off.
@@ -100,7 +114,7 @@ class UITestSliderStep internal constructor(
 }
 
 /**
- * A step choosing one of [options], cycling through them when it's clicked.
+ * A step choosing one of [options] from a select.
  */
 class UITestOptionStep<T> internal constructor(
     name: String,
@@ -127,6 +141,15 @@ class UITestOptionStep<T> internal constructor(
 
     internal val formattedValue
         get() = label(value)
+
+    internal val selectedIndex
+        get() = options.indexOf(value)
+
+    internal fun labelAt(index: Int) = label(options[index])
+
+    internal fun select(index: Int) {
+        value = options[index]
+    }
 
     /**
      * Chooses the option after the current one, or the first after the last.

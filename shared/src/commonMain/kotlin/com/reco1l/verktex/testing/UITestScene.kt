@@ -39,10 +39,17 @@ import com.reco1l.verktex.ui.text.Text
 import com.reco1l.verktex.ui.text.text
 import com.reco1l.verktex.ui.text.faSolidIcon
 import com.reco1l.verktex.ui.control.Checkbox
+import com.reco1l.verktex.ui.shape.Box
+import com.reco1l.verktex.ui.shape.box
+import com.reco1l.verktex.data.Dimension
+import com.reco1l.verktex.data.pct
+import com.reco1l.verktex.ui.control.Select
 import com.reco1l.verktex.ui.control.seekBar
 import com.reco1l.verktex.data.oklch
 import com.reco1l.verktex.data.wrap
 import com.reco1l.verktex.ui.themed
+import com.reco1l.verktex.ui.transformTime
+import com.reco1l.verktex.ui.transformsEndTime
 import kotlin.random.Random
 
 /**
@@ -247,13 +254,14 @@ class UITestScene(
                         }
                     }
 
-                    textButton {
-                        text = formatRate(stageClock.rate)
-                        variant = Button.Variant.Surface
-                        onActionUp = {
-                            val index = (RATES.indexOf(stageClock.rate) + 1) % RATES.size
-                            stageClock.rate = RATES[index]
-                            text = formatRate(stageClock.rate)
+                    +BrowserSelect<Float>().apply {
+                        width = 80f.dip
+                        options = RATES.map { Select.Option(it, formatRate(it)) }
+                        value = listOf(stageClock.rate)
+                        onValueChange = { value ->
+                            // Choosing the selected rate again deselects it, which keeps it.
+                            val rate = value.firstOrNull()
+                            if (rate == null) this.value = listOf(stageClock.rate) else stageClock.rate = rate
                         }
                     }
 
@@ -280,15 +288,19 @@ class UITestScene(
                     }
 
                     if (canSimulateSafeArea) {
-                        textButton {
-                            text = simulatedSafeArea.label
-                            variant = Button.Variant.Surface
-                            onActionUp = {
-                                val presets = SimulatedSafeArea.entries
-                                simulatedSafeArea = presets[(simulatedSafeArea.ordinal + 1) % presets.size]
-                                text = simulatedSafeArea.label
-                                onSafeAreaSelected(simulatedSafeArea)
-                                log("Simulated safe area: ${simulatedSafeArea.label}")
+                        +BrowserSelect<SimulatedSafeArea>().apply {
+                            width = 160f.dip
+                            options = SimulatedSafeArea.entries.map { Select.Option(it, it.label) }
+                            value = listOf(simulatedSafeArea)
+                            onValueChange = { value ->
+                                val area = value.firstOrNull()
+                                if (area == null) {
+                                    this.value = listOf(simulatedSafeArea)
+                                } else if (area != simulatedSafeArea) {
+                                    simulatedSafeArea = area
+                                    onSafeAreaSelected(area)
+                                    log("Simulated safe area: ${area.label}")
+                                }
                             }
                         }
                     }
@@ -377,6 +389,8 @@ class UITestScene(
                                 Logger.e(TAG, "Test ${currentTest?.name} failed while updating", e)
                                 currentStage?.let { showError(it, e) }
                             }
+                            // On the stage's clock, so a sequence pauses and speeds up with it.
+                            advanceSequence(stageClock.elapsedFrameTime)
                         }
                     }.also { +it }
 
@@ -516,6 +530,7 @@ class UITestScene(
     fun reload() {
         val test = currentTest ?: return
 
+        stopSequence()
         disposeStage()
         viewport.clearChildren()
         logLines.clear()
@@ -567,6 +582,10 @@ class UITestScene(
     }
 
     private fun buildSteps(subsections: List<String>, steps: List<UITestStep>) {
+        stopSequence()
+        stepButtons.clear()
+        progressBars.clear()
+        runButton = null
         stepsList.clearChildren()
         stepsSidebar.isVisible = subsections.isNotEmpty() || steps.isNotEmpty()
 
@@ -596,6 +615,20 @@ class UITestScene(
             }
         }
 
+        val sequenceSteps = steps.filter { it.isSequenced }
+
+        if (sequenceSteps.isNotEmpty()) {
+            runButton = stepsList.textButton {
+                width = fill()
+                alignment = Anchor.CenterLeft
+                variant = Button.Variant.Soft
+                density = Button.Density.Small
+                padding = Padding(8f.dip, 6f.dip)
+                onActionUp = { if (sequence != null) stopSequence() else startSequence(sequenceSteps) }
+            }
+            updateRunButton()
+        }
+
         if (steps.isNotEmpty() && steps.first() !is UITestStepLabel) {
             title("Steps")
         }
@@ -604,15 +637,18 @@ class UITestScene(
             when (step) {
                 is UITestStepLabel -> title(step.name)
 
-                is UITestActionStep -> stepsList.textButton {
-                    text = step.name
-                    width = fill()
-                    alignment = Anchor.CenterLeft
-                    variant = Button.Variant.Surface
-                    density = Button.Density.Small
-                    padding = Padding(8f.dip, 6f.dip)
-                    leadingIcon = faSolidIcon(FAIcon.Play)
+                is UITestActionStep -> sequencedStep(step, FAIcon.Play) {
                     onActionUp = { runStep(step) { step.run() } }
+                    // Runs the steps in sequence from this one.
+                    onActionLongPress = { startSequence(sequenceSteps.subList(sequenceSteps.indexOf(step), sequenceSteps.size)) }
+                }
+
+                is UITestWaitStep -> sequencedStep(step, FAIcon.Hourglass) {
+                    onActionUp = { log("Waits ${step.seconds} s when run in sequence") }
+                }
+
+                is UITestUntilStep -> sequencedStep(step, FAIcon.Clock) {
+                    onActionUp = { runStep(step) { log("${step.name}: ${if (step.condition()) "true" else "not yet"}") } }
                 }
 
                 is UITestToggleStep -> stepsList.linearContainer {
@@ -663,18 +699,197 @@ class UITestScene(
                     }
                 }
 
-                is UITestOptionStep<*> -> stepsList.textButton {
-                    text = "${step.name}: ${step.formattedValue}"
+                is UITestOptionStep<*> -> stepsList.linearContainer {
+                    orientation = LinearContainer.Orientation.Vertical
                     width = fill()
-                    alignment = Anchor.CenterLeft
-                    variant = Button.Variant.Surface
-                    density = Button.Density.Small
-                    padding = Padding(8f.dip, 6f.dip)
-                    trailingIcon = faSolidIcon(FAIcon.ArrowsRotate)
-                    onActionUp = { runStep(step) { step.next() } }
-                    step.onChanged = { text = "${step.name}: ${step.formattedValue}" }
+                    padding = Padding(8f.dip, 4f.dip)
+                    spacing = 4f.dip
+
+                    text {
+                        width = fill()
+                        fontSettings = flatTheme.typography.smallBody
+                        text = step.name
+                    }
+                    val select = BrowserSelect<Int>().apply {
+                        width = fill()
+                        options = step.options.indices.map { Select.Option(it, step.labelAt(it)) }
+                        value = listOf(step.selectedIndex)
+                        onValueChange = { value ->
+                            // Choosing the selected option again deselects it, which keeps the step's.
+                            val index = value.firstOrNull()
+                            if (index == null) {
+                                this.value = listOf(step.selectedIndex)
+                            } else {
+                                runStep(step) { step.select(index) }
+                            }
+                        }
+                    }
+                    +select
+                    step.onChanged = { select.value = listOf(step.selectedIndex) }
                 }
             }
+        }
+    }
+
+    //region Sequence
+
+    private class Sequence(val steps: List<UITestStep>) {
+        var index = 0
+        var current: UITestStep? = null
+        var elapsed = 0f
+        var expectedDuration = STEP_MIN_DURATION
+    }
+
+    private var sequence: Sequence? = null
+
+    private val stepButtons = mutableMapOf<UITestStep, TextButton>()
+
+    private var runButton: TextButton? = null
+
+    private val progressBars = mutableMapOf<UITestStep, Box>()
+
+    private val UITestStep.isSequenced
+        get() = this is UITestActionStep || this is UITestWaitStep || this is UITestUntilStep
+
+    private fun startSequence(steps: List<UITestStep>) {
+        stopSequence()
+        sequence = Sequence(steps)
+        updateRunButton()
+    }
+
+    private fun stopSequence() {
+        val sequence = sequence ?: return
+        this.sequence = null
+        sequence.current?.let {
+            stepButtons[it]?.isSelected = false
+            progressBars[it]?.width = Dimension.Zero
+        }
+        updateRunButton()
+    }
+
+    private fun updateRunButton() {
+        val button = runButton ?: return
+        val isRunning = sequence != null
+        button.text = if (isRunning) "Stop" else "Run all"
+        button.leadingIcon = faSolidIcon(if (isRunning) FAIcon.Stop else FAIcon.Forward)
+    }
+
+    /**
+     * Runs the next step of the sequence once the current one is done: an action once what it started stopped
+     * animating, a wait once its time passed and an until once its condition is true.
+     */
+    private fun advanceSequence(elapsed: Float) {
+        val sequence = sequence ?: return
+        val stage = currentStage ?: return stopSequence()
+
+        sequence.elapsed += elapsed
+
+        when (val current = sequence.current) {
+            is UITestActionStep -> {
+                showProgress(current, sequence.elapsed / sequence.expectedDuration)
+                if (sequence.elapsed < STEP_MIN_DURATION) return
+                if (sequence.elapsed < STEP_MAX_DURATION && (isAnimating(stage) || currentOverlayLayer?.let(::isAnimating) == true)) return
+            }
+            is UITestWaitStep -> {
+                showProgress(current, if (current.seconds > 0f) sequence.elapsed / current.seconds else 1f)
+                if (sequence.elapsed < current.seconds) return
+            }
+            is UITestUntilStep -> {
+                val isMet = try {
+                    current.condition()
+                } catch (e: Exception) {
+                    Logger.e(TAG, "Step ${current.name} of ${currentTest?.name} failed", e)
+                    showError(stage, e)
+                    return
+                }
+                // Unknown, its condition may be met any time: how much of its time it has left.
+                showProgress(current, sequence.elapsed / UNTIL_TIMEOUT)
+                if (!isMet) {
+                    if (sequence.elapsed >= UNTIL_TIMEOUT) {
+                        log("Gave up waiting: ${current.name}")
+                        stopSequence()
+                    }
+                    return
+                }
+            }
+            else -> {}
+        }
+
+        sequence.current?.let {
+            stepButtons[it]?.isSelected = false
+            progressBars[it]?.width = Dimension.Zero
+        }
+
+        if (sequence.index >= sequence.steps.size) {
+            log("Ran ${sequence.steps.size} steps")
+            stopSequence()
+            return
+        }
+
+        val next = sequence.steps[sequence.index++]
+        sequence.current = next
+        sequence.elapsed = 0f
+        stepButtons[next]?.isSelected = true
+
+        if (next is UITestActionStep) {
+            runStep(next) { next.run() }
+
+            // As long as the transforms it started, within the time a step may take.
+            val remaining = maxOf(remainingTransformTime(stage), currentOverlayLayer?.let(::remainingTransformTime) ?: 0f)
+            this.sequence?.expectedDuration = remaining.coerceIn(STEP_MIN_DURATION, STEP_MAX_DURATION)
+        }
+    }
+
+    private fun showProgress(step: UITestStep, progress: Float) {
+        progressBars[step]?.width = progress.coerceIn(0f, 1f).pct
+    }
+
+    // How long until the transforms of the component and its descendants end, each on its own clock.
+    private fun remainingTransformTime(component: Component): Float {
+        var remaining = if (component.isAnimating) component.transformsEndTime() - component.transformTime else 0f
+        if (component is Container) {
+            for (i in 0 until component.childCount) {
+                remaining = maxOf(remaining, remainingTransformTime(component[i]))
+            }
+        }
+        return remaining
+    }
+
+    private fun isAnimating(component: Component): Boolean {
+        if (component.isAnimating) return true
+        if (component is Container) {
+            for (i in 0 until component.childCount) {
+                if (isAnimating(component[i])) return true
+            }
+        }
+        return false
+    }
+
+    //endregion
+
+    /**
+     * Adds the button of a step that runs in sequence, with a bar filling its background as the step runs.
+     */
+    private fun sequencedStep(step: UITestStep, icon: Int, block: TextButton.() -> Unit) = stepsList.container {
+        width = fill()
+
+        stepButtons[step] = textButton {
+            text = step.name
+            width = fill()
+            alignment = Anchor.CenterLeft
+            variant = Button.Variant.Surface
+            density = Button.Density.Small
+            padding = Padding(8f.dip, 6f.dip)
+            leadingIcon = faSolidIcon(icon)
+            block()
+        }
+
+        // Over the button, translucent: boxes let presses through.
+        progressBars[step] = box {
+            width = Dimension.Zero
+            height = fill()
+            color = themed { palette.accent }
+            alpha = 0.3f
         }
     }
 
@@ -709,6 +924,7 @@ class UITestScene(
     private fun showError(stage: UITestStage, e: Throwable) {
         // The steps act on what the test built, which is gone. Its subsections can still be chosen.
         val subsections = stage.subsections.map { it.name }
+        stopSequence()
         stage.dispose()
         showSteps(subsections, emptyList())
         currentOverlayLayer?.clearChildren()
@@ -804,6 +1020,13 @@ class UITestScene(
         private const val TAG = "UITest"
         private const val MAX_LOG_LINES = 3
 
+        // How long a step of a sequence lasts at least, and at most while what it started keeps animating.
+        private const val STEP_MIN_DURATION = 0.25f
+        private const val STEP_MAX_DURATION = 5f
+
+        // How long an until step waits for its condition before the sequence stops.
+        private const val UNTIL_TIMEOUT = 10f
+
         private val BACKGROUNDS = arrayOf(
             Color4(0.08f, 0.08f, 0.1f),
             Color4.Black,
@@ -827,6 +1050,24 @@ class UITestScene(
                 caption = caption.withFamily(),
                 smallCaption = smallCaption.withFamily(),
             )
+        }
+    }
+}
+
+
+/**
+ * A select of the browser, whose menu is shown over the browser rather than in the stage's overlays,
+ * where the components of the test open theirs.
+ */
+private class BrowserSelect<T : Any> : Select<T>() {
+
+    override fun onInputEvent(event: InputEvent): Boolean {
+        val overlayHost = Verktex.overlayHost
+        Verktex.overlayHost = null
+        try {
+            return super.onInputEvent(event)
+        } finally {
+            Verktex.overlayHost = overlayHost
         }
     }
 }
