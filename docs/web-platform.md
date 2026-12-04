@@ -11,6 +11,8 @@ Safari 18.2 or newer, with WebGL 2.
 ./gradlew :webApp:wasmJsBrowserDistribution
 ```
 
+The run configuration **Verktex: UI Tests (Web)** runs the first one.
+
 `?test=Verktex/Text` opens a test first, `?safe-area=CutoutLeft` simulates a phone's safe area.
 
 ## One thread
