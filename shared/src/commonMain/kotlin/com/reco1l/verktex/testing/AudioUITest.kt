@@ -9,12 +9,9 @@ import com.reco1l.verktex.data.dip
 import com.reco1l.verktex.math.toFixed
 import com.reco1l.verktex.ui.container.LinearContainer.Orientation
 import com.reco1l.verktex.ui.container.linearContainer
-import com.reco1l.verktex.ui.control.Checkbox
-import com.reco1l.verktex.ui.control.seekBar
 import com.reco1l.verktex.ui.shape.Box
 import com.reco1l.verktex.ui.shape.box
 import com.reco1l.verktex.ui.text.text
-import com.reco1l.verktex.ui.textButton
 import kotlin.math.PI
 import kotlin.math.min
 import kotlin.math.sin
@@ -65,62 +62,6 @@ internal fun UITestStage.audioTest() {
             }
         }
 
-        section("Sample") {
-            textButton { text = "Play"; onActionUp = { sample.play(restart = true) } }
-            textButton {
-                text = "10 rapid hits"
-                onActionUp = { rapidHitsLeft = 10; rapidHitTimer = 0f }
-            }
-            text { text = "Pitch" }
-            seekBar {
-                width = 200f.dip
-                min = 0.5f
-                max = 2f
-                value = 1f
-                onValueChange = { sample.pitch = it }
-            }
-        }
-
-        section("Stream") {
-            textButton { text = "Play"; onActionUp = { stream.play() } }
-            textButton { text = "Pause"; onActionUp = { stream.pause() } }
-            textButton { text = "Stop"; onActionUp = { stream.stop() } }
-            textButton { text = "Seek to 4 s"; onActionUp = { stream.position = 4.0 } }
-            +Checkbox().apply { onValueChange = { stream.looping = it; log("Looping: $it") } }
-            text { text = "Loop" }
-        }
-
-        section("Speed and pitch") {
-            orientation = Orientation.Vertical
-            val speedText = text { text = "Speed 1.00x" }
-            seekBar {
-                width = 300f.dip
-                min = 0.5f
-                max = 2f
-                value = 1f
-                onValueChange = {
-                    stream.speed = it
-                    speedText.text = "Speed ${it.toFixed(2)}x"
-                }
-            }
-            linearContainer {
-                spacing = 8f.dip
-                +Checkbox().apply { onValueChange = { stream.adjustPitch = it } }
-                text { text = "Speed changes the pitch" }
-            }
-            val pitchText = text { text = "Pitch 1.00x" }
-            seekBar {
-                width = 300f.dip
-                min = 0.5f
-                max = 2f
-                value = 1f
-                onValueChange = {
-                    stream.pitch = it
-                    pitchText.text = "Pitch ${it.toFixed(2)}x"
-                }
-            }
-        }
-
         section("Position and spectrum") {
             orientation = Orientation.Vertical
             val positionText = text { }
@@ -159,6 +100,21 @@ internal fun UITestStage.audioTest() {
             }
         }
     }
+
+    stepLabel("Sample")
+    step("Play") { sample.play(restart = true) }
+    step("10 rapid hits") { rapidHitsLeft = 10; rapidHitTimer = 0f }
+    sliderStep("Sample pitch", 0.5f, 2f, 1f) { sample.pitch = it }
+
+    stepLabel("Stream")
+    step("Play") { stream.play() }
+    step("Pause") { stream.pause() }
+    step("Stop") { stream.stop() }
+    step("Seek to 4 s") { stream.position = 4.0 }
+    toggleStep("Loop") { stream.looping = it }
+    sliderStep("Speed", 0.5f, 2f, 1f, format = { "${it.toFixed(2)}x" }) { stream.speed = it }
+    toggleStep("Speed changes the pitch") { stream.adjustPitch = it }
+    sliderStep("Stream pitch", 0.5f, 2f, 1f, format = { "${it.toFixed(2)}x" }) { stream.pitch = it }
 }
 
 private fun statusOf(playback: AudioPlayback) = when {

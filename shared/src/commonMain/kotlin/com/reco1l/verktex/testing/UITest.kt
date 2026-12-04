@@ -89,10 +89,90 @@ class UITestStage internal constructor(private val logger: (String) -> Unit) : C
     }
 
 
+    private val mutableSteps = mutableListOf<UITestStep>()
+
+    private val mutableSubsections = mutableListOf<UITestSubsection>()
+
+    /**
+     * The steps of the test, in the order they were added, listed in the steps sidebar.
+     */
+    val steps: List<UITestStep>
+        get() = mutableSteps
+
+    /**
+     * The subsections of the test, in the order they were added, see [subsection].
+     */
+    val subsections: List<UITestSubsection>
+        get() = mutableSubsections
+
+
     /**
      * Shows a message in the log bar of the browser, useful to check callbacks.
      */
     fun log(message: String) = logger(message)
+
+    /**
+     * Adds a part of the test the browser shows alone, chosen in the steps sidebar. Its [build] runs
+     * on the stage after the test's own, when it's chosen (the first one, until another is), and the
+     * steps it adds are listed after the test's. It can be opened directly as `suite/test/subsection`.
+     */
+    fun subsection(name: String, build: UITestStage.() -> Unit) {
+        mutableSubsections += UITestSubsection(name, build)
+    }
+
+    /**
+     * Adds a title to the steps sidebar, grouping the steps added after it.
+     */
+    fun stepLabel(name: String) {
+        mutableSteps += UITestStepLabel(name)
+    }
+
+    /**
+     * Adds a step running [action] when it's clicked.
+     */
+    fun step(name: String, action: () -> Unit) = UITestActionStep(name, action).also { mutableSteps += it }
+
+    /**
+     * Adds a step switching something on and off, calling [onChange] with its value now and every time
+     * it changes.
+     */
+    fun toggleStep(name: String, initialValue: Boolean = false, onChange: (Boolean) -> Unit) =
+        UITestToggleStep(name, initialValue, onChange).also {
+            mutableSteps += it
+            it.applyInitial()
+        }
+
+    /**
+     * Adds a slider choosing a number between [min] and [max] (by [step] when it isn't 0), calling
+     * [onChange] with its value now and every time it changes.
+     */
+    fun sliderStep(
+        name: String,
+        min: Float,
+        max: Float,
+        initialValue: Float = min,
+        step: Float = 0f,
+        format: (Float) -> String = UITestSliderStep.DefaultFormat,
+        onChange: (Float) -> Unit,
+    ) = UITestSliderStep(name, min, max, step, initialValue, format, onChange).also {
+        mutableSteps += it
+        it.applyInitial()
+    }
+
+    /**
+     * Adds a step choosing one of [options], cycling through them when clicked, calling [onChange] with
+     * the option chosen now and every time it changes.
+     */
+    fun <T> optionStep(
+        name: String,
+        options: List<T>,
+        initialValue: T = options.first(),
+        label: (T) -> String = { it.toString() },
+        onChange: (T) -> Unit,
+    ) = UITestOptionStep(name, options, initialValue, label, onChange).also {
+        mutableSteps += it
+        it.applyInitial()
+    }
 
     /**
      * Runs [block] every frame while this test is shown.
@@ -176,6 +256,9 @@ class UITestStage internal constructor(private val logger: (String) -> Unit) : C
         }
         disposeListeners.clear()
         frameListeners.clear()
+        mutableSteps.forEach { it.onChanged = null }
+        mutableSteps.clear()
+        mutableSubsections.clear()
         clearChildren()
     }
 

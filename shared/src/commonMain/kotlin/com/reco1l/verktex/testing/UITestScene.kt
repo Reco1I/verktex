@@ -37,15 +37,19 @@ import com.reco1l.verktex.time.derive
 import com.reco1l.verktex.time.FrameClock
 import com.reco1l.verktex.ui.text.Text
 import com.reco1l.verktex.ui.text.text
+import com.reco1l.verktex.ui.text.faSolidIcon
+import com.reco1l.verktex.ui.control.Checkbox
+import com.reco1l.verktex.ui.control.seekBar
 import com.reco1l.verktex.data.oklch
 import com.reco1l.verktex.data.wrap
 import com.reco1l.verktex.ui.themed
 import kotlin.random.Random
 
 /**
- * A scene listing [UITestSuite]s on the left and showing the selected [UITest] on the right.
+ * A scene listing [UITestSuite]s on the left and showing the selected [UITest] on the right, with the
+ * test's subsections and steps in a sidebar next to it.
  *
- * @param initialTest The id (`suite/test`) or the name of the test to open first.
+ * @param initialTest The id (`suite/test`, or `suite/test/subsection`) or the name of the test to open first.
  * @param onTestSelected Called with the id of a test when it's opened.
  * @param initialSafeArea The safe area simulated first, where the window has none (on desktop).
  * @param onSafeAreaSelected Called with the simulated safe area when another one is chosen.
@@ -64,6 +68,8 @@ class UITestScene(
     private lateinit var titleText: Text
     private lateinit var logText: Text
     private lateinit var stageHost: Container
+    private lateinit var stepsSidebar: Container
+    private lateinit var stepsList: LinearContainer
 
     // Holds the stage and its overlays, scaled down when the tests are shown at the window size.
     private val viewport = object : Container() {
@@ -151,11 +157,16 @@ class UITestScene(
         )
     }
 
+    private var currentSuite: UITestSuite? = null
+
     private var currentTest: UITest? = null
+
+    // The subsection shown of the current test, kept while it's reloaded.
+    private var currentSubsection: String? = null
 
     private var currentStage: UITestStage? = null
 
-    private var pendingTest: Pair<UITestSuite, UITest>? = null
+    private var pendingTest: TestLocation? = null
 
     private var currentOverlayLayer: OverlayLayer? = null
     private var backgroundIndex = 0
@@ -319,6 +330,28 @@ class UITestScene(
                     }
                 }
 
+                linearContainer {
+                    orientation = LinearContainer.Orientation.Horizontal
+                    width = fill()
+                    height = fill()
+
+                    // The subsections and steps of the test, shown when it has any.
+                    stepsSidebar = scrollableContainer {
+                        theme.override = flatTheme
+                        scrollAxes = Axis.Y
+                        width = 240f.dip
+                        height = fill()
+                        isVisible = false
+                        background = Background.Color(Verktex.theme.palette.inset)
+
+                        stepsList = linearContainer {
+                            orientation = LinearContainer.Orientation.Vertical
+                            width = fill()
+                            padding = Padding(8f.dip)
+                            spacing = 2f.dip
+                        }
+                    }
+
                 container {
                     width = fill()
                     height = fill()
@@ -367,11 +400,13 @@ class UITestScene(
                         text = " "
                     }
                 }
+                }
             }
         }
 
         // Opened once the browser is shown, the scenes pushed by the test go into its stage then.
-        pendingTest = initialTest?.let(::findTest) ?: suites.firstOrNull()?.let { s -> s.tests.firstOrNull()?.let { s to it } }
+        pendingTest = initialTest?.let(::findTest)
+            ?: suites.firstOrNull()?.let { s -> s.tests.firstOrNull()?.let { TestLocation(s, it, null) } }
     }
 
 
@@ -388,7 +423,7 @@ class UITestScene(
         val pending = pendingTest
         if (pending != null) {
             pendingTest = null
-            select(pending.first, pending.second)
+            select(pending.suite, pending.test, pending.subsection)
         } else {
             Verktex.sceneHost = currentStage
         }
@@ -411,25 +446,68 @@ class UITestScene(
     }
 
 
-    private fun findTest(query: String): Pair<UITestSuite, UITest>? {
+    private class TestLocation(val suite: UITestSuite, val test: UITest, val subsection: String?)
+
+    private fun findTest(query: String): TestLocation? {
         for (suite in suites) {
             for (test in suite.tests) {
-                if (idOf(suite, test).equals(query, true) || test.name.equals(query, true)) {
-                    return suite to test
+                val id = idOf(suite, test)
+                if (id.equals(query, true) || test.name.equals(query, true)) {
+                    return TestLocation(suite, test, null)
+                }
+                // A subsection, which is only known once the test is built.
+                for (prefix in listOf(id, test.name)) {
+                    if (query.length > prefix.length + 1 && query.startsWith("$prefix/", true)) {
+                        return TestLocation(suite, test, query.substring(prefix.length + 1))
+                    }
                 }
             }
         }
         return null
     }
 
-    private fun select(suite: UITestSuite, test: UITest) {
+    private fun select(suite: UITestSuite, test: UITest, subsection: String? = null) {
         currentTest?.let { testButtons[it]?.isSelected = false }
+        currentSuite = suite
         currentTest = test
+        currentSubsection = subsection
         testButtons[test]?.isSelected = true
-
-        titleText.text = "${suite.name} / ${test.name}"
-        onTestSelected(idOf(suite, test))
         reload()
+    }
+
+    // Chosen from a button of the sidebar, which is built again: the test is reloaded on the next update, out of
+    // the dispatch of the click.
+    private var pendingSubsection: String? = null
+
+    private fun selectSubsection(name: String) {
+        if (name == currentSubsection) return
+        pendingSubsection = name
+    }
+
+    // The content of the steps sidebar, applied on the next update as it may be replaced from one of its steps.
+    private var pendingSteps: Pair<List<String>, List<UITestStep>>? = null
+
+    override fun onUpdate(clock: FrameClock) {
+        pendingSubsection?.let {
+            pendingSubsection = null
+            currentSubsection = it
+            reload()
+        }
+        pendingSteps?.let {
+            pendingSteps = null
+            buildSteps(it.first, it.second)
+        }
+        super.onUpdate(clock)
+    }
+
+    // Shows the test (and the subsection) shown in the title and tells the host, once it's known.
+    private fun updateTitle() {
+        val suite = currentSuite ?: return
+        val test = currentTest ?: return
+        val subsection = currentSubsection
+
+        titleText.text = if (subsection != null) "${suite.name} / ${test.name} / $subsection" else "${suite.name} / ${test.name}"
+        onTestSelected(if (subsection != null) "${idOf(suite, test)}/$subsection" else idOf(suite, test))
     }
 
     /**
@@ -456,11 +534,159 @@ class UITestScene(
         // Likewise for scenes, they are shown inside the stage.
         Verktex.sceneHost = stage
 
+        var subsectionNames = emptyList<String>()
         try {
             test.build(stage)
+
+            val subsections = stage.subsections
+            subsectionNames = subsections.map { it.name }
+
+            if (subsections.isNotEmpty()) {
+                val subsection = subsections.firstOrNull { it.name.equals(currentSubsection, true) } ?: subsections.first()
+                currentSubsection = subsection.name
+                updateTitle()
+                subsection.build(stage)
+            } else {
+                currentSubsection = null
+                updateTitle()
+            }
         } catch (e: Throwable) {
             Logger.e(TAG, "Failed to build test ${test.name}", e)
+            updateTitle()
             showError(stage, e)
+        }
+
+        showSteps(subsectionNames, stage.steps.toList())
+    }
+
+    /**
+     * Lists the subsections and the steps of the test in the steps sidebar, which is hidden when it has none.
+     */
+    private fun showSteps(subsections: List<String>, steps: List<UITestStep>) {
+        pendingSteps = subsections to steps
+    }
+
+    private fun buildSteps(subsections: List<String>, steps: List<UITestStep>) {
+        stepsList.clearChildren()
+        stepsSidebar.isVisible = subsections.isNotEmpty() || steps.isNotEmpty()
+
+        fun title(name: String) = stepsList.text {
+            text = name
+            width = fill()
+            fontSettings = flatTheme.typography.caption
+            color = themed { palette.accent }
+            alpha = 0.9f
+            padding = Padding(8f.dip, 12f.dip, 8f.dip, 4f.dip)
+        }
+
+        if (subsections.isNotEmpty()) {
+            title("Sections")
+
+            for (name in subsections) {
+                stepsList.textButton {
+                    text = name
+                    width = fill()
+                    alignment = Anchor.CenterLeft
+                    variant = Button.Variant.Surface
+                    density = Button.Density.Small
+                    padding = Padding(8f.dip, 6f.dip)
+                    isSelected = name == currentSubsection
+                    onActionUp = { selectSubsection(name) }
+                }
+            }
+        }
+
+        if (steps.isNotEmpty() && steps.first() !is UITestStepLabel) {
+            title("Steps")
+        }
+
+        for (step in steps) {
+            when (step) {
+                is UITestStepLabel -> title(step.name)
+
+                is UITestActionStep -> stepsList.textButton {
+                    text = step.name
+                    width = fill()
+                    alignment = Anchor.CenterLeft
+                    variant = Button.Variant.Surface
+                    density = Button.Density.Small
+                    padding = Padding(8f.dip, 6f.dip)
+                    leadingIcon = faSolidIcon(FAIcon.Play)
+                    onActionUp = { runStep(step) { step.run() } }
+                }
+
+                is UITestToggleStep -> stepsList.linearContainer {
+                    orientation = LinearContainer.Orientation.Horizontal
+                    width = fill()
+                    padding = Padding(8f.dip, 4f.dip)
+                    spacing = 8f.dip
+
+                    val checkbox = Checkbox(step.value).apply {
+                        anchor = Anchor.CenterLeft
+                        origin = Anchor.CenterLeft
+                        onValueChange = { value -> runStep(step) { step.value = value } }
+                    }
+                    +checkbox
+                    text {
+                        text = step.name
+                        anchor = Anchor.CenterLeft
+                        origin = Anchor.CenterLeft
+                        fontSettings = flatTheme.typography.smallBody
+                    }
+                    step.onChanged = { checkbox.value = step.value }
+                }
+
+                is UITestSliderStep -> stepsList.linearContainer {
+                    orientation = LinearContainer.Orientation.Vertical
+                    width = fill()
+                    padding = Padding(8f.dip, 4f.dip)
+                    spacing = 2f.dip
+
+                    val label = text {
+                        width = fill()
+                        fontSettings = flatTheme.typography.smallBody
+                        text = "${step.name}: ${step.formattedValue}"
+                    }
+                    val seekBar = seekBar {
+                        width = fill()
+                        // Compact, as many may be listed.
+                        height = 20f.dip
+                        min = step.min
+                        max = step.max
+                        this.step = step.step
+                        value = step.value
+                        onValueChange = { value -> runStep(step) { step.value = value } }
+                    }
+                    step.onChanged = {
+                        seekBar.value = step.value
+                        label.text = "${step.name}: ${step.formattedValue}"
+                    }
+                }
+
+                is UITestOptionStep<*> -> stepsList.textButton {
+                    text = "${step.name}: ${step.formattedValue}"
+                    width = fill()
+                    alignment = Anchor.CenterLeft
+                    variant = Button.Variant.Surface
+                    density = Button.Density.Small
+                    padding = Padding(8f.dip, 6f.dip)
+                    trailingIcon = faSolidIcon(FAIcon.ArrowsRotate)
+                    onActionUp = { runStep(step) { step.next() } }
+                    step.onChanged = { text = "${step.name}: ${step.formattedValue}" }
+                }
+            }
+        }
+    }
+
+    /**
+     * Runs what a step does, showing the error on the stage if it fails as a test failing to build does.
+     */
+    private inline fun runStep(step: UITestStep, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: Exception) {
+            Logger.e(TAG, "Step ${step.name} of ${currentTest?.name} failed", e)
+            currentStage?.let { showError(it, e) }
         }
     }
 
@@ -481,7 +707,10 @@ class UITestScene(
     }
 
     private fun showError(stage: UITestStage, e: Throwable) {
+        // The steps act on what the test built, which is gone. Its subsections can still be chosen.
+        val subsections = stage.subsections.map { it.name }
         stage.dispose()
+        showSteps(subsections, emptyList())
         currentOverlayLayer?.clearChildren()
 
         stage.scrollableContainer {

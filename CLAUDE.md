@@ -150,7 +150,11 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   transformed components (`Renderer.pushClip`). See `docs/plans/shaders.md`.
 - UI tests are `UITestSuite`s (`commonMain/.../testing/`), browsed by `UITestActivity` on Android,
   `UITestApplication` on desktop and `WebUITestApplication` on the web; `VerktexUITests` covers the engine's components. On desktop
-  the browser gives the window a phone's safe area (`SimulatedSafeArea`, `--safe-area <name>`).
+  the browser gives the window a phone's safe area (`SimulatedSafeArea`, `--safe-area <name>`). What a test lets the
+  user do goes in the steps sidebar next to the stage, never in buttons of the test: `step` (an action), `toggleStep`,
+  `sliderStep` and `optionStep` (which apply their initial value as they're added), grouped by `stepLabel`. A test made
+  of several demos has a `subsection` each, shown one at a time and chosen in the sidebar, opened directly as
+  `suite/test/subsection` (`--test 'Verktex/Shapes/Circle'`).
 
 ## Docs
 
