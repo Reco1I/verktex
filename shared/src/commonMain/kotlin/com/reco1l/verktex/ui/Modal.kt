@@ -82,11 +82,11 @@ open class Modal(
         }
 
     /**
-     * The safe area of the scene the modal is in, as left, top, right and bottom, e.g. to keep a card
-     * laid out outside of it ([isCardInSafeArea] disabled) away from the edges.
+     * The safe area the modal keeps, as left, top, right and bottom, e.g. to keep a card laid out
+     * outside of it ([isCardInSafeArea] disabled) away from the edges.
      */
     protected val safeArea: Vec4
-        get() = findScene()?.safeArea ?: Vec4.Zero
+        get() = findSafeAreaReference().second
 
 
     // The finger that pressed the backdrop, releasing it outside of the card hides the modal.

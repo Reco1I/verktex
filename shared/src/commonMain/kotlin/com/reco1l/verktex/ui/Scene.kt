@@ -15,7 +15,8 @@ import com.reco1l.verktex.ui.container.Container
  * A screen of the application, the root of the components shown while it's the current one. Its
  * content keeps the safe area through its padding, [extendIntoSafeArea] by default: a scene can add
  * padding of its own (`Padding(…).extendIntoSafeArea()`) or let its content cover the safe area
- * (`Padding.Zero`). Something drawn behind the content over the whole scene, padding aside, is its
+ * (`Padding.Zero`). The safe area is the padding's alone, the window's or that of the [SafeAreaRoot]
+ * the scene is in, whether it's a root of the engine, an overlay or embedded. Something drawn behind the content over the whole scene, padding aside, is its
  * [background], e.g. a [com.reco1l.verktex.data.Background.Component].
  */
 open class Scene : Container() {
@@ -34,53 +35,11 @@ open class Scene : Container() {
     val isEmbedded
         get() = parent != null
 
-    /**
-     * The safe area the content keeps while the scene is embedded, as left, top, right and bottom,
-     * set by its parent. E.g. the UI test browser sets the window's so a scene looks as in the game.
-     * A root scene uses the window's instead.
-     */
-    var embeddedSafeArea = Vec4.Zero
-
-    /**
-     * The safe area of the scene, as left, top, right and bottom: the window's for a root scene, or
-     * [embeddedSafeArea] while embedded. A root scene's is shifted up while the on-screen keyboard
-     * would cover the focused input, which can make its top negative.
-     */
-    val safeArea: Vec4
-        get() = when {
-            isEmbedded -> embeddedSafeArea
-            keepsWindowSafeArea -> {
-                val safeArea = Verktex.graphics.window.insets.safeArea
-                val imeShift = Verktex.imeShift
-                Vec4(safeArea.x, safeArea.y - imeShift, safeArea.z, safeArea.w + imeShift)
-            }
-            else -> Vec4.Zero
-        }
-
-    /**
-     * Whether the content of a root scene keeps the window's safe area. The UI test browser doesn't
-     * while it simulates one for its stage, see [com.reco1l.verktex.testing.SimulatedSafeArea].
-     */
-    protected open val keepsWindowSafeArea: Boolean
-        get() = true
-
-    // The safe area of the last frame, measuring again when it changes.
-    private var lastSafeArea: Vec4? = null
-
 
     // Laid out before anything of the scene is drawn: a component background (e.g. a tree drawn behind the content,
     // Background.Component) is drawn before onDraw, and would otherwise show the previous frame's layout, with
     // what moved since at its old place for a frame.
     override fun onPrepareDraw() {
-
-        // The padding keeps the content in the safe area, the background is laid out over the whole
-        // scene. A change of the safe area (or of the keyboard's shift) is a change of the padding.
-        val safeArea = safeArea
-        if (safeArea != lastSafeArea) {
-            lastSafeArea = safeArea
-            invalidateMeasure()
-        }
-
         if (isEmbedded) {
             return
         }
@@ -151,16 +110,3 @@ open class Scene : Container() {
     }
 }
 
-
-/**
- * The scene this component is in, the closest one if scenes are nested, e.g. a scene embedded in
- * the stage of the UI test browser.
- */
-internal fun Component.findScene(): Scene? {
-    var current = parent
-    while (current != null) {
-        if (current is Scene) return current
-        current = current.parent
-    }
-    return null
-}

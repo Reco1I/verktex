@@ -7,6 +7,7 @@ import com.reco1l.verktex.time.monotonicNanos
 import com.reco1l.verktex.ui.Component
 import kotlinx.atomicfu.locks.withLock
 import com.reco1l.verktex.audio.AudioDriver
+import com.reco1l.verktex.data.Vec4
 import com.reco1l.verktex.data.Background
 import com.reco1l.verktex.data.dip
 import com.reco1l.verktex.math.interpolateFloat
@@ -118,6 +119,23 @@ object Verktex {
      */
     val imeOffset: Float
         get() = graphics.window.insets.offsets.y
+
+    /**
+     * The safe area of the window, as left, top, right and bottom, in window pixels: what a padding
+     * growing into the safe area ([com.reco1l.verktex.data.Padding.extendIntoSafeArea]) keeps outside
+     * of a [com.reco1l.verktex.ui.SafeAreaRoot]. It's shifted up by [imeShift] while the on-screen
+     * keyboard would cover the focused input, which can make its top negative. Zero while the engine
+     * isn't initialized.
+     */
+    val windowSafeArea: Vec4
+        get() {
+            if (!isInitialized) return Vec4.Zero
+            val safeArea = graphics.window.insets.safeArea
+            return Vec4(safeArea.x, safeArea.y - imeShift, safeArea.z, safeArea.w + imeShift)
+        }
+
+    // The window's safe area of the last frame, measuring the roots again when it changes.
+    private var lastWindowSafeArea: Vec4? = null
 
     /**
      * Whether [initialize] was called, so the engine has a host, a renderer and an audio driver.
@@ -258,6 +276,7 @@ object Verktex {
         graphics.begin()
         treeLock.withLock {
             val recordStartNanos = monotonicNanos()
+            invalidateOnWindowSafeAreaChange()
             // An overlay showing a capture of what is behind it stands for the scene and the
             // overlays below it, those aren't drawn.
             val capture = topmostCapture()
@@ -277,6 +296,23 @@ object Verktex {
         }
         graphics.end()
 
+    }
+
+    /**
+     * Measures the roots laid out over the window again when its safe area (or the keyboard's shift of it)
+     * changed: it's a change of the padding of what grows into it, see [windowSafeArea].
+     */
+    private fun invalidateOnWindowSafeAreaChange() {
+        val safeArea = windowSafeArea
+        if (safeArea == lastWindowSafeArea) {
+            return
+        }
+        lastWindowSafeArea = safeArea
+
+        backgroundContainer.invalidateMeasure()
+        sceneStack.forEach { it.invalidateMeasure() }
+        overlayContainer.invalidateMeasure()
+        diagnosticsContainer.invalidateMeasure()
     }
 
     @RunOnUpdateWorker

@@ -19,11 +19,13 @@ import org.junit.Test
  */
 class PaddingBehaviourTest {
 
-    // An embedded scene 800x600 with a safe area of 40 on the left, 20 at the top, 30 on the right and
-    // 10 at the bottom: its content area is (40, 20, 770, 590).
-    private val scene = Scene().apply { embeddedSafeArea = Vec4(40f, 20f, 30f, 10f) }
+    // A scene 800x600 in a safe area root with a safe area of 40 on the left, 20 at the top, 30 on the right
+    // and 10 at the bottom: its content area is (40, 20, 770, 590).
+    private val scene = Scene()
 
-    private val root = Container().apply {
+    private val root = object : Container(), SafeAreaRoot {
+        override val safeArea = Vec4(40f, 20f, 30f, 10f)
+    }.apply {
         width = fill()
         height = fill()
         +scene
@@ -48,6 +50,36 @@ class PaddingBehaviourTest {
         assertEquals(Vec4(40f, 20f, 30f, 10f), scene.layoutPadding)
         assertEquals(Vec4(0f, 0f, 800f, 600f), scene.bounds)
         assertEquals(Vec4(40f, 20f, 770f, 590f), child.bounds)
+    }
+
+    @Test
+    fun `a scene in another one, as an overlay, grows into the safe area and keeps its content out of it`() {
+        val overlay = Scene()
+        scene += overlay
+        val content = overlay.filler()
+        val bar = Container().apply {
+            width = fill()
+            height = 50f.px
+            padding = extendIntoSafeArea()
+        }
+        overlay += bar
+        layout()
+
+        assertEquals(Vec4(40f, 20f, 30f, 10f), overlay.safeArea)
+        assertEquals(Vec4(0f, 0f, 800f, 600f), overlay.bounds)
+        assertEquals(Vec4(40f, 20f, 30f, 10f), overlay.layoutPadding)
+        assertEquals(Vec4(40f, 20f, 770f, 590f), content.bounds)
+        // Against the edges of the content of the overlay, it grows to those of the root as well.
+        assertEquals(Vec4(40f, 20f, 30f, 0f), bar.paddingLayout.extent)
+        assertEquals(Vec4(0f, 0f, 800f, 70f), bar.bounds)
+    }
+
+    @Test
+    fun `outside of a safe area root there's the window's safe area, none without a window`() {
+        val component = Container()
+        Container() += component
+
+        assertEquals(Vec4.Zero, component.safeArea)
     }
 
     @Test

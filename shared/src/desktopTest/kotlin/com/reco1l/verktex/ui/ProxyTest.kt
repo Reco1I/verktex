@@ -175,7 +175,9 @@ class ProxyTest {
             this += moved
         }
         val scene = object : Scene() {
-            override val keepsWindowSafeArea get() = false
+            init {
+                padding = com.reco1l.verktex.data.Padding.Zero
+            }
 
             override fun onPerformLayout() {
                 measure(com.reco1l.verktex.data.LayoutConstraints(minWidth = 0f, maxWidth = 1280f, minHeight = 0f, maxHeight = 720f))

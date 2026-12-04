@@ -100,9 +100,9 @@ internal abstract class PaddingLayout {
     }
 
     /**
-     * Grows into the safe area of the scene, see [Padding.extendIntoSafeArea]: on each side placed against the
-     * safe area (or within it), the component grows to the edge of the scene (the window unless the scene is
-     * embedded) and its content is inset by the safe area.
+     * Grows into the safe area, see [Padding.extendIntoSafeArea]: on each side placed against the safe area (or
+     * within it), the component grows to the edge of the window (of its [SafeAreaRoot] in one) and its content
+     * is inset by the safe area.
      */
     class SafeArea(private val base: PaddingLayout) : PaddingLayout() {
 
@@ -144,36 +144,39 @@ internal abstract class PaddingLayout {
             return Placement(placement.bounds.grow(growth), placement.inset + inset)
         }
 
-        // How much the component grows into the safe area of its scene from the given bounds, and how much
-        // its content is inset by it.
+        // How much the component grows into the safe area from the given bounds, and how much its content is
+        // inset by it.
         private fun compute(component: Component, bounds: Vec4): Pair<Vec4, Vec4> {
-            // A scene is the reference of its own safe area, at its edges. Outside of a scene there's none.
-            val scene = component as? Scene ?: component.findScene() ?: return Vec4.Zero to Vec4.Zero
-            val isScene = scene === component
-            val safeArea = scene.safeArea
-            val sceneWidth = if (isScene) bounds.width else scene.bounds.width
-            val sceneHeight = if (isScene) bounds.height else scene.bounds.height
+            // The safe area is measured from the edges of the closest safe area root, or of the topmost
+            // ancestor, laid out over the window. A component is the reference of its own when it's either.
+            val (reference, safeArea) = component.findSafeAreaReference()
+            if (safeArea == Vec4.Zero) {
+                return Vec4.Zero to Vec4.Zero
+            }
+            val isReference = reference === component
+            val referenceWidth = if (isReference) bounds.width else reference.bounds.width
+            val referenceHeight = if (isReference) bounds.height else reference.bounds.height
 
-            // The layout positions of the ancestors up to the scene, the transformations are only
+            // The layout positions of the ancestors up to the reference, the transformations are only
             // applied when drawing and aren't up to date yet.
-            var sceneX = if (isScene) 0f else bounds.x
-            var sceneY = if (isScene) 0f else bounds.y
-            var ancestor = if (isScene) null else component.parent
-            while (ancestor != null && ancestor !== scene) {
-                sceneX += ancestor.bounds.x
-                sceneY += ancestor.bounds.y
+            var referenceX = if (isReference) 0f else bounds.x
+            var referenceY = if (isReference) 0f else bounds.y
+            var ancestor = if (isReference) null else component.parent
+            while (ancestor != null && ancestor !== reference) {
+                referenceX += ancestor.bounds.x
+                referenceY += ancestor.bounds.y
                 ancestor = ancestor.parent
             }
 
             val distances = Vec4(
-                x = sceneX,
-                y = sceneY,
-                z = sceneWidth - sceneX - bounds.width,
-                w = sceneHeight - sceneY - bounds.height
+                x = referenceX,
+                y = referenceY,
+                z = referenceWidth - referenceX - bounds.width,
+                w = referenceHeight - referenceY - bounds.height
             )
 
             // A side is placed against the safe area when it doesn't reach past it. The inset can be
-            // negative, e.g. the top of a scene shifted up by the on-screen keyboard.
+            // negative, e.g. the top of the window's shifted up by the on-screen keyboard.
             fun touches(inset: Float, distance: Float) = inset != 0f && distance <= max(inset, 0f) + TOLERANCE
             fun growth(inset: Float, distance: Float) = if (touches(inset, distance)) distance else 0f
             fun inset(inset: Float, distance: Float) = if (touches(inset, distance)) inset else 0f

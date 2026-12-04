@@ -10,7 +10,7 @@ import com.reco1l.verktex.ui.ThemeDependent
  *
  * All padding values are represented as [Dimension] objects. Besides its sides, a padding can make
  * the component grow past its parent's padding ([coverParentPadding], a [CoverParent]) or into the
- * safe area of its scene ([extendIntoSafeArea], a [SafeArea]), its content staying where it would be
+ * safe area ([extendIntoSafeArea], a [SafeArea]), its content staying where it would be
  * without growing. Both can be combined, e.g. `padding = coverParentPadding().extendIntoSafeArea()`.
  *
  * How a padding places its component is its [PaddingLayout], one per component, since a padding is a
@@ -45,14 +45,17 @@ open class Padding(
     open fun coverParentPadding(): Padding = CoverParent(this)
 
     /**
-     * Returns this padding keeping the component's content out of the safe area of its scene: on the
-     * sides it is placed against the safe area (or within it), the component grows to the edges of the
-     * scene (the window, unless the scene is embedded), without moving its siblings, and its content is
-     * inset by the safe area there, added to this padding. Its background covers the whole component.
+     * Returns this padding keeping the component's content out of the safe area: on the sides it is
+     * placed against the safe area (or within it), the component grows to the edges of the window,
+     * without moving its siblings, and its content is inset by the safe area there, added to this
+     * padding. Its background covers the whole component. The safe area is the window's
+     * ([com.reco1l.verktex.Verktex.windowSafeArea]), or, inside a [com.reco1l.verktex.ui.SafeAreaRoot],
+     * the root's, measured from its edges instead.
      *
      * A bar laid out inside a scene's padding reaches the edges while its content stays where it was,
      * and a component already at the edges, e.g. a [com.reco1l.verktex.ui.Scene], which has it by
-     * default, or one covering the scene's padding ([coverParentPadding]), is padded by the safe area.
+     * default (a scene shown as an overlay included), or one covering the scene's padding
+     * ([coverParentPadding]), is padded by the safe area.
      */
     open fun extendIntoSafeArea(): Padding = SafeArea(this)
 

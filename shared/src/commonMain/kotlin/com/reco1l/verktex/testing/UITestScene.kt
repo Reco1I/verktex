@@ -24,6 +24,7 @@ import com.reco1l.verktex.ui.Button
 import com.reco1l.verktex.ui.Component
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.ui.Theme
+import com.reco1l.verktex.ui.SafeAreaRoot
 import com.reco1l.verktex.ui.Scene
 import com.reco1l.verktex.ui.TextButton
 import com.reco1l.verktex.ui.container.Container
@@ -55,7 +56,7 @@ class UITestScene(
     private val onTestSelected: (id: String) -> Unit = {},
     initialSafeArea: SimulatedSafeArea = SimulatedSafeArea.None,
     private val onSafeAreaSelected: (SimulatedSafeArea) -> Unit = {},
-) : Scene() {
+) : Scene(), SafeAreaRoot {
 
     private val testButtons = mutableMapOf<UITest, TextButton>()
 
@@ -156,7 +157,7 @@ class UITestScene(
 
     private var pendingTest: Pair<UITestSuite, UITest>? = null
 
-    private var currentOverlayLayer: Scene? = null
+    private var currentOverlayLayer: OverlayLayer? = null
     private var backgroundIndex = 0
 
 
@@ -374,8 +375,9 @@ class UITestScene(
     }
 
 
-    override val keepsWindowSafeArea: Boolean
-        get() = simulatedSafeArea == SimulatedSafeArea.None
+    // The browser keeps the window's safe area but the one it simulates for the stage, as it isn't on the phone.
+    override val safeArea: Vec4
+        get() = if (simulatedSafeArea == SimulatedSafeArea.None) Verktex.windowSafeArea else Vec4.Zero
 
 
     override fun onEnter() {
@@ -446,8 +448,8 @@ class UITestScene(
         currentStage = stage
 
         // Overlays opened by the test (e.g. modals) are kept inside the stage, above its content,
-        // instead of covering the whole browser. A scene, as in the game, so they keep its safe area.
-        val overlayLayer = Scene()
+        // instead of covering the whole browser. A scene, as in the game, keeping the stage's safe area.
+        val overlayLayer = OverlayLayer()
         viewport += overlayLayer
         currentOverlayLayer = overlayLayer
         Verktex.overlayHost = overlayLayer
@@ -513,7 +515,7 @@ class UITestScene(
 
         val safeArea = if (hasSafeArea) Verktex.graphics.window.insets.safeArea else Vec4.Zero
         currentStage?.safeArea = safeArea
-        currentOverlayLayer?.embeddedSafeArea = safeArea
+        currentOverlayLayer?.safeArea = safeArea
 
         if (!isFittingWindow) {
             viewport.width = fill()
@@ -598,4 +600,18 @@ class UITestScene(
             )
         }
     }
+}
+
+
+/**
+ * The layer of the overlays opened by a test, over the stage, keeping the same safe area.
+ */
+private class OverlayLayer : Scene(), SafeAreaRoot {
+
+    override var safeArea = Vec4.Zero
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidateMeasure()
+        }
 }

@@ -10,6 +10,7 @@ import com.reco1l.verktex.data.Vec4
 import com.reco1l.verktex.data.dip
 import com.reco1l.verktex.data.fill
 import com.reco1l.verktex.time.FrameClock
+import com.reco1l.verktex.ui.SafeAreaRoot
 import com.reco1l.verktex.ui.Scene
 import com.reco1l.verktex.ui.container.Container
 import com.reco1l.verktex.ui.container.LinearContainer
@@ -57,7 +58,7 @@ open class UITestSuite(val name: String) {
  * A scene is tested in isolation: once the stage shows one, the scenes it would open and going
  * back from it are only logged, unless [allowsNavigation] is set.
  */
-class UITestStage internal constructor(private val logger: (String) -> Unit) : Container(), SceneHost {
+class UITestStage internal constructor(private val logger: (String) -> Unit) : Container(), SceneHost, SafeAreaRoot {
 
     private val frameListeners = mutableListOf<(FrameClock) -> Unit>()
 
@@ -72,13 +73,13 @@ class UITestStage internal constructor(private val logger: (String) -> Unit) : C
     var allowsNavigation = false
 
     /**
-     * The safe area the scenes of the stage keep, as left, top, right and bottom.
+     * The safe area what the stage shows keeps, its scenes included, as left, top, right and bottom.
      */
-    var safeArea = Vec4.Zero
+    override var safeArea = Vec4.Zero
         set(value) {
             if (field == value) return
             field = value
-            scenes.forEach { it.embeddedSafeArea = value }
+            invalidateMeasure()
         }
 
 
@@ -130,7 +131,6 @@ class UITestStage internal constructor(private val logger: (String) -> Unit) : C
 
         // Singleton scenes keep the parent of a previous stage otherwise.
         scene.removeSelf()
-        scene.embeddedSafeArea = safeArea
         scenes.addLast(scene)
         // Above the scenes below it, but under the components of the test, which may control it.
         add(scenes.size - 1, scene)
