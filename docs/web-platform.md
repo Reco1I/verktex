@@ -31,6 +31,9 @@ The engine reads files synchronously, which a page can't do from the browser's s
 - `Platform.fileSystem` is in memory (Okio's `FakeFileSystem`): `/data` and `/cache`, lost when the
   page is closed. There is no external storage nor downloads folder.
 - `Platform.pickFiles` copies the files the user picks into `/cache/picked`.
+- Okio's `openZip`, `gzip` and `inflate` need zlib, which isn't there: `io/Compression.kt` has them
+  everywhere (`openZipArchive`, `gunzipped`, `gzipped`, `inflatedRaw`), decoded in common code on the
+  web (`io/compression/`), whole entries at once. Gzip is written uncompressed there (stored blocks).
 
 ## Graphics
 
