@@ -43,3 +43,24 @@ fun Double.toFixed(decimals: Int): String {
  * The number with [decimals] digits after the point, see [Double.toFixed].
  */
 fun Float.toFixed(decimals: Int): String = toDouble().toFixed(decimals)
+
+
+/**
+ * Formats this number rounded half up to at most [maxDecimals] decimals, without the trailing zeros
+ * but one, as [toString] writes a rounded number: `1.5`, `2.0`, `1.25`.
+ */
+fun Double.toDecimalString(maxDecimals: Int): String {
+    val fixed = toFixed(maxDecimals)
+
+    if (maxDecimals == 0 || '.' !in fixed) {
+        return if (isNaN() || isInfinite()) fixed else "$fixed.0"
+    }
+
+    val trimmed = fixed.trimEnd('0')
+    return if (trimmed.endsWith('.')) trimmed + "0" else trimmed
+}
+
+/**
+ * Formats this number rounded half up to at most [maxDecimals] decimals, see [Double.toDecimalString].
+ */
+fun Float.toDecimalString(maxDecimals: Int): String = toDouble().toDecimalString(maxDecimals)

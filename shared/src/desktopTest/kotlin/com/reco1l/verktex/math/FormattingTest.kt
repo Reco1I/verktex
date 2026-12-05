@@ -31,4 +31,14 @@ class FormattingTest {
     fun usesAPointWhateverTheLocale() {
         assertEquals("1234.5", 1234.5.toFixed(1))
     }
+
+    @Test
+    fun writesDecimalsWithoutTrailingZerosButOne() {
+        assertEquals("1.5", 1.5.toDecimalString(2))
+        assertEquals("2.0", 2.0.toDecimalString(2))
+        assertEquals("1.25", 1.25f.toDecimalString(2))
+        assertEquals("1.3", 1.25.toDecimalString(1))
+        assertEquals("3.0", 2.6.toDecimalString(0))
+        assertEquals("-0.5", (-0.5).toDecimalString(1))
+    }
 }
