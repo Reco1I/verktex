@@ -32,7 +32,7 @@ fun Float.almostZero(epsilon: Float = 1e-3f): Boolean {
 /**
  * Converts degrees to radians.
  */
-fun Float.toRadians() = (this * PI / 180).toFloat()
+fun Float.toRadians() = (toDouble() * (PI / 180)).toFloat()
 
 /**
  * Converts degrees to radians.
@@ -42,7 +42,7 @@ fun Double.toRadians() = this * PI / 180
 /**
  * Converts radians to degrees.
  */
-fun Float.toDegrees() = (this * 180 / PI).toFloat()
+fun Float.toDegrees() = (toDouble() * (180 / PI)).toFloat()
 
 /**
  * Converts radians to degrees.
