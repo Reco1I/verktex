@@ -34,8 +34,49 @@ import com.reco1l.verktex.ui.animatableFloat
 import com.reco1l.verktex.ui.animate
 import kotlin.math.*
 import com.reco1l.verktex.ui.themed
+import com.reco1l.verktex.ui.FAIcon
+import com.reco1l.verktex.ui.text.faSolidIcon
 
+/**
+ * A menu opened from a [trigger]: rows of buttons ([addButton]), of any component ([addItem]), and of submenus
+ * ([addSubmenu]), dropdowns of their own opened beside the row that opens them, which close with the menu.
+ */
 class Dropdown(var trigger: Component) : ScrollableContainer() {
+
+    /**
+     * Where the menu opens around its [trigger].
+     */
+    enum class Placement {
+        /**
+         * Below the trigger, or above it when there's more space there, at least as wide as it.
+         */
+        Vertical,
+
+        /**
+         * Beside the trigger, on its right or on its left when there's no space on its right, from its top. A submenu's.
+         */
+        Side
+    }
+
+    /**
+     * Where the menu opens around its [trigger].
+     */
+    var placement = Placement.Vertical
+
+    /**
+     * The menu this one is a submenu of, see [addSubmenu].
+     */
+    var parentMenu: Dropdown? = null
+        private set
+
+    /**
+     * The menu the chain of submenus this menu is in starts from.
+     */
+    val rootMenu: Dropdown
+        get() = parentMenu?.rootMenu ?: this
+
+    // The submenu that's open, there's at most one.
+    private var openSubmenu: Dropdown? = null
 
     /**
      * Whether the dropdown menu is currently expanded or not.
@@ -105,6 +146,15 @@ class Dropdown(var trigger: Component) : ScrollableContainer() {
 
             if (event is PointerEvent) {
 
+                // A press on the menus this one is a submenu of is theirs: it closes this one, unless it's on the row
+                // that opened it, which closes it itself.
+                if (event.action == PointerEvent.Action.Down && isOnParentMenus(event.x, event.y)) {
+                    if (!trigger.containsScenePoint(event.x, event.y)) {
+                        hide()
+                    }
+                    return false
+                }
+
                 // The menu is modal, presses outside of it must not reach the scene below.
                 if (event.action == PointerEvent.Action.Down) {
                     pressedPointers += event.pointerId
@@ -120,15 +170,19 @@ class Dropdown(var trigger: Component) : ScrollableContainer() {
                     pressedPointers -= event.pointerId
                 }
 
+                // Outside of every menu of the chain, it closes them all.
                 if (!super.onInputEvent(event) && !this@Dropdown.containsScenePoint(event.x, event.y)) {
-                    hide()
+                    rootMenu.hide()
                 }
 
                 return true
             }
 
-            // Nothing below is hovered either.
+            // Nothing below is hovered either, but the menus this one is a submenu of.
             if (event is HoverEvent) {
+                if (isOnParentMenus(event.x, event.y)) {
+                    return false
+                }
                 super.onInputEvent(event)
                 return true
             }
@@ -172,6 +226,12 @@ class Dropdown(var trigger: Component) : ScrollableContainer() {
             val (triggerTopLeftX, triggerTopLeftY) = host.toLocalSpaceFromScene(triggerSceneLeft, triggerSceneTop)
             val (triggerBottomRightX, triggerBottomRightY) = host.toLocalSpaceFromScene(triggerSceneRight, triggerSceneBottom)
 
+            if (placement == Placement.Side) {
+                updateSidePosition(clock, host, triggerTopLeftX, triggerTopLeftY, triggerBottomRightX)
+                super.onUpdate(clock)
+                return
+            }
+
             // The menu is at least as wide as the trigger, so it reads as coming out of it.
             minWidth = (triggerBottomRightX - triggerTopLeftX).px
 
@@ -209,6 +269,51 @@ class Dropdown(var trigger: Component) : ScrollableContainer() {
         super.onUpdate(clock)
     }
 
+    // Beside the trigger, against the edges of the menu the trigger is in, if any, rather than the trigger's own.
+    private fun updateSidePosition(clock: FrameClock, host: Container, triggerLeft: Float, triggerTop: Float, triggerRight: Float) {
+        var left = triggerLeft
+        var right = triggerRight
+
+        parentMenu?.let { parent ->
+            val (parentSceneLeft, parentSceneTop) = parent.toSceneSpace(0f, 0f)
+            val (parentSceneRight, _) = parent.toSceneSpace(parent.bounds.width, parent.bounds.height)
+            left = host.toLocalSpaceFromScene(parentSceneLeft, parentSceneTop).x
+            right = host.toLocalSpaceFromScene(parentSceneRight, parentSceneTop).x
+        }
+
+        val menuWidth = optionsContainer.measuredSize.x
+        val contentHeight = min(optionsContainer.measuredSize.y, host.bounds.height)
+
+        height = (contentHeight * heightFraction).px
+
+        val opensRight = right + menuWidth <= host.bounds.width || left - menuWidth < 0f
+        val targetX = (if (opensRight) right else left - menuWidth).coerceIn(0f, max(0f, host.bounds.width - menuWidth))
+        // From the trigger's top, moved up as needed to fit.
+        val targetY = triggerTop.coerceIn(0f, max(0f, host.bounds.height - contentHeight))
+
+        if (snapPosition) {
+            snapPosition = false
+            menuX = targetX
+            menuY = targetY
+        }
+        menuX = clock.interpolateFloat(0.2f, menuX, targetX)
+        menuY = clock.interpolateFloat(0.2f, menuY, targetY)
+
+        x = menuX.px
+        y = menuY.px
+    }
+
+    private fun isOnParentMenus(x: Float, y: Float): Boolean {
+        var menu = parentMenu
+        while (menu != null) {
+            if (menu.isExpanded && menu.containsScenePoint(x, y)) {
+                return true
+            }
+            menu = menu.parentMenu
+        }
+        return false
+    }
+
     private fun scheduleRemoval() {
         // Scheduled once, the update worker runs more often than the draw worker.
         if (isRemovalScheduled) {
@@ -239,12 +344,51 @@ class Dropdown(var trigger: Component) : ScrollableContainer() {
         return button
     }
 
+    /**
+     * Adds a row of any [component], e.g. a slider, as wide as the menu when it fills the available width.
+     */
+    fun <T : Component> addItem(component: T): T {
+        optionsContainer += component
+        return component
+    }
+
+    /**
+     * Adds a row that opens a submenu beside it, set up by [content]: a [Dropdown] whose [parentMenu] is this one,
+     * which closes with it. A press on any other row of this menu closes the submenu, and one out of every menu closes
+     * them all; an action that's done with the menus closes them with [hideAll].
+     */
+    fun addSubmenu(block: TextButton.() -> Unit, content: Dropdown.() -> Unit): Dropdown {
+        lateinit var submenu: Dropdown
+
+        val row = addButton {
+            trailingIcon = faSolidIcon(FAIcon.ChevronRight)
+            block()
+            onActionUp = {
+                if (submenu.isExpanded) submenu.hide() else openSubmenu(submenu)
+            }
+        }
+
+        submenu = Dropdown(row).apply {
+            placement = Placement.Side
+            parentMenu = this@Dropdown
+            content()
+        }
+        return submenu
+    }
+
+    private fun openSubmenu(submenu: Dropdown) {
+        openSubmenu?.takeIf { it !== submenu }?.hide()
+        openSubmenu = submenu
+        submenu.show()
+    }
+
     fun clearButtons() {
+        openSubmenu?.hide()
         optionsContainer.clearChildren()
     }
 
     fun forEachButton(action: (TextButton) -> Unit) {
-        optionsContainer.forEach { action(it as TextButton) }
+        optionsContainer.forEach { if (it is TextButton) action(it) }
     }
 
     //endregion
@@ -254,7 +398,8 @@ class Dropdown(var trigger: Component) : ScrollableContainer() {
     fun show() {
         val wasExpanded = isExpanded
         // Above the overlay it was opened from, or the scene, which an overlay can stop drawing.
-        val host = Verktex.overlayHost ?: if (Verktex.isInOverlay(trigger)) Verktex.overlays else Verktex.scene
+        // A submenu is shown above the menu it opens from.
+        val host = parentMenu?.host ?: Verktex.overlayHost ?: if (Verktex.isInOverlay(trigger)) Verktex.overlays else Verktex.scene
 
         this.host = host
 
@@ -278,10 +423,17 @@ class Dropdown(var trigger: Component) : ScrollableContainer() {
         }
     }
 
+    /**
+     * Closes the menu and its submenus.
+     */
     fun hide() {
         if (host == null) {
             return
         }
+
+        openSubmenu?.hide()
+        parentMenu?.let { if (it.openSubmenu === this) it.openSubmenu = null }
+
         host = null
 
         expansion.run {
@@ -290,6 +442,11 @@ class Dropdown(var trigger: Component) : ScrollableContainer() {
         }
         onCollapse?.invoke()
     }
+
+    /**
+     * Closes every menu of the chain this one is in, from the [rootMenu].
+     */
+    fun hideAll() = rootMenu.hide()
 
     //endregion
 

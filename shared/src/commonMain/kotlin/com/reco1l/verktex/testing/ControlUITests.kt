@@ -15,6 +15,7 @@ import com.reco1l.verktex.ui.FAIcon
 import com.reco1l.verktex.ui.Modal
 import com.reco1l.verktex.ui.container.LinearContainer.Orientation
 import com.reco1l.verktex.ui.control.Checkbox
+import com.reco1l.verktex.ui.control.Dropdown
 import com.reco1l.verktex.ui.control.IntegerTextInput
 import com.reco1l.verktex.ui.control.SeekBar
 import com.reco1l.verktex.ui.control.Select
@@ -50,6 +51,7 @@ internal fun UITestSuite.addControlTests() {
         subsection("Slider") { sliders() }
         subsection("Text input") { textInputs() }
         subsection("Select") { selects() }
+        subsection("Dropdown") { dropdowns() }
         subsection("Tab selector") { tabSelectors() }
     }
 
@@ -227,6 +229,108 @@ private fun UITestStage.selects() {
     step("Choose A, C and D") { choose(multiple) { selected -> listOf("A", "C", "D").filter { it !in selected } } }
     step("Choose B, deselect A") { choose(multiple) { selected -> listOf("B", "A").filter { (it == "B") != (it in selected) } } }
     step("Deselect all") { choose(multiple) { it } }
+}
+
+private fun UITestStage.dropdowns() {
+    lateinit var trigger: TextButton
+    lateinit var outside: com.reco1l.verktex.ui.text.Text
+    lateinit var menu: Dropdown
+    lateinit var size: Dropdown
+    lateinit var color: Dropdown
+    lateinit var shade: Dropdown
+    lateinit var opacity: Dropdown
+    lateinit var large: TextButton
+    lateinit var dark: TextButton
+    lateinit var slider: SeekBar
+
+    column {
+        section("Nested menus") {
+            trigger = textButton {
+                text = "Open menu"
+                onActionUp = { menu.show() }
+            }
+            outside = text { text = "Out of the menus" }
+        }
+    }
+
+    menu = Dropdown(trigger).apply {
+        addButton {
+            text = "Plain action"
+            onActionUp = { log("Plain action"); hideAll() }
+        }
+        size = addSubmenu({ text = "Size" }) {
+            for (name in listOf("Small", "Medium", "Large")) {
+                val button = addButton {
+                    text = name
+                    onActionUp = { log("Size: $name"); hideAll() }
+                }
+                if (name == "Large") large = button
+            }
+        }
+        color = addSubmenu({ text = "Color" }) {
+            addButton { text = "Red"; onActionUp = { log("Color: Red"); hideAll() } }
+            shade = addSubmenu({ text = "Shade" }) {
+                dark = addButton { text = "Dark"; onActionUp = { log("Shade: Dark"); hideAll() } }
+                addButton { text = "Light"; onActionUp = { log("Shade: Light"); hideAll() } }
+            }
+        }
+        opacity = addSubmenu({ text = "Opacity" }) {
+            slider = addItem(SeekBar(0.5f).apply {
+                width = 200f.dip
+                onValueChange = { log("Opacity: $it") }
+            })
+        }
+    }
+
+    fun open() {
+        input.click(trigger)
+        input.wait(MENU_DELAY)
+    }
+
+    // Checked once the gestures queued before it played.
+    fun expect(message: String, condition: () -> Boolean) = input.waitUntil {
+        if (!condition()) log("Input failed: $message")
+        true
+    }
+
+    step("Choose a size") {
+        open()
+        input.click { size.trigger }
+        input.wait(MENU_DELAY)
+        input.click { large }
+        expect("the menus stayed open") { !menu.isExpanded && !size.isExpanded }
+    }
+    step("Choose a nested shade") {
+        open()
+        input.click { color.trigger }
+        input.wait(MENU_DELAY)
+        input.click { shade.trigger }
+        input.wait(MENU_DELAY)
+        input.click { dark }
+        expect("the menus stayed open") { !menu.isExpanded && !color.isExpanded && !shade.isExpanded }
+    }
+    step("Switch submenus") {
+        open()
+        input.click { color.trigger }
+        input.wait(MENU_DELAY)
+        // Closes Color, opens Size.
+        input.click { size.trigger }
+        input.wait(MENU_DELAY)
+        expect("the submenus didn't switch") { menu.isExpanded && !color.isExpanded && size.isExpanded }
+    }
+    step("Close every menu from outside") {
+        input.click(outside)
+        input.wait(MENU_DELAY)
+        expect("the menus stayed open") { !menu.isExpanded && !size.isExpanded }
+    }
+    step("Drag a slider in a submenu") {
+        open()
+        input.click { opacity.trigger }
+        input.wait(MENU_DELAY)
+        input.drag(slider, Anchor.CenterLeft, Anchor.CenterRight)
+        expect("the slider didn't move") { slider.value > 0.9f }
+        input.click(outside)
+    }
 }
 
 private fun UITestStage.tabSelectors() {
