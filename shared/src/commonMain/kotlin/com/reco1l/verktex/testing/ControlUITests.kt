@@ -317,6 +317,9 @@ private fun UITestStage.dropdowns() {
         input.click { size.trigger }
         input.wait(MENU_DELAY)
         expect("the submenus didn't switch") { menu.isExpanded && !color.isExpanded && size.isExpanded }
+        expect("the open submenu's row isn't the selected one") {
+            (size.trigger as TextButton).isSelected && !(color.trigger as TextButton).isSelected
+        }
     }
     step("Close every menu from outside") {
         input.click(outside)

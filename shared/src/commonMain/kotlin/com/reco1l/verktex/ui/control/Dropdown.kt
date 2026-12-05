@@ -39,7 +39,8 @@ import com.reco1l.verktex.ui.text.faSolidIcon
 
 /**
  * A menu opened from a [trigger]: rows of buttons ([addButton]), of any component ([addItem]), and of submenus
- * ([addSubmenu]), dropdowns of their own opened beside the row that opens them, which close with the menu.
+ * ([addSubmenu]), dropdowns of their own opened beside the row that opens them, which is selected while they're open,
+ * and close with the menu.
  */
 class Dropdown(var trigger: Component) : ScrollableContainer() {
 
@@ -380,6 +381,8 @@ class Dropdown(var trigger: Component) : ScrollableContainer() {
         openSubmenu?.takeIf { it !== submenu }?.hide()
         openSubmenu = submenu
         submenu.show()
+        // The row shows which submenu is open.
+        (submenu.trigger as? Button)?.isSelected = true
     }
 
     fun clearButtons() {
@@ -432,7 +435,10 @@ class Dropdown(var trigger: Component) : ScrollableContainer() {
         }
 
         openSubmenu?.hide()
-        parentMenu?.let { if (it.openSubmenu === this) it.openSubmenu = null }
+        parentMenu?.let {
+            if (it.openSubmenu === this) it.openSubmenu = null
+            (trigger as? Button)?.isSelected = false
+        }
 
         host = null
 
