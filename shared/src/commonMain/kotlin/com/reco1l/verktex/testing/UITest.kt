@@ -1,5 +1,6 @@
 package com.reco1l.verktex.testing
 
+import com.reco1l.verktex.data.Color4
 import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.Logger
 import com.reco1l.verktex.SceneHost
@@ -186,6 +187,20 @@ class UITestStage internal constructor(private val logger: (String) -> Unit) : C
         label: (T) -> String = { it.toString() },
         onChange: (T) -> Unit,
     ) = UITestOptionStep(name, options, initialValue, label, onChange).also {
+        mutableSteps += it
+        it.applyInitial()
+    }
+
+    /**
+     * Adds a step choosing a color with a color picker, with its alpha when [showAlpha], calling
+     * [onChange] with the color chosen now and every time it changes.
+     */
+    fun colorStep(
+        name: String,
+        initialValue: Color4,
+        showAlpha: Boolean = false,
+        onChange: (Color4) -> Unit,
+    ) = UITestColorStep(name, showAlpha, initialValue, onChange).also {
         mutableSteps += it
         it.applyInitial()
     }

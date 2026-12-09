@@ -103,8 +103,8 @@ internal fun UITestSuite.addShapeTests() {
             commonSteps(gradient, hasColor = false)
             stepLabel("Gradient")
             sliderStep("Angle", 0f, 360f, 90f, step = 1f, format = ::degrees) { gradient.gradientAngle = it }
-            optionStep("Start color", COLORS, initialValue = COLORS[6], label = { it.first }) { gradient.colorStart = it.second.alpha(1f) }
-            optionStep("End color", COLORS, initialValue = COLORS[4], label = { it.first }) { gradient.colorEnd = it.second.alpha(1f) }
+            colorStep("Start color", gradient.colorStart) { gradient.colorStart = it }
+            colorStep("End color", gradient.colorEnd) { gradient.colorEnd = it }
         }
     }
 }
@@ -138,9 +138,7 @@ private fun UITestStage.commonSteps(component: Component, hasColor: Boolean = tr
 
     stepLabel("Appearance")
     if (hasColor) {
-        optionStep("Color", COLORS, initialValue = COLORS.firstOrNull { it.second == component.color } ?: COLORS.last(), label = { it.first }) {
-            component.color = it.second
-        }
+        colorStep("Color", component.color.alpha(1f)) { component.color = it.rgb }
     }
     sliderStep("Alpha", 0f, 1f, 1f, format = UITestSliderStep.PercentFormat) { component.alpha = it }
 
@@ -182,13 +180,13 @@ private fun UITestStage.commonSteps(component: Component, hasColor: Boolean = tr
     var shadowBlur = 0f
     var shadowOffset = 0f
     var shadowCutout = false
-    var shadowColor = SHADOWS.first()
+    var shadowColor = Color4(0f, 0f, 0f, 0.6f)
     fun applyShadow() {
-        component.shadow = if (shadowBlur <= 0f) Shadow.None else Shadow(shadowColor.second, shadowOffset.dip, shadowBlur.dip, shadowCutout)
+        component.shadow = if (shadowBlur <= 0f) Shadow.None else Shadow(shadowColor, shadowOffset.dip, shadowBlur.dip, shadowCutout)
     }
     sliderStep("Shadow blur", 0f, 80f, 0f, step = 1f, format = ::dips) { shadowBlur = it; applyShadow() }
     sliderStep("Shadow offset", -40f, 40f, 0f, step = 1f, format = ::dips) { shadowOffset = it; applyShadow() }
-    optionStep("Shadow color", SHADOWS, label = { it.first }) { shadowColor = it; applyShadow() }
+    colorStep("Shadow color", shadowColor, showAlpha = true) { shadowColor = it; applyShadow() }
     toggleStep("Shadow outside only") { shadowCutout = it; applyShadow() }
 }
 
@@ -196,17 +194,6 @@ private fun degrees(value: Float) = "${value.roundToInt()}°"
 
 private fun dips(value: Float) = "${value.roundToInt()} dip"
 
-
-private val COLORS = listOf(
-    "Red" to Colors.Red400,
-    "Orange" to Colors.Orange400,
-    "Yellow" to Colors.Yellow400,
-    "Green" to Colors.Green400,
-    "Blue" to Colors.Blue400,
-    "Purple" to Colors.Purple400,
-    "Pink" to Colors.Pink400,
-    "White" to Colors.White,
-)
 
 private val RED = Colors.Red400.alpha(1f)
 private val GREEN = Colors.Green400.alpha(1f)
@@ -224,12 +211,6 @@ private val BORDERS = listOf<Pair<String, (Float) -> Border>>(
     "Fading left side" to { fadingBorder(it.dip, top = RED, right = GREEN, bottom = BLUE) },
     // A button's bezel, of the theme's own width.
     "Themed" to { themed { buttonStyle.elevation.border } },
-)
-
-private val SHADOWS = listOf(
-    "Black" to Color4(0f, 0f, 0f, 0.6f),
-    "Glow" to Colors.Pink400.alpha(0.8f),
-    "White" to Color4(1f, 1f, 1f, 0.5f),
 )
 
 private val BACKGROUNDS = listOf<Pair<String, Background>>(

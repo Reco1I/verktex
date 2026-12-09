@@ -1,10 +1,11 @@
 package com.reco1l.verktex.testing
 
+import com.reco1l.verktex.data.Color4
 import com.reco1l.verktex.math.toFixed
 
 /**
  * Something a [UITest] lets the user do to what it shows, listed in the steps sidebar of the browser
- * next to the stage: an action, a toggle, a slider or a choice between options. Steps are added by
+ * next to the stage: an action, a toggle, a slider, a choice between options or a color. Steps are added by
  * the test while it's built, see [UITestStage.step].
  *
  * The sidebar runs the actions in sequence, in the order they were added: each waits for the
@@ -157,6 +158,30 @@ class UITestOptionStep<T> internal constructor(
     fun next() {
         value = options[(options.indexOf(value) + 1) % options.size]
     }
+
+    internal fun applyInitial() = onChange(value)
+}
+
+/**
+ * A step choosing a color with a color picker, opaque unless [showAlpha].
+ */
+class UITestColorStep internal constructor(
+    name: String,
+    val showAlpha: Boolean,
+    initialValue: Color4,
+    private val onChange: (Color4) -> Unit,
+) : UITestStep(name) {
+
+    /**
+     * The color chosen. Setting it calls the step's callback and updates the sidebar.
+     */
+    var value = if (showAlpha) initialValue else initialValue.copy(alpha = 1f)
+        set(value) {
+            if (field == value) return
+            field = value
+            onChange(value)
+            onChanged?.invoke()
+        }
 
     internal fun applyInitial() = onChange(value)
 }

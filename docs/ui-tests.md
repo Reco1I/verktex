@@ -159,11 +159,12 @@ several kinds of steps:
 | `toggleStep(name, initial) { on -> }` | a checkbox | switch something on and off |
 | `sliderStep(name, min, max, initial, step) { value -> }` | a slider | choose a number |
 | `optionStep(name, options, initial) { option -> }` | a select | choose one of several values |
+| `colorStep(name, initial, showAlpha) { color -> }` | a swatch opening a color picker | choose a color, opaque unless `showAlpha` |
 | `waitStep(name, seconds)` | a pause | wait before the next step |
 | `untilStep(name) { condition }` | a pause | wait until something is true |
 | `stepLabel(name)` | a title | group the steps after it |
 
-Toggles, sliders and options call their callback with their initial value as soon as they're added,
+Toggles, sliders, options and colors call their callback with their initial value as soon as they're added,
 so the test starts in the state the sidebar shows. Write the test so that this first call sets things
 up, rather than setting them up twice.
 
@@ -174,13 +175,8 @@ test("Box") {
     stepLabel("Appearance")
     toggleStep("Rounded") { box.radius = CornerRadius(if (it) 16f.dip else 0f) }
     sliderStep("Alpha", 0f, 1f, initialValue = 1f, format = UITestSliderStep.PercentFormat) { box.alpha = it }
-    optionStep("Color", listOf("Red", "Green", "Blue")) {
-        box.color = when (it) {
-            "Red" -> Color3(1f, 0f, 0f)
-            "Green" -> Color3(0f, 1f, 0f)
-            else -> Color3(0f, 0f, 1f)
-        }
-    }
+    optionStep("Size", listOf(50f, 100f, 200f), initialValue = 100f) { box.width = it.dip; box.height = it.dip }
+    colorStep("Color", Color4.White) { box.color = it.rgb }
 }
 ```
 

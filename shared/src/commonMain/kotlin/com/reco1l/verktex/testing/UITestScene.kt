@@ -41,6 +41,7 @@ import com.reco1l.verktex.ui.container.Container
 import com.reco1l.verktex.ui.container.LinearContainer
 import com.reco1l.verktex.ui.container.linearContainer
 import com.reco1l.verktex.ui.container.scrollableContainer
+import com.reco1l.verktex.ui.container.clickableContainer
 import com.reco1l.verktex.ui.iconButton
 import com.reco1l.verktex.ui.textButton
 import com.reco1l.verktex.time.derive
@@ -49,6 +50,9 @@ import com.reco1l.verktex.ui.text.Text
 import com.reco1l.verktex.ui.text.text
 import com.reco1l.verktex.ui.text.faSolidIcon
 import com.reco1l.verktex.ui.control.Checkbox
+import com.reco1l.verktex.ui.control.ColorPicker
+import com.reco1l.verktex.ui.control.ColorSwatch
+import com.reco1l.verktex.ui.control.Dropdown
 import com.reco1l.verktex.ui.shape.Box
 import com.reco1l.verktex.ui.shape.box
 import com.reco1l.verktex.data.Dimension
@@ -843,6 +847,59 @@ class UITestScene(
                     }
                     +select
                     step.onChanged = { select.value = listOf(step.selectedIndex) }
+                }
+
+                is UITestColorStep -> stepsList.linearContainer {
+                    orientation = LinearContainer.Orientation.Horizontal
+                    width = fill()
+                    padding = Padding(8f.dip, 4f.dip)
+                    spacing = 8f.dip
+
+                    // As a toggle's checkbox: a small swatch, opening the picker below it.
+                    val swatch = ColorSwatch(step.value).apply {
+                        density = Button.Density.Small
+                        isHighlightable = true
+                    }
+                    val picker = ColorPicker(step.value).apply {
+                        // Inset from the menu's edges, so the thumbs at the ends aren't cut by it.
+                        padding = themed { Padding(gap.sm) }
+                        showAlpha = step.showAlpha
+                        onValueChange = { value ->
+                            swatch.swatchColor = value
+                            runStep(step) { step.value = value }
+                        }
+                    }
+                    val dropdown = Dropdown(swatch).apply { addItem(picker) }
+
+                    clickableContainer {
+                        anchor = Anchor.CenterLeft
+                        origin = Anchor.CenterLeft
+                        +swatch
+                        onActionUp = {
+                            if (dropdown.isExpanded) {
+                                dropdown.hide()
+                            } else {
+                                // Over the browser, not in the stage the test's overlays go to, as a BrowserSelect's menu.
+                                val overlayHost = Verktex.overlayHost
+                                Verktex.overlayHost = null
+                                try {
+                                    dropdown.show()
+                                } finally {
+                                    Verktex.overlayHost = overlayHost
+                                }
+                            }
+                        }
+                    }
+                    text {
+                        text = step.name
+                        anchor = Anchor.CenterLeft
+                        origin = Anchor.CenterLeft
+                        fontSettings = flatTheme.typography.smallBody
+                    }
+                    step.onChanged = {
+                        picker.value = step.value
+                        swatch.swatchColor = step.value
+                    }
                 }
             }
         }

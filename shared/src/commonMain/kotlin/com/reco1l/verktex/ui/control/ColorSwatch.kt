@@ -8,11 +8,13 @@ import com.reco1l.verktex.data.CornerRadius
 import com.reco1l.verktex.data.dip
 import com.reco1l.verktex.data.fill
 import com.reco1l.verktex.graphics.Renderer
+import com.reco1l.verktex.ui.Button
 import com.reco1l.verktex.ui.Canvas
 import com.reco1l.verktex.ui.InteractionController
 import com.reco1l.verktex.ui.InteractionState
 import com.reco1l.verktex.ui.Interactive
 import com.reco1l.verktex.ui.StateHighlight
+import com.reco1l.verktex.ui.Theme
 import com.reco1l.verktex.ui.container.Container
 import com.reco1l.verktex.ui.shape.Box
 import com.reco1l.verktex.ui.themed
@@ -40,6 +42,18 @@ open class ColorSwatch(initialColor: Color4 = Color4.White) : Container(), Inter
      */
     var isHighlightable = false
 
+    /**
+     * The size of the swatch, as a [Checkbox]'s: [Button.Density.Small] is as big as a small button, the
+     * others as a control.
+     */
+    var density = Button.Density.Medium
+        set(value) {
+            if (field == value) return
+            field = value
+            theme.reapply()
+            overlay.theme.reapply()
+        }
+
 
     private val colorLayer = Box().apply {
         width = fill()
@@ -61,7 +75,7 @@ open class ColorSwatch(initialColor: Color4 = Color4.White) : Container(), Inter
     }.apply {
         width = fill()
         height = fill()
-        radius = themed { CornerRadius(radius.lg) }
+        radius = themed { swatchRadius(density) }
         border = themed { Border(1f.dip, palette.border) }
     }
 
@@ -77,9 +91,9 @@ open class ColorSwatch(initialColor: Color4 = Color4.White) : Container(), Inter
 
 
     init {
-        width = themed { controlStyle.minimumHeight }
-        height = themed { controlStyle.minimumHeight }
-        radius = themed { CornerRadius(radius.lg) }
+        width = themed { if (density == Button.Density.Small) buttonStyle.small.height else controlStyle.minimumHeight }
+        height = themed { if (density == Button.Density.Small) buttonStyle.small.height else controlStyle.minimumHeight }
+        radius = themed { swatchRadius(density) }
         clipping = ClipMode.Bounds
 
         +Checkerboard().apply {
@@ -90,6 +104,9 @@ open class ColorSwatch(initialColor: Color4 = Color4.White) : Container(), Inter
         +overlay
     }
 }
+
+private fun Theme.swatchRadius(density: Button.Density) =
+    CornerRadius(if (density == Button.Density.Small) buttonStyle.small.radius else radius.lg)
 
 /**
  * A checkerboard of light and dark greys, drawn behind translucent colors so their transparency shows.
