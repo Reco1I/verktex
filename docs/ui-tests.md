@@ -45,28 +45,31 @@ browser with its suites and the engine's (see the game's `CLAUDE.md`).
 ## What the browser shows
 
 ```
-┌──────────┬────────────┬─────────────────────────── toolbar ┐
-│ Tests    │ Sections   │                                     │
-│          │ Steps      │              stage                  │
-│ Verktex  │  ▶ Step 1  │   (what the test builds)            │
-│  Text    │  ▶ Step 2  │                                     │
-│  ...     │  Run all   │                                     │
-├──────────┴────────────┴──────────────────────────── log ────┤
+┌────────────┬────────────┬──────────────── toolbar ⏸ 1x ⟳ ⋮ ┐
+│ ⌄ Verktex  │  Run all   │                                     │
+│   Text     │ Steps      │              stage                  │
+│ ⌄ Controls │  ▶ Step 1  │   (what the test builds,            │
+│     Slider │  ▶ Step 2  │    over a grid)                     │
+│   ...      │            │                                     │
+├────────────┴────────────┴──────────────────────────── log ────┤
 ```
 
-- **Tests list** (left): every suite and its tests. Clicking one builds it on a new stage.
-- **Steps sidebar**: the test's subsections, if it has any, as a select, then its steps. It only
-  shows when the test has steps or subsections.
-- **Stage**: where the test's components are. Scenes the test pushes are shown inside it.
+- **Tests list** (left): a tree of the suites, their tests and the tests' subsections, each suite
+  collapsing its tests. Clicking a test builds it on a new stage and lists its subsections under
+  it, which are only known once it's been built; clicking it again collapses them.
+- **Steps sidebar**: Run all and the test's steps, whose buttons grow with their names. It only
+  shows when the test has steps.
+- **Stage**: where the test's components are, over a dark gray grid. Scenes the test pushes are
+  shown inside it.
 - **Toolbar**, from left to right:
   - pause or resume the stage's clock;
   - the speed of the stage's clock (0.25x to 4x), which slows down the steps too;
-  - lay out the stage at the window's size or at the stage's;
-  - keep or ignore the safe area, and the simulated cutouts (on desktop and the web, which have
-    no real ones);
-  - outline the bounds of every component;
   - reload the test;
-  - the accent color of the stage's theme, and a random one.
+  - ⋮, a menu of the rest: lay out the stage at the window's size or at the stage's (Fit to
+    window), keep or ignore the safe area, the simulated cutouts (on desktop and the web, which
+    have no real ones), outline the bounds of every component, the stage's background (the grid
+    or a plain color) and the accent color of the stage's theme, picked with a color picker (Reset
+    gives back the global theme's). The browser's menus are shown over it, never in the stage.
 - **Log bar** (bottom): what the test and the browser report, with `log(...)`.
 
 ## Writing a test
@@ -135,7 +138,7 @@ for a test of the navigation itself, where pushes and pops happen inside the sta
 ### Subsections
 
 A test made of several demos that don't belong on one screen gets a `subsection` each. The browser
-shows one at a time, chosen in the sidebar's select, and each adds its own steps. The test's own
+shows one at a time, chosen under the test in the tests list, and each adds its own steps. The test's own
 block runs first, so what all subsections share goes there.
 
 ```kotlin

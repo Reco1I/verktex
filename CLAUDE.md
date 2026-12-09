@@ -159,7 +159,7 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   `sliderStep`, `optionStep` and `colorStep` (which apply their initial value as they're added), grouped by `stepLabel`. The sidebar
   runs the actions in sequence (Run all, or a long press on a step to run from it), each once what it started stopped
   animating, paced by `waitStep` and `untilStep`: a test's steps should make sense run one after another. Steps act on components as a person would, through the stage's `input` (`UITestInput`: `click`, `longPress`, `drag`, `scroll`, `press`, `type`, `erase`…), which dispatches real input at components given by reference (`findComponent` finds one in a subtree), never by calling their functions or by coordinates; its gestures play on the stage's clock and the sequence waits for them, while the browser shows a virtual pointer and an alert and ignores the user's input on the stage meanwhile. A test made
-  of several demos has a `subsection` each, shown one at a time and chosen in the sidebar, opened directly as
+  of several demos has a `subsection` each, shown one at a time and chosen under its test in the tests list, opened directly as
   `suite/test/subsection` (`--test 'Verktex/Shapes/Circle'`). How to write one is explained in `docs/ui-tests.md`.
 
 ## Docs

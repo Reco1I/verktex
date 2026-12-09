@@ -30,6 +30,7 @@ import com.reco1l.verktex.data.dip
 import com.reco1l.verktex.data.fill
 import com.reco1l.verktex.ui.FAIcon
 import com.reco1l.verktex.ui.icon
+import com.reco1l.verktex.ui.Icon
 import com.reco1l.verktex.ui.Button
 import com.reco1l.verktex.ui.Component
 import com.reco1l.verktex.graphics.Renderer
@@ -43,6 +44,8 @@ import com.reco1l.verktex.ui.container.linearContainer
 import com.reco1l.verktex.ui.container.scrollableContainer
 import com.reco1l.verktex.ui.container.clickableContainer
 import com.reco1l.verktex.ui.iconButton
+import com.reco1l.verktex.ui.IconButton
+import com.reco1l.verktex.ui.Canvas
 import com.reco1l.verktex.ui.textButton
 import com.reco1l.verktex.time.derive
 import com.reco1l.verktex.time.FrameClock
@@ -59,16 +62,14 @@ import com.reco1l.verktex.data.Dimension
 import com.reco1l.verktex.data.pct
 import com.reco1l.verktex.ui.control.Select
 import com.reco1l.verktex.ui.control.seekBar
-import com.reco1l.verktex.data.oklch
 import com.reco1l.verktex.data.wrap
 import com.reco1l.verktex.ui.themed
 import com.reco1l.verktex.ui.transformTime
 import com.reco1l.verktex.ui.transformsEndTime
-import kotlin.random.Random
 
 /**
- * A scene listing [UITestSuite]s on the left and showing the selected [UITest] on the right, with the
- * test's subsections and steps in a sidebar next to it.
+ * A scene listing [UITestSuite]s on the left, as a tree of their tests and the tests' subsections, and showing the
+ * selected [UITest] on the right, with the test's steps in a sidebar next to it.
  *
  * @param initialTest The id (`suite/test`, or `suite/test/subsection`) or the name of the test to open first.
  * @param onTestSelected Called with the id of a test when it's opened.
@@ -86,7 +87,21 @@ class UITestScene(
     private var runsSteps: Boolean = false,
 ) : Scene(), SafeAreaRoot {
 
-    private val testButtons = mutableMapOf<UITest, TextButton>()
+    // A suite of the tests list: its header and the column of its tests, collapsed with it.
+    private class SuiteRow(val header: TextButton, val chevron: Icon, val children: LinearContainer) {
+        var isExpanded = true
+    }
+
+    // A test of the tests list: its button and the column of its subsections, which are only known once it's built.
+    private class TestRow(val button: TextButton, val chevron: Icon, val subsectionList: LinearContainer) {
+        var isExpanded = false
+        var subsections = emptyList<String>()
+        val subsectionButtons = mutableMapOf<String, TextButton>()
+    }
+
+    private val suiteRows = mutableMapOf<UITestSuite, SuiteRow>()
+
+    private val testRows = mutableMapOf<UITest, TestRow>()
 
     // Assigned from the builders in init.
     private lateinit var titleText: Text
@@ -94,6 +109,7 @@ class UITestScene(
     private lateinit var stageHost: Container
     private lateinit var stepsSidebar: Container
     private lateinit var stepsList: LinearContainer
+    private lateinit var optionsButton: IconButton
 
     // Holds the stage and its overlays, scaled down when the tests are shown at the window size.
     private val viewport = object : Container() {
@@ -120,7 +136,7 @@ class UITestScene(
             return LayoutConstraints(minWidth = virtualWidth, maxWidth = virtualWidth, minHeight = virtualHeight, maxHeight = virtualHeight)
         }
     }.apply {
-        background = Background.Color(BACKGROUNDS[0])
+        background = Background.Component(GridBackground())
         anchor = Anchor.Center
         origin = Anchor.Center
         scaleOrigin = Anchor.Center
@@ -235,7 +251,7 @@ class UITestScene(
 
 
     init {
-        background = Background.Color(BACKGROUNDS[0])
+        background = Background.Color(BROWSER_BACKGROUND)
 
         linearContainer {
             orientation = LinearContainer.Orientation.Horizontal
@@ -255,26 +271,48 @@ class UITestScene(
                     padding = Padding(8f.dip)
                     spacing = 2f.dip
 
+                    // A tree: each suite collapses its tests, and each test the subsections it's known to have.
                     for (suite in suites) {
-                        text {
+                        val header = textButton {
                             text = suite.name
-                            fontSettings = flatTheme.typography.caption
-                            color = themed { palette.accent }
-                            alpha = 0.9f
-                            padding = Padding(8f.dip, 12f.dip, 8f.dip, 4f.dip)
+                            width = fill()
+                            height = wrap()
+                            alignment = Anchor.CenterLeft
+                            variant = Button.Variant.Ghost
+                            density = Button.Density.Small
+                            padding = TREE_ROW_PADDING
+                            onActionUp = { suiteRows[suite]?.let { setExpanded(it, !it.isExpanded) } }
                         }
+                        val suiteChevron = header.chevron()
+                        val children = linearContainer {
+                            orientation = LinearContainer.Orientation.Vertical
+                            width = fill()
+                            spacing = 2f.dip
+                        }
+                        suiteRows[suite] = SuiteRow(header, suiteChevron, children)
 
                         for (test in suite.tests) {
-                            testButtons[test] = textButton {
+                            val button = children.textButton {
                                 text = test.name
                                 width = fill()
                                 alignment = Anchor.CenterLeft
                                 variant = Button.Variant.Surface
                                 density = Button.Density.Small
                                 height = wrap()
-                                padding = Padding(8f.dip, 6f.dip)
-                                onActionUp = { select(suite, test) }
+                                padding = TREE_ROW_PADDING
+                                onActionUp = { onTestPressed(suite, test) }
                             }
+                            // Only once it's known to have subsections.
+                            val testChevron = button.chevron().apply { isVisible = false }
+                            val subsections = children.linearContainer {
+                                orientation = LinearContainer.Orientation.Vertical
+                                width = fill()
+                                // Indented under their test.
+                                padding = Padding(16f.dip, 0f.dip, 0f.dip, 0f.dip)
+                                spacing = 2f.dip
+                                isVisible = false
+                            }
+                            testRows[test] = TestRow(button, testChevron, subsections)
                         }
                     }
                 }
@@ -298,6 +336,8 @@ class UITestScene(
                         alignment = Anchor.CenterLeft
                         text = "Select a test"
                         fontSettings = flatTheme.typography.h3
+                        // A single line, so a long name doesn't make the toolbar taller.
+                        maxLines = 1
                     }
 
                     iconButton {
@@ -309,7 +349,7 @@ class UITestScene(
                         }
                     }
 
-                    +BrowserSelect<Float>(Button.Density.Medium).apply {
+                    +BrowserSelect<Float>(this@UITestScene, Button.Density.Medium).apply {
                         width = 80f.dip
                         options = RATES.map { Select.Option(it, formatRate(it)) }
                         value = listOf(stageClock.rate)
@@ -321,79 +361,16 @@ class UITestScene(
                     }
 
                     iconButton {
-                        icon = viewportIcon()
-                        variant = Button.Variant.Surface
-                        onActionUp = {
-                            isFittingWindow = !isFittingWindow
-                            // Measured again with the constraints of the new mode.
-                            viewport.invalidateMeasure()
-                            icon = viewportIcon()
-                            log(if (isFittingWindow) "Laid out at the window size" else "Laid out at the stage size")
-                        }
-                    }
-
-                    iconButton {
-                        icon = safeAreaIcon()
-                        variant = Button.Variant.Surface
-                        onActionUp = {
-                            hasSafeArea = !hasSafeArea
-                            icon = safeAreaIcon()
-                            log(if (hasSafeArea) "Scenes keep the safe area" else "Scenes ignore the safe area")
-                        }
-                    }
-
-                    if (canSimulateSafeArea) {
-                        +BrowserSelect<SimulatedSafeArea>(Button.Density.Medium).apply {
-                            width = 160f.dip
-                            options = SimulatedSafeArea.entries.map { Select.Option(it, it.label) }
-                            value = listOf(simulatedSafeArea)
-                            onValueChange = { value ->
-                                val area = value.firstOrNull()
-                                if (area == null) {
-                                    this.value = listOf(simulatedSafeArea)
-                                } else if (area != simulatedSafeArea) {
-                                    simulatedSafeArea = area
-                                    onSafeAreaSelected(area)
-                                    log("Simulated safe area: ${area.label}")
-                                }
-                            }
-                        }
-                    }
-
-                    iconButton {
-                        icon = FAIcon.ObjectGroup
-                        variant = Button.Variant.Surface
-                        onActionUp = {
-                            outlinesComponents = !outlinesComponents
-                            variant = if (outlinesComponents) Button.Variant.Soft else Button.Variant.Surface
-                            log(if (outlinesComponents) "Showing the bounds of components" else "Hiding the bounds of components")
-                        }
-                    }
-
-                    iconButton {
                         icon = FAIcon.ArrowRotateRight
                         variant = Button.Variant.Surface
                         onActionUp = { reload() }
                     }
 
-                    iconButton {
-                        icon = FAIcon.Palette
+                    // The rest of the options, in a menu.
+                    optionsButton = iconButton {
+                        icon = FAIcon.EllipsisVertical
                         variant = Button.Variant.Surface
-                        onActionUp = {
-                            backgroundIndex = (backgroundIndex + 1) % BACKGROUNDS.size
-                            viewport.background = Background.Color(BACKGROUNDS[backgroundIndex])
-                        }
-                    }
-
-                    // Gives the stage a random accent, to see the components follow theme changes.
-                    iconButton {
-                        icon = FAIcon.Dice
-                        variant = Button.Variant.Surface
-                        onActionUp = { randomizeAccent() }
-                        onActionLongPress = {
-                            viewport.theme.override = null
-                            log("Accent reset to the global theme")
-                        }
+                        onActionUp = { toggleOptionsMenu() }
                     }
                 }
 
@@ -591,25 +568,108 @@ class UITestScene(
     }
 
     private fun select(suite: UITestSuite, test: UITest, subsection: String? = null) {
-        currentTest?.let { testButtons[it]?.isSelected = false }
+        currentTest?.let { testRows[it]?.button?.isSelected = false }
         currentSuite = suite
         currentTest = test
         currentSubsection = subsection
-        testButtons[test]?.isSelected = true
+        testRows[test]?.let {
+            it.button.isSelected = true
+            // Its subsections are shown once it's built.
+            it.isExpanded = true
+        }
+        suiteRows[suite]?.let { setExpanded(it, true) }
         reload()
+    }
+
+    // A chevron at the right edge of a row of the tests list, in the space its padding leaves there.
+    private fun TextButton.chevron() = icon {
+        iconCode = FAIcon.ChevronDown
+        iconSize = themed { buttonStyle[Button.Density.Small].fontSize }
+        // Tinted by the button's color, as its text is.
+        color = Colors.White
+        anchor = Anchor.CenterRight
+        origin = Anchor.CenterRight
+        x = 20f.dip
+    }
+
+    // A test of the list pressed: it opens, or, already open, its subsections are shown or hidden.
+    private fun onTestPressed(suite: UITestSuite, test: UITest) {
+        val row = testRows[test]
+        if (test === currentTest && row != null && row.subsections.isNotEmpty()) {
+            setExpanded(row, !row.isExpanded)
+        } else {
+            select(suite, test)
+        }
+    }
+
+    private fun setExpanded(row: SuiteRow, isExpanded: Boolean) {
+        row.isExpanded = isExpanded
+        row.children.isVisible = isExpanded
+        row.chevron.iconCode = if (isExpanded) FAIcon.ChevronDown else FAIcon.ChevronRight
+    }
+
+    private fun setExpanded(row: TestRow, isExpanded: Boolean) {
+        row.isExpanded = isExpanded
+        row.subsectionList.isVisible = isExpanded && row.subsections.isNotEmpty()
+        row.chevron.isVisible = row.subsections.isNotEmpty()
+        row.chevron.iconCode = if (isExpanded) FAIcon.ChevronDown else FAIcon.ChevronRight
+    }
+
+    // The subsections of the current test, known once it's built, listed under it on the next update, as it may have
+    // been rebuilt from the press of one of them.
+    private var pendingSubsections: List<String>? = null
+
+    private fun showSubsections(test: UITest, subsections: List<String>) {
+        val row = testRows[test] ?: return
+
+        // The test is the current one, built from the suite chosen.
+        val suite = currentSuite ?: return
+
+        if (row.subsections != subsections) {
+            row.subsections = subsections
+            row.subsectionButtons.clear()
+            row.subsectionList.clearChildren()
+
+            for (name in subsections) {
+                row.subsectionButtons[name] = row.subsectionList.textButton {
+                    text = name
+                    width = fill()
+                    height = wrap()
+                    alignment = Anchor.CenterLeft
+                    variant = Button.Variant.Surface
+                    density = Button.Density.Small
+                    padding = Padding(8f.dip, 6f.dip)
+                    onActionUp = { selectSubsection(suite, test, name) }
+                }
+            }
+        }
+        setExpanded(row, row.isExpanded)
+
+        // Only the subsection shown is selected, of every test.
+        for ((other, otherRow) in testRows) {
+            for ((name, button) in otherRow.subsectionButtons) {
+                button.isSelected = other === test && name == currentSubsection
+            }
+        }
     }
 
     // Chosen from a button of the sidebar, which is built again: the test is reloaded on the next update, out of
     // the dispatch of the click.
     private var pendingSubsection: String? = null
 
-    private fun selectSubsection(name: String) {
+    // A subsection of the tests list pressed: of the current test, it's shown, otherwise its test opens on it.
+    private fun selectSubsection(suite: UITestSuite, test: UITest, name: String) {
+        if (test !== currentTest) {
+            select(suite, test, name)
+            return
+        }
         if (name == currentSubsection) return
         pendingSubsection = name
     }
 
-    // The content of the steps sidebar, applied on the next update as it may be replaced from one of its steps.
-    private var pendingSteps: Pair<List<String>, List<UITestStep>>? = null
+    // The steps of the steps sidebar, applied on the next update as it may be replaced from one of its steps.
+    private var pendingSteps: List<UITestStep>? = null
+
 
     override fun onUpdate(clock: FrameClock) {
         updateEmulation()
@@ -618,14 +678,18 @@ class UITestScene(
             currentSubsection = it
             reload()
         }
+        pendingSubsections?.let {
+            pendingSubsections = null
+            currentTest?.let { test -> showSubsections(test, it) }
+        }
         pendingSteps?.let {
             pendingSteps = null
-            buildSteps(it.first, it.second)
+            buildSteps(it)
 
             // Once the first test's steps are in the sidebar.
             if (runsSteps) {
                 runsSteps = false
-                startSequence(it.second.filter { step -> step.isSequenced }, settlesFirst = true)
+                startSequence(it.filter { step -> step.isSequenced }, settlesFirst = true)
             }
         }
         super.onUpdate(clock)
@@ -690,23 +754,24 @@ class UITestScene(
             showError(stage, e)
         }
 
-        showSteps(subsectionNames, stage.steps.toList())
+        pendingSubsections = subsectionNames
+        showSteps(stage.steps.toList())
     }
 
     /**
-     * Lists the subsections and the steps of the test in the steps sidebar, which is hidden when it has none.
+     * Lists the steps of the test in the steps sidebar, which is hidden when it has none.
      */
-    private fun showSteps(subsections: List<String>, steps: List<UITestStep>) {
-        pendingSteps = subsections to steps
+    private fun showSteps(steps: List<UITestStep>) {
+        pendingSteps = steps
     }
 
-    private fun buildSteps(subsections: List<String>, steps: List<UITestStep>) {
+    private fun buildSteps(steps: List<UITestStep>) {
         stopSequence()
         stepButtons.clear()
         progressBars.clear()
         runButton = null
         stepsList.clearChildren()
-        stepsSidebar.isVisible = subsections.isNotEmpty() || steps.isNotEmpty()
+        stepsSidebar.isVisible = steps.isNotEmpty()
 
         fun title(name: String) = stepsList.text {
             text = name
@@ -717,23 +782,6 @@ class UITestScene(
             padding = Padding(8f.dip, 12f.dip, 8f.dip, 4f.dip)
         }
 
-        if (subsections.isNotEmpty()) {
-            title("Sections")
-
-            for (name in subsections) {
-                stepsList.textButton {
-                    text = name
-                    width = fill()
-                    alignment = Anchor.CenterLeft
-                    variant = Button.Variant.Surface
-                    density = Button.Density.Small
-                    padding = Padding(8f.dip, 6f.dip)
-                    isSelected = name == currentSubsection
-                    onActionUp = { selectSubsection(name) }
-                }
-            }
-        }
-
         val sequenceSteps = steps.filter { it.isSequenced }
 
         if (sequenceSteps.isNotEmpty()) {
@@ -742,6 +790,7 @@ class UITestScene(
                 alignment = Anchor.CenterLeft
                 variant = Button.Variant.Soft
                 density = Button.Density.Small
+                height = wrap()
                 padding = Padding(8f.dip, 6f.dip)
                 onActionUp = { if (sequence != null) stopSequence() else startSequence(sequenceSteps) }
             }
@@ -830,7 +879,7 @@ class UITestScene(
                         fontSettings = flatTheme.typography.smallBody
                         text = step.name
                     }
-                    val select = BrowserSelect<Int>(Button.Density.Small).apply {
+                    val select = BrowserSelect<Int>(this@UITestScene, Button.Density.Small).apply {
                         width = fill()
                         button.padding = Padding(8f.dip, 6f.dip)
                         options = step.options.indices.map { Select.Option(it, step.labelAt(it)) }
@@ -876,18 +925,7 @@ class UITestScene(
                         origin = Anchor.CenterLeft
                         +swatch
                         onActionUp = {
-                            if (dropdown.isExpanded) {
-                                dropdown.hide()
-                            } else {
-                                // Over the browser, not in the stage the test's overlays go to, as a BrowserSelect's menu.
-                                val overlayHost = Verktex.overlayHost
-                                Verktex.overlayHost = null
-                                try {
-                                    dropdown.show()
-                                } finally {
-                                    Verktex.overlayHost = overlayHost
-                                }
-                            }
+                            if (dropdown.isExpanded) dropdown.hide() else inBrowser { dropdown.show() }
                         }
                     }
                     text {
@@ -1127,6 +1165,8 @@ class UITestScene(
             alignment = Anchor.CenterLeft
             variant = Button.Variant.Surface
             density = Button.Density.Small
+            // As high as its name, which wraps.
+            height = wrap()
             padding = Padding(8f.dip, 6f.dip)
             leadingIcon = faSolidIcon(icon)
             block()
@@ -1170,11 +1210,10 @@ class UITestScene(
     }
 
     private fun showError(stage: UITestStage, e: Throwable) {
-        // The steps act on what the test built, which is gone. Its subsections can still be chosen.
-        val subsections = stage.subsections.map { it.name }
+        // The steps act on what the test built, which is gone. Its subsections can still be chosen in the tests list.
         stopSequence()
         stage.dispose()
-        showSteps(subsections, emptyList())
+        showSteps(emptyList())
         currentOverlayLayer?.clearChildren()
 
         stage.scrollableContainer {
@@ -1233,8 +1272,132 @@ class UITestScene(
         viewport.scale = scale
     }
 
-    private fun randomizeAccent() {
-        val accent = oklch(0.85f, 0.09f, Random.nextFloat() * 360f)
+    /**
+     * Runs [block] with the browser as the overlay host, so the menus it opens are shown over the browser, unscaled and
+     * not outlined, rather than in the stage: with no host they'd go to [Verktex.scene], the stage's while it shows one.
+     */
+    private inline fun <T> inBrowser(block: () -> T): T {
+        val overlayHost = Verktex.overlayHost
+        Verktex.overlayHost = this
+        try {
+            return block()
+        } finally {
+            Verktex.overlayHost = overlayHost
+        }
+    }
+
+    //region Options menu
+
+    private val optionsMenu by lazy { createOptionsMenu() }
+
+    private fun toggleOptionsMenu() {
+        val menu = optionsMenu
+        if (menu.isExpanded) menu.hide() else inBrowser { menu.show() }
+    }
+
+    // A check after the options that are on.
+    private fun checkIcon(isOn: Boolean) = if (isOn) faSolidIcon(FAIcon.Check) else null
+
+    private fun createOptionsMenu() = Dropdown(optionsButton).apply {
+        addButton {
+            text = "Fit to window"
+            leadingIcon = faSolidIcon(FAIcon.Mobile)
+            trailingIcon = checkIcon(isFittingWindow)
+            onActionUp = {
+                isFittingWindow = !isFittingWindow
+                // Measured again with the constraints of the new mode.
+                viewport.invalidateMeasure()
+                trailingIcon = checkIcon(isFittingWindow)
+                log(if (isFittingWindow) "Laid out at the window size" else "Laid out at the stage size")
+            }
+        }
+
+        addButton {
+            text = "Keep safe area"
+            leadingIcon = faSolidIcon(FAIcon.BorderAll)
+            trailingIcon = checkIcon(hasSafeArea)
+            onActionUp = {
+                hasSafeArea = !hasSafeArea
+                trailingIcon = checkIcon(hasSafeArea)
+                log(if (hasSafeArea) "Scenes keep the safe area" else "Scenes ignore the safe area")
+            }
+        }
+
+        if (canSimulateSafeArea) {
+            addSubmenu({ text = "Simulated safe area"; leadingIcon = faSolidIcon(FAIcon.Mobile) }) {
+                val buttons = mutableMapOf<SimulatedSafeArea, TextButton>()
+                for (area in SimulatedSafeArea.entries) {
+                    buttons[area] = addButton {
+                        text = area.label
+                        trailingIcon = checkIcon(area == simulatedSafeArea)
+                        onActionUp = {
+                            if (area != simulatedSafeArea) {
+                                simulatedSafeArea = area
+                                onSafeAreaSelected(area)
+                                log("Simulated safe area: ${area.label}")
+                            }
+                            buttons.forEach { (a, button) -> button.trailingIcon = checkIcon(a == area) }
+                        }
+                    }
+                }
+            }
+        }
+
+        addButton {
+            text = "Show bounds"
+            leadingIcon = faSolidIcon(FAIcon.ObjectGroup)
+            trailingIcon = checkIcon(outlinesComponents)
+            onActionUp = {
+                outlinesComponents = !outlinesComponents
+                trailingIcon = checkIcon(outlinesComponents)
+                log(if (outlinesComponents) "Showing the bounds of components" else "Hiding the bounds of components")
+            }
+        }
+
+        addSubmenu({ text = "Background"; leadingIcon = faSolidIcon(FAIcon.Image) }) {
+            val buttons = mutableListOf<TextButton>()
+            for ((index, option) in BACKGROUNDS.withIndex()) {
+                buttons += addButton {
+                    text = option.first
+                    trailingIcon = checkIcon(index == backgroundIndex)
+                    onActionUp = {
+                        backgroundIndex = index
+                        viewport.background = backgroundOf(index)
+                        buttons.forEachIndexed { i, button -> button.trailingIcon = checkIcon(i == index) }
+                    }
+                }
+            }
+        }
+
+        addSubmenu({ text = "Accent"; leadingIcon = faSolidIcon(FAIcon.Palette) }) {
+            val picker = addItem(ColorPicker(Verktex.theme.palette.accent.alpha(1f)).apply {
+                // Inset from the menu's edges, so the thumbs at the ends aren't cut by it.
+                padding = themed { Padding(gap.sm) }
+                showAlpha = false
+                onValueChange = { value -> applyAccent(value.rgb) }
+            })
+            addButton {
+                text = "Reset"
+                leadingIcon = faSolidIcon(FAIcon.ArrowRotateLeft)
+                onActionUp = {
+                    picker.value = Verktex.theme.palette.accent.alpha(1f)
+                    // After the picker, which applies what it's set to.
+                    viewport.theme.override = null
+                    log("Accent reset to the global theme")
+                }
+            }
+        }
+    }
+
+    // The background of the stage, the grid or a plain color.
+    private fun backgroundOf(index: Int): Background {
+        val color = BACKGROUNDS[index].second ?: return Background.Component(GridBackground())
+        return Background.Color(color)
+    }
+
+    //endregion
+
+    private fun applyAccent(accent: Color3) {
         val base = Verktex.theme
         viewport.theme.override = Theme(
             palette = Theme.ColorPalette(accent),
@@ -1248,10 +1411,6 @@ class UITestScene(
         )
         log("Accent #${(accent.toHex() and 0xFFFFFF).toString(16).padStart(6, '0').uppercase()}")
     }
-
-    private fun viewportIcon() = if (isFittingWindow) FAIcon.Mobile else FAIcon.Expand
-
-    private fun safeAreaIcon() = if (hasSafeArea) FAIcon.BorderAll else FAIcon.BorderNone
 
     private fun log(message: String) {
         Logger.i(TAG, message)
@@ -1275,11 +1434,19 @@ class UITestScene(
         // How long an until step waits for its condition before the sequence stops.
         private const val UNTIL_TIMEOUT = 10f
 
-        private val BACKGROUNDS = arrayOf(
-            Color4(0.08f, 0.08f, 0.1f),
-            Color4.Black,
-            Color4(0.5f, 0.5f, 0.5f),
-            Color4.White,
+        // A row of the tests list, with room on its right for its chevron.
+        private val TREE_ROW_PADDING = Padding(8f.dip, 6f.dip, 28f.dip, 6f.dip)
+
+        // The browser's own background.
+        private val BROWSER_BACKGROUND = Color4(0.08f, 0.08f, 0.1f)
+
+        // The backgrounds the stage can have, by name: the grid (no color) first, the default.
+        private val BACKGROUNDS = listOf<Pair<String, Color4?>>(
+            "Grid" to null,
+            "Dark" to Color4(0.08f, 0.08f, 0.1f),
+            "Black" to Color4.Black,
+            "Gray" to Color4(0.5f, 0.5f, 0.5f),
+            "White" to Color4.White,
         )
 
         private val RATES = listOf(0.25f, 0.5f, 1f, 2f, 4f)
@@ -1304,10 +1471,56 @@ class UITestScene(
 
 
 /**
+ * The default background of the stage: dark gray with a grid, lines every [CELL] and brighter ones every [MAJOR_CELLS]
+ * cells, so what a test shows can be told apart from it and measured by eye.
+ */
+private class GridBackground : Canvas() {
+
+    init {
+        width = fill()
+        height = fill()
+    }
+
+    override fun onDraw(renderer: Renderer) {
+        val width = bounds.width
+        val height = bounds.height
+        val cell = CELL.toPixels().coerceAtLeast(2f)
+        val line = 1f.dip.toPixels().coerceAtLeast(1f)
+
+        renderer.drawRect(0f, 0f, width, height, FILL)
+
+        var i = 0
+        var x = 0f
+        while (x < width) {
+            renderer.drawRect(x, 0f, line, height, if (i % MAJOR_CELLS == 0) MAJOR_LINE else MINOR_LINE)
+            x += cell
+            i++
+        }
+        i = 0
+        var y = 0f
+        while (y < height) {
+            renderer.drawRect(0f, y, width, line, if (i % MAJOR_CELLS == 0) MAJOR_LINE else MINOR_LINE)
+            y += cell
+            i++
+        }
+    }
+
+    companion object {
+        private val CELL = 16f.dip
+        private const val MAJOR_CELLS = 4
+
+        private val FILL = Color3(0.13f, 0.13f, 0.14f)
+        private val MINOR_LINE = Color3(0.17f, 0.17f, 0.18f)
+        private val MAJOR_LINE = Color3(0.22f, 0.22f, 0.23f)
+    }
+}
+
+
+/**
  * A select of the browser, whose menu is shown over the browser rather than in the stage's overlays,
  * where the components of the test open theirs.
  */
-private class BrowserSelect<T : Any>(density: Button.Density) : Select<T>() {
+private class BrowserSelect<T : Any>(private val browser: Container, density: Button.Density) : Select<T>() {
 
     init {
         // As big as the buttons next to it: the toolbar's are medium, the sidebar's small.
@@ -1316,7 +1529,8 @@ private class BrowserSelect<T : Any>(density: Button.Density) : Select<T>() {
 
     override fun onInputEvent(event: InputEvent): Boolean {
         val overlayHost = Verktex.overlayHost
-        Verktex.overlayHost = null
+        // Not none: the menu would go to the scene the stage shows, if any.
+        Verktex.overlayHost = browser
         try {
             return super.onInputEvent(event)
         } finally {
