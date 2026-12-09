@@ -1,6 +1,7 @@
 package com.reco1l.verktex
 
 import kotlin.concurrent.Volatile
+import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 import kotlin.time.Duration.Companion.seconds
 import com.reco1l.verktex.time.monotonicNanos
@@ -17,6 +18,7 @@ import com.reco1l.verktex.fonts.Fonts
 import com.reco1l.verktex.texture.Textures
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.input.InputEvent
+import com.reco1l.verktex.input.KeyboardEvent
 import com.reco1l.verktex.input.PointerEvent
 import com.reco1l.verktex.settings.Settings
 import com.reco1l.verktex.settings.VerktexSettings
@@ -330,6 +332,9 @@ object Verktex {
 
             updateImeShift()
 
+            // A focused component removed or hidden since loses the focus (e.g. the keyboard closes with its dialog).
+            focusManager.validate()
+
             // Before updating, so the components see their hover (and their state transitions run) this frame.
             updateHover()
 
@@ -512,7 +517,7 @@ object Verktex {
         audio.dispose()
 
         treeLock.withLock {
-            focusedComponent = null
+            focusManager.clearFocus()
             backgroundContainer.background = Background.None
             overlayContainer.clearChildren()
             diagnosticsContainer.clearChildren()
@@ -549,6 +554,7 @@ object Verktex {
 
         previousScene.onLeave()
         scene.onEnter()
+        focusManager.validate()
     }
 
     /**
@@ -571,6 +577,7 @@ object Verktex {
 
         scene.onLeave()
         sceneStack.last().onEnter()
+        focusManager.validate()
         return scene
     }
 
@@ -595,6 +602,7 @@ object Verktex {
 
         previousScene.onLeave()
         scene.onEnter()
+        focusManager.validate()
     }
 
     /**
@@ -735,24 +743,42 @@ object Verktex {
 
     //region UI focus
 
-    var focusedComponent: IFocusable? = null
-        private set
-
-
-    fun requestFocus(component: IFocusable): Boolean {
-        if (!component.canFocus) return false
-        if (component == focusedComponent) return true
-
-        focusedComponent?.onFocusLost()
-        focusedComponent = component
-        focusedComponent?.onFocusGained()
-        return true
+    private val focusManager = FocusManager { root ->
+        root === rootScene || root === overlayContainer || root === diagnosticsContainer
     }
 
-    fun clearFocus() {
-        focusedComponent?.onFocusLost()
-        focusedComponent = null
-    }
+    /**
+     * The component holding the focus, receiving the keyboard, null while none is, see [IFocusable].
+     */
+    @JvmStatic
+    val focusedComponent: IFocusable?
+        get() = focusManager.focused
+
+    /**
+     * Gives the focus to [component], taking it from the focused one. Returns false if it can't be
+     * focused, see [IFocusable.canFocus].
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun requestFocus(component: IFocusable, reason: FocusReason = FocusReason.Programmatic): Boolean =
+        treeLock.withLock { focusManager.requestFocus(component, reason) }
+
+    /**
+     * Takes the focus away from the focused component, if any.
+     */
+    @JvmStatic
+    fun clearFocus() = treeLock.withLock { focusManager.clearFocus() }
+
+    /**
+     * Called by a focusable component taking a press it focuses on when released, so the focused component
+     * keeps the focus until then instead of losing it as the press starts outside of it.
+     */
+    internal fun onFocusablePressed(component: IFocusable) = focusManager.onFocusablePressed(component)
+
+    /**
+     * Called by the component of [onFocusablePressed] when its press ended without taking the focus.
+     */
+    internal fun onFocusablePressEnded(component: IFocusable) = focusManager.onFocusablePressEnded(component)
 
     //endregion
 
@@ -800,14 +826,19 @@ object Verktex {
         // Containers dispatch events to their children themselves (with hit testing), so only the
         // roots receive them here.
         treeLock.withLock {
-            // Pressing outside the focused component removes its focus (e.g. closes the keyboard).
-            val focused = focusedComponent
-            if (event is PointerEvent && event.action == PointerEvent.Action.Down
-                && focused is Component && !focused.containsScenePoint(event.x, event.y)) {
-                clearFocus()
+            if (event is KeyboardEvent && focusManager.dispatchKey(event)) {
+                return true
             }
 
-            return diagnosticsContainer.onInputEvent(event) || overlayContainer.onInputEvent(event) || rootScene.onInputEvent(event)
+            // Pressing outside the focused component removes its focus (e.g. closes the keyboard), unless
+            // the press is on another component taking it.
+            val isPress = event is PointerEvent && event.action == PointerEvent.Action.Down
+            if (isPress) focusManager.beforePointerDown((event as PointerEvent).x, event.y)
+
+            val consumed = diagnosticsContainer.onInputEvent(event) || overlayContainer.onInputEvent(event) || rootScene.onInputEvent(event)
+
+            if (isPress) focusManager.afterPointerDown()
+            return consumed
         }
     }
 

@@ -22,6 +22,7 @@ import com.reco1l.verktex.time.FrameClock
 import com.reco1l.verktex.ui.animatableColor
 import com.reco1l.verktex.ui.animateColor
 import com.reco1l.verktex.ui.transitionSlot
+import com.reco1l.verktex.ui.FocusReason
 import com.reco1l.verktex.ui.IFocusable
 import com.reco1l.verktex.ui.ITextInput
 import com.reco1l.verktex.ui.Theme
@@ -145,7 +146,8 @@ open class TextInput(initialValue: String = "") : Control<String>(initialValue),
     val isFocused
         get() = Verktex.focusedComponent === this
 
-    override val canFocus = true
+    override val canFocus
+        get() = isVisible
 
 
     private var isPressed = false
@@ -225,7 +227,7 @@ open class TextInput(initialValue: String = "") : Control<String>(initialValue),
         if (isFocused) Verktex.clearFocus()
     }
 
-    override fun onFocusGained() {
+    override fun onFocusGained(reason: FocusReason) {
         caretTime = 0f
         Verktex.host.attachTextInput(imeTarget)
         animateBorder()
@@ -301,17 +303,22 @@ open class TextInput(initialValue: String = "") : Control<String>(initialValue),
         return when (event.action) {
             PointerEvent.Action.Down -> {
                 isPressed = true
+                // Focused when released, the focused component keeps the focus until then.
+                Verktex.onFocusablePressed(this)
                 true
             }
             PointerEvent.Action.Up -> {
                 if (!isPressed) return false
                 isPressed = false
                 if (containsScenePoint(event.x, event.y)) {
-                    focus()
+                    Verktex.requestFocus(this, FocusReason.Pointer)
+                } else {
+                    Verktex.onFocusablePressEnded(this)
                 }
                 true
             }
             PointerEvent.Action.Unknown, PointerEvent.Action.Cancel -> {
+                if (isPressed) Verktex.onFocusablePressEnded(this)
                 isPressed = false
                 false
             }

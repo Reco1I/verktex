@@ -85,6 +85,10 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   form controls) have an interaction state: reactions to hover, presses and being disabled go through
   `interactionState`, with `transitions { hovered { … } }` (`ui/InteractionState.kt`), which replace
   built-in feedback, kept in their `InteractionController` (`interaction`).
+- One `IFocusable` at a time holds the focus (`Verktex.focusedComponent`, `focus()`/`blur()`), kept by
+  `FocusManager`: it changes before `onFocusLost` runs, a press outside, detaching or hiding takes it away,
+  and keys go to the focused component first (`onFocusedKeyEvent`). Keyboard navigation is planned in
+  `docs/plans/focus.md`.
 - `Component` delegates what isn't its own: its theme is a `ThemeScope` (`theme.override`,
   `theme.resolved`, `theme.bind`, `theme.reapply`), what depends on the strings of the locale a `LocaleScope`
   (`locale.bind`), both `BindingScope`s, applied again on the component's next update
