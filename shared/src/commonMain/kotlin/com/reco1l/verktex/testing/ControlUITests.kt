@@ -8,6 +8,7 @@ import com.reco1l.verktex.data.CornerRadius
 import com.reco1l.verktex.data.Padding
 import com.reco1l.verktex.data.dip
 import com.reco1l.verktex.data.Vec2
+import com.reco1l.verktex.data.toHexString
 import com.reco1l.verktex.ui.Button
 import com.reco1l.verktex.ui.TextButton
 import com.reco1l.verktex.ui.textButton
@@ -15,6 +16,8 @@ import com.reco1l.verktex.ui.FAIcon
 import com.reco1l.verktex.ui.Modal
 import com.reco1l.verktex.ui.container.LinearContainer.Orientation
 import com.reco1l.verktex.ui.control.Checkbox
+import com.reco1l.verktex.ui.control.ColorPicker
+import com.reco1l.verktex.ui.control.colorPicker
 import com.reco1l.verktex.ui.control.Dropdown
 import com.reco1l.verktex.ui.control.IntegerTextInput
 import com.reco1l.verktex.ui.control.SeekBar
@@ -27,6 +30,7 @@ import com.reco1l.verktex.ui.dialog.ConfirmDialog
 import com.reco1l.verktex.ui.dialog.MessageDialog
 import com.reco1l.verktex.ui.dialog.PromptDialog
 import com.reco1l.verktex.ui.form.FormCheckbox
+import com.reco1l.verktex.ui.form.FormColorPicker
 import com.reco1l.verktex.ui.form.FormContainer
 import com.reco1l.verktex.ui.form.FormInput
 import com.reco1l.verktex.ui.form.FormSeekBar
@@ -51,6 +55,7 @@ internal fun UITestSuite.addControlTests() {
         subsection("Slider") { sliders() }
         subsection("Text input") { textInputs() }
         subsection("Select") { selects() }
+        subsection("Color picker") { colorPickers() }
         subsection("Dropdown") { dropdowns() }
         subsection("Tab selector") { tabSelectors() }
     }
@@ -356,6 +361,54 @@ private fun UITestStage.tabSelectors() {
     }
 }
 
+private fun UITestStage.colorPickers() {
+    lateinit var withAlpha: ColorPicker
+    lateinit var opaque: ColorPicker
+
+    column {
+        section("With and without alpha") {
+            withAlpha = colorPicker {
+                value = Color4(0xCC66CCFF)
+                onValueChange = { log("Color: ${it.toHexString()}") }
+            }
+            opaque = colorPicker {
+                showAlpha = false
+                value = Color4(0xFFFF8800)
+                onValueChange = { log("Opaque color: ${it.toHexString(withAlpha = false)}") }
+            }
+        }
+    }
+
+    val pickers = listOf(withAlpha, opaque)
+
+    step("Drag in the square") { pickers.forEach { input.drag(it.saturationValueArea, Vec2(0.2f, 0.2f), Vec2(0.8f, 0.4f)) } }
+    step("Drag the hue") { pickers.forEach { input.drag(it.hueBar, Vec2(0.1f, 0.5f), Vec2(0.6f, 0.5f)) } }
+    step("Drag the alpha") { input.drag(withAlpha.alphaBar, Vec2(1f, 0.5f), Vec2(0.4f, 0.5f)) }
+    step("Type a hex color") {
+        pickers.forEach {
+            input.click(it.hexInput)
+            input.erase()
+            input.type("#FF8800")
+            input.confirm()
+        }
+    }
+    step("Type the red channel") {
+        pickers.forEach {
+            input.click(it.channelInputs[0])
+            input.erase()
+            input.type("0")
+            input.confirm()
+        }
+    }
+    // Rejected by the field: a channel goes up to 255.
+    step("Type an invalid channel") {
+        input.click(withAlpha.channelInputs[1])
+        input.erase()
+        input.type("300")
+        input.confirm()
+    }
+}
+
 private fun UITestStage.forms() {
     lateinit var form: FormContainer
     lateinit var submit: TextButton
@@ -370,6 +423,7 @@ private fun UITestStage.forms() {
 
             +FormCheckbox(true).apply { label = "Checkbox"; key = "checkbox" }
             +FormSeekBar(0.5f).apply { label = "Slider"; key = "slider" }
+            +FormColorPicker(Color4(0xFF66CCFF)).apply { label = "Color"; key = "color"; showAlpha = false }
             +FormInput("Text").apply { label = "Input"; key = "input" }
             +FormSelect(listOf("normal")).apply {
                 label = "Select"
@@ -409,6 +463,14 @@ private fun UITestStage.forms() {
         input.click(findComponent<TextInput>(form)!!)
         input.erase()
         input.type("Typed")
+
+        val color = findComponent<FormColorPicker>(form)!!
+        input.click(color)
+        input.wait(MENU_DELAY)
+        input.drag(color.control.saturationValueArea, Vec2(0.5f, 0.5f), Vec2(0.9f, 0.1f))
+        // A press outside of the menu closes it.
+        input.click(color.swatch)
+        input.wait(MENU_DELAY)
 
         val select = findComponent<Select<*>>(form)!!
         input.click(select)

@@ -50,3 +50,79 @@ fun rgb(r: Int, g: Int, b: Int) = Color3(r, g, b)
  * Creates a [Color3] from RGB values in the range of 0.0-1.0.
  */
 fun rgb(r: Float, g: Float, b: Float) = Color3(r, g, b)
+
+/**
+ * A color in the HSV (hue, saturation, value) color space, the one color pickers show.
+ *
+ * @param hue The hue angle in degrees (0 to 360).
+ * @param saturation How colorful it is (0 to 1), 0 being a grey.
+ * @param value How bright it is (0 to 1), 0 being black.
+ */
+data class HSV(val hue: Float, val saturation: Float, val value: Float)
+
+/**
+ * Converts a color in the HSV color space to sRGB.
+ *
+ * @param hue The hue angle in degrees, wrapped into 0 to 360.
+ * @param saturation The saturation (0 to 1).
+ * @param value The value (0 to 1).
+ */
+fun hsv(hue: Float, saturation: Float, value: Float): Color3 {
+    val s = saturation.coerceIn(0f, 1f)
+    val v = value.coerceIn(0f, 1f)
+    val h = ((hue % 360f + 360f) % 360f) / 60f
+
+    val chroma = v * s
+    val x = chroma * (1f - abs(h % 2f - 1f))
+    val m = v - chroma
+
+    val (r, g, b) = when (h.toInt()) {
+        0 -> Triple(chroma, x, 0f)
+        1 -> Triple(x, chroma, 0f)
+        2 -> Triple(0f, chroma, x)
+        3 -> Triple(0f, x, chroma)
+        4 -> Triple(x, 0f, chroma)
+        else -> Triple(chroma, 0f, x)
+    }
+
+    return Color3(r + m, g + m, b + m)
+}
+
+/**
+ * Converts the color to the HSV color space. A grey has no hue and gives 0.
+ */
+fun Color3.toHsv(): HSV {
+    val r = red.coerceIn(0f, 1f)
+    val g = green.coerceIn(0f, 1f)
+    val b = blue.coerceIn(0f, 1f)
+
+    val max = max(r, max(g, b))
+    val min = min(r, min(g, b))
+    val chroma = max - min
+
+    val hue = when {
+        chroma <= 0f -> 0f
+        max == r -> 60f * (((g - b) / chroma) % 6f)
+        max == g -> 60f * ((b - r) / chroma + 2f)
+        else -> 60f * ((r - g) / chroma + 4f)
+    }
+
+    return HSV(
+        hue = (hue + 360f) % 360f,
+        saturation = if (max > 0f) chroma / max else 0f,
+        value = max
+    )
+}
+
+/**
+ * The color as a hexadecimal string, `#AARRGGBB` with its alpha or `#RRGGBB` without, in upper case,
+ * as [Color4]'s string constructor reads it.
+ */
+fun Color4.toHexString(withAlpha: Boolean = true): String {
+    val hex = toHex().toLong() and 0xFFFFFFFFL
+    return if (withAlpha) {
+        "#" + hex.toString(16).uppercase().padStart(8, '0')
+    } else {
+        "#" + (hex and 0xFFFFFFL).toString(16).uppercase().padStart(6, '0')
+    }
+}

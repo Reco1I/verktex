@@ -1,8 +1,10 @@
 package com.reco1l.verktex.ui.form
 
+import com.reco1l.verktex.data.toHexString
 import com.reco1l.verktex.ui.Component
 import com.reco1l.verktex.ui.container.Container
 import com.reco1l.verktex.ui.container.LinearContainer
+import com.reco1l.verktex.ui.control.ColorPicker
 import com.reco1l.verktex.ui.control.Control
 import com.reco1l.verktex.ui.control.Select
 
@@ -18,12 +20,15 @@ open class FormContainer : LinearContainer() {
 
 
     /**
-     * Encodes the value of a control, a [List] for a [Select]. Controls encoded as `null` are left
-     * out of the data.
+     * Encodes the value of a control, a [List] for a [Select] and a hexadecimal string for a
+     * [ColorPicker]. Controls encoded as `null` are left out of the data.
      */
     open fun onEncodeControlData(control: Control<*>): Any? {
         if (control is Select<*>) {
             return control.value.toList()
+        }
+        if (control is ColorPicker) {
+            return control.value.toHexString(withAlpha = control.showAlpha)
         }
         return control.value
     }
@@ -35,7 +40,8 @@ open class FormContainer : LinearContainer() {
         val data = LinkedHashMap<String, Any?>()
 
         fun Component.collect() {
-            val control = this as? Control<*>
+            // A form control's own, which may not be below it (e.g. a color picker in its dropdown).
+            val control = this as? Control<*> ?: (this as? FormControl<*, *>)?.control?.takeIf { it.key != null }
             val key = control?.key
 
             if (control != null && key != null) {
