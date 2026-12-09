@@ -9,7 +9,7 @@ import com.reco1l.verktex.ui.text.Text
 fun Container.iconButton(builder: IconButton.() -> Unit) = IconButton().apply(builder).also { +it }
 
 /**
- * A button that displays a text.
+ * A button that displays an icon, at least as wide as it's high.
  */
 open class IconButton : Button() {
 
@@ -40,7 +40,11 @@ open class IconButton : Button() {
 
     init {
         color = themed { if (variant == Variant.Solid) palette.contentOnSolid else palette.accent }
+        // At least as wide as it's high, so it's square however narrow its icon is.
+        theme.bind(MinWidthBinding, { buttonStyle[density].height }) { minWidth = it }
         +iconComponent
     }
+
+    private object MinWidthBinding
 
 }
