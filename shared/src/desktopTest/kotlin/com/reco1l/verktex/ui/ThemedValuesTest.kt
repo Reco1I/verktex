@@ -8,6 +8,7 @@ import com.reco1l.verktex.data.Border
 import com.reco1l.verktex.data.Color4
 import com.reco1l.verktex.data.CornerRadius
 import com.reco1l.verktex.data.Padding
+import com.reco1l.verktex.data.fadingBorder
 import com.reco1l.verktex.data.px
 import com.reco1l.verktex.ui.container.Container
 import com.reco1l.verktex.localization.Localization
@@ -322,11 +323,16 @@ class ThemedValuesTest {
 
     @Test
     fun aGradientBorderLeavesItsSidesWithoutColor() {
-        val gradient = Border(1f.px, top = Color4.White, bottom = Color4.Black)
+        val gradient = fadingBorder(1f.px, top = Color4.White, bottom = Color4.Black)
         assertEquals(Color4.White, gradient.top)
         assertEquals(Color4.Black, gradient.bottom)
         assertEquals(null, gradient.left)
         assertEquals(null, gradient.right)
+
+        // A border's sides not given a color have none, only a fading border's fade.
+        val sides = Border(1f.px, top = Color4.White, bottom = Color4.Black)
+        assertEquals(Color4.Transparent, sides.left)
+        assertEquals(Color4.Transparent, sides.right)
 
         val single = Border(1f.px, Color4.White)
         assertEquals(Color4.White, single.left)
