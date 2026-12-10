@@ -35,7 +35,8 @@ import com.reco1l.verktex.ui.animate
 import kotlin.math.*
 import com.reco1l.verktex.ui.themed
 import com.reco1l.verktex.ui.FAIcon
-import com.reco1l.verktex.ui.text.faSolidIcon
+import com.reco1l.verktex.ui.Icon
+import com.reco1l.verktex.data.Colors
 
 /**
  * A menu opened from a [trigger]: rows of buttons ([addButton]), of any component ([addItem]), and of submenus
@@ -203,6 +204,9 @@ class Dropdown(var trigger: Component) : ScrollableContainer() {
 
         radius = themed { CornerRadius(radius.md) }
         background = Background.Color(themed { palette.surface })
+        // Raised over what it's opened above, as cards and modals are.
+        border = themed { cardStyle.elevation.border }
+        shadow = themed { cardStyle.elevation.shadow }
 
         alpha = 0f
 
@@ -362,8 +366,24 @@ class Dropdown(var trigger: Component) : ScrollableContainer() {
         lateinit var submenu: Dropdown
 
         val row = addButton {
-            trailingIcon = faSolidIcon(FAIcon.ChevronRight)
+            // Room on the right for the chevron, which is at the row's right edge rather than after its text.
+            padding = themed {
+                val size = buttonStyle[density]
+                Padding(
+                    left = size.horizontalPadding,
+                    right = (size.horizontalPadding.toPixels() + size.iconSize.toPixels() + size.iconSpacing.toPixels()).px,
+                )
+            }
             block()
+            this += Icon(FAIcon.ChevronRight).apply {
+                anchor = Anchor.CenterRight
+                origin = Anchor.CenterRight
+                // Into the room the padding keeps, so it's as far from the edge as the text is on the left.
+                x = themed { buttonStyle[density].let { (it.iconSize.toPixels() + it.iconSpacing.toPixels()).px } }
+                iconSize = themed { buttonStyle[density].iconSize }
+                // Tinted by the button, as its text is.
+                color = Colors.White
+            }
             onActionUp = {
                 if (submenu.isExpanded) submenu.hide() else openSubmenu(submenu)
             }

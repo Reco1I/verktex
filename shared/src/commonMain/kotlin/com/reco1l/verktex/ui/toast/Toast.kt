@@ -113,6 +113,9 @@ open class Toast : LinearContainer() {
         padding = themed { Padding(horizontal = gap.sm, vertical = 8f.dip) }
         background = Background.Color(themed { palette.surface })
         radius = themed { CornerRadius(radius.md) }
+        // Raised over the scene, as cards and modals are.
+        border = themed { cardStyle.elevation.border }
+        shadow = themed { cardStyle.elevation.shadow }
 
         +body
         +closeButton
