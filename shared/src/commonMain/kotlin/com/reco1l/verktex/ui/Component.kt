@@ -878,6 +878,17 @@ abstract class Component {
      */
     internal var proxy: Proxy? = null
 
+    /**
+     * Calculates the component's transformations now if they're invalid, e.g. to read its [localToSceneMatrix]
+     * before it's drawn.
+     */
+    protected fun validateTransformations() {
+        if (transformationsInvalid) {
+            transformationsInvalid = false
+            calculateTransformations()
+        }
+    }
+
     // Whether the proxy is drawing this component, the only time it draws while it has one.
     internal var isDrawingThroughProxy = false
 
@@ -886,10 +897,7 @@ abstract class Component {
      * rectangle. Anything drawn outside of the bounds is not considered.
      */
     open fun intersectsSceneRect(x: Float, y: Float, width: Float, height: Float): Boolean {
-        if (transformationsInvalid) {
-            transformationsInvalid = false
-            calculateTransformations()
-        }
+        validateTransformations()
 
         // The bounds of the transformed corners, computed from the matrix without transforming
         // each corner: every term of an affine transform reaches its extremes on its own.
