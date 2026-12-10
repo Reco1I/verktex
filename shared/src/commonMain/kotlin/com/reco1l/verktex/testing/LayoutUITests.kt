@@ -1,5 +1,6 @@
 package com.reco1l.verktex.testing
 
+import com.reco1l.verktex.ui.themed
 import com.reco1l.verktex.data.Colors
 import com.reco1l.verktex.math.toFixed
 import com.reco1l.verktex.data.Background
@@ -449,6 +450,7 @@ private fun UITestStage.scalingContainer() {
             }
 
             factorText = text {
+                color = themed { palette.accent }
                 anchor = Anchor.TopCenter
                 origin = Anchor.TopCenter
                 y = 140f.px
@@ -505,6 +507,7 @@ private fun UITestStage.blurBackground() {
             background = blur()
 
             text {
+                color = themed { palette.accent }
                 anchor = Anchor.Center
                 origin = Anchor.Center
                 text = if (index == 0) "Rounded" else "Square"
@@ -582,6 +585,7 @@ private fun UITestStage.scrollable() {
     }
 
     positionText = text {
+        color = themed { palette.accent }
         anchor = Anchor.TopRight
         origin = Anchor.TopRight
         y = 88f.dip
@@ -757,6 +761,7 @@ private class RecyclerRow : RecyclableComponent<Int>() {
         padding = Padding(12f.dip, 0f.dip)
 
         +label.apply {
+            color = themed { palette.accent }
             anchor = Anchor.CenterLeft
             origin = Anchor.CenterLeft
         }

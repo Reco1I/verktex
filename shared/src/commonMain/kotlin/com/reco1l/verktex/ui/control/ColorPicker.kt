@@ -190,6 +190,7 @@ open class ColorPicker(initialValue: Color4 = Color4.White) : Control<Color4>(in
             spacing = themed { gap.xs }
 
             +Text().apply {
+                color = themed { palette.accent }
                 width = fill()
                 alignment = Anchor.Center
                 fontSettings = themed { typography.caption }

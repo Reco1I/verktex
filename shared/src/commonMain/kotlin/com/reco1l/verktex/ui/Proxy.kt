@@ -86,11 +86,9 @@ class Proxy(target: Component? = null) : Component() {
             }
 
             alpha *= ancestor.alpha
-            if (ancestor.tintChildren) {
-                red *= ancestor.color.red
-                green *= ancestor.color.green
-                blue *= ancestor.color.blue
-            }
+            red *= ancestor.color.red
+            green *= ancestor.color.green
+            blue *= ancestor.color.blue
             ancestor = ancestor.parent
         }
 

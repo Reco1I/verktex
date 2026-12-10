@@ -1,5 +1,6 @@
 package com.reco1l.verktex.testing
 
+import com.reco1l.verktex.ui.themed
 import com.reco1l.verktex.Verktex
 import com.reco1l.verktex.data.Anchor
 import com.reco1l.verktex.data.Background
@@ -254,7 +255,7 @@ private fun UITestStage.dropdowns() {
                 text = "Open menu"
                 onActionUp = { menu.show() }
             }
-            outside = text { text = "Out of the menus" }
+            outside = text { this.color = themed { palette.accent }; text = "Out of the menus" }
         }
     }
 
@@ -446,6 +447,7 @@ private fun UITestStage.forms() {
         section("Submitted") {
             orientation = Orientation.Vertical
             result = text {
+                color = themed { palette.accent }
                 width = 400f.dip
                 padding = Padding(12f.dip)
                 radius = CornerRadius(8f.dip)
@@ -511,7 +513,7 @@ private fun UITestStage.dialogs() {
 
     column {
         section("Dialogs") {
-            text { text = "Open a dialog with the steps." }
+            text { color = themed { palette.accent }; text = "Open a dialog with the steps." }
         }
     }
 
@@ -569,7 +571,7 @@ private fun UITestStage.toasts() {
 
     column {
         section("Toasts") {
-            text { text = "Show toasts with the steps: one shows at a time, the others wait their turn." }
+            text { color = themed { palette.accent }; text = "Show toasts with the steps: one shows at a time, the others wait their turn." }
         }
     }
 

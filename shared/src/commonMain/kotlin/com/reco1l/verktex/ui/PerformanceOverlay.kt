@@ -35,6 +35,7 @@ class PerformanceOverlay : ClickableContainer() {
 
     // The one line summary shown while collapsed.
     private val summaryText = Text().apply {
+        color = themed { palette.accent }
         anchor = Anchor.BottomRight
         origin = Anchor.BottomRight
         padding = Padding(8f.dip, 4f.dip)
@@ -44,6 +45,7 @@ class PerformanceOverlay : ClickableContainer() {
     }
 
     private val fpsText = Text().apply {
+        color = themed { palette.accent }
         fontSize = 18f.dip
         fontWeight = Font.Weight.Bold
         anchor = Anchor.CenterLeft
@@ -191,6 +193,7 @@ class PerformanceOverlay : ClickableContainer() {
 
 
     private fun statValue() = Text().apply {
+        color = themed { palette.accent }
         fontSize = 13f.dip
     }
 

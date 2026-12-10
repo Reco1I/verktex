@@ -38,6 +38,7 @@ open class Toast : LinearContainer() {
     }
 
     private val messageText = Text().apply {
+        color = themed { palette.accent }
         width = fill()
         fontSettings = themed { typography.smallBody }
     }

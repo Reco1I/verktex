@@ -1,5 +1,6 @@
 package com.reco1l.verktex.testing
 
+import com.reco1l.verktex.ui.themed
 import com.reco1l.verktex.data.Colors
 import com.reco1l.verktex.Platform
 import com.reco1l.verktex.Verktex
@@ -55,7 +56,7 @@ internal fun UITestStage.audioTest() {
     column {
         section("Backend") {
             orientation = Orientation.Vertical
-            val info = text { }
+            val info = text { color = themed { palette.accent } }
             onEachFrame {
                 val driver = Verktex.audio
                 info.text = "${driver.backend.displayName}, output latency ${(driver.outputLatency * 1000).toFixed(1)} ms"
@@ -64,7 +65,7 @@ internal fun UITestStage.audioTest() {
 
         section("Position and spectrum") {
             orientation = Orientation.Vertical
-            val positionText = text { }
+            val positionText = text { color = themed { palette.accent } }
             val bars = mutableListOf<Box>()
             linearContainer {
                 spacing = 2f.dip

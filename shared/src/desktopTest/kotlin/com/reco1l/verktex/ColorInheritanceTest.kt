@@ -19,7 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * A component multiplies its RGB into its descendants unless it opts out, alpha is always inherited.
+ * A component multiplies its RGB and its alpha into its descendants.
  */
 class ColorInheritanceTest {
 
@@ -55,7 +55,7 @@ class ColorInheritanceTest {
     }
 
     @Test
-    fun tintChildrenMultipliesRgb() {
+    fun tintMultipliesRgb() {
         val renderer = FakeRenderer()
         renderer.pushTint(Color3(0.5f, 0.5f, 1f))
 
@@ -119,7 +119,6 @@ class ColorInheritanceTest {
     @Test
     fun tintingLeafDrawsItsOwnColourOnce() {
         val leaf = ProbeBox().apply {
-            tintChildren = true
             color = Color3(0.5f, 0.5f, 1f)
             alpha = 1f
         }
@@ -133,7 +132,6 @@ class ColorInheritanceTest {
     @Test
     fun tintingContainerDoesNotTintItself() {
         val container = ProbeContainer().apply {
-            tintChildren = true
             color = Color3(0.5f, 0.5f, 1f)
             alpha = 1f
         }
@@ -144,25 +142,34 @@ class ColorInheritanceTest {
     }
 
     @Test
-    fun untintedContainerLeavesChildUntinted() {
+    fun nestedColorsMultiply() {
         val child = ProbeBox()
-        val container = Container().apply {
-            tintChildren = false
-            color = Color3(0.5f, 0.5f, 1f)
-            alpha = 1f
-        }
+        val inner = Container().apply { color = Color3(0.5f, 1f, 1f) }
+        val outer = Container().apply { color = Color3(1f, 0.5f, 1f) }
+        inner += child
+        outer += inner
+
+        drawn(outer)
+
+        assertEquals(Color4(0.5f, 0.5f, 1f, 1f), child.seen)
+    }
+
+    @Test
+    fun explicitChildColorIsStillTinted() {
+        val child = ProbeBox().apply { color = Color3(0.5f, 0.5f, 0.5f) }
+        val container = Container().apply { color = Color3(0.5f, 1f, 1f) }
         container += child
 
         drawn(container)
 
-        assertEquals(Color4.White, child.seen)
+        // Drawn in its own color times the container's: the probe records only what the renderer adds.
+        assertEquals(Color4(0.5f, 1f, 1f, 1f), child.seen)
     }
 
     @Test
     fun tintDoesNotLeakPastTheContainer() {
         val renderer = FakeRenderer()
         val container = Container().apply {
-            tintChildren = true
             color = Color3(0.5f, 0.5f, 1f)
             alpha = 1f
         }
@@ -178,7 +185,6 @@ class ColorInheritanceTest {
         val renderer = FakeRenderer()
         val child = ProbeBox()
         val container = Container().apply {
-            tintChildren = true
             color = Color3(0.5f, 0.5f, 1f)
             alpha = 1f
         }

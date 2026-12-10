@@ -47,6 +47,7 @@ abstract class FormControl<V : Any, C : Control<V>>(initialValue: V) : LinearCon
      * The text that is displayed as the label of the control.
      */
     val labelText = Text().apply {
+        color = themed { palette.accent }
         // Takes what the header's row leaves, wrapping when it's short, and pushes what follows to
         // the right. Stretched to its height, so it's centered next to the reset button.
         width = fill()

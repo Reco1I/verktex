@@ -136,6 +136,11 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   one never changes the other (`colorTo`/`fadeTo`). Colors with an opacity of their own (backgrounds,
   borders, shadows, vertex colors) are `Color4`s; `Color3.alpha(a)` gives one and `Color4.rgb` takes
   it back. The default palette is `Colors`, and `rgb()`/`oklch()` give `Color3`s.
+- A component's color and alpha always multiply into its whole subtree, as osu!framework's `Colour` does: white is
+  neutral, so content that should take a parent's color is left white (a button's text and icon), and a `colorTo` on
+  a container tints everything in it (the game dims hit objects that way). A container's own background and border
+  are tinted by its ancestors only. `Text` and `Icon` are white by default too: text in the theme's color sets it
+  (`color = themed { palette.accent }`).
 - Textures and shader outputs are premultiplied, see `docs/plans/texture-blending.md`.
 - Textures are kept in `TextureStore`s (`Textures.store(name)`, `Textures.default` when none is given), each
   with atlases of its own, so a store is unloaded at once by releasing them (`unloadAll()`); sounds likewise

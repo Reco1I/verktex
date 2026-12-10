@@ -21,6 +21,7 @@ open class PromptDialog<T : TextInput>(val input: T) : Dialog<LinearContainer>(
 ) {
 
     private val messageText = Text().apply {
+        color = themed { palette.accent }
         width = fill()
         alignment = Anchor.TopCenter
         isVisible = false

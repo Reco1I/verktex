@@ -331,6 +331,7 @@ class UITestScene(
                     spacing = 4f.dip
 
                     titleText = text {
+                        color = themed { palette.accent }
                         width = fill()
                         height = fill()
                         alignment = Anchor.CenterLeft
@@ -463,11 +464,13 @@ class UITestScene(
                             isVisible = false
 
                             icon {
+                                color = themed { palette.accent }
                                 iconCode = FAIcon.ArrowPointer
                                 anchor = Anchor.CenterLeft
                                 origin = Anchor.CenterLeft
                             }
                             text {
+                                color = themed { palette.accent }
                                 anchor = Anchor.CenterLeft
                                 origin = Anchor.CenterLeft
                                 text = "Emulating input, yours is ignored"
@@ -833,6 +836,7 @@ class UITestScene(
                     }
                     +checkbox
                     text {
+                        color = themed { palette.accent }
                         text = step.name
                         anchor = Anchor.CenterLeft
                         origin = Anchor.CenterLeft
@@ -848,6 +852,7 @@ class UITestScene(
                     spacing = 2f.dip
 
                     val label = text {
+                        color = themed { palette.accent }
                         width = fill()
                         fontSettings = flatTheme.typography.smallBody
                         text = "${step.name}: ${step.formattedValue}"
@@ -875,6 +880,7 @@ class UITestScene(
                     spacing = 4f.dip
 
                     text {
+                        color = themed { palette.accent }
                         width = fill()
                         fontSettings = flatTheme.typography.smallBody
                         text = step.name
@@ -929,6 +935,7 @@ class UITestScene(
                         }
                     }
                     text {
+                        color = themed { palette.accent }
                         text = step.name
                         anchor = Anchor.CenterLeft
                         origin = Anchor.CenterLeft

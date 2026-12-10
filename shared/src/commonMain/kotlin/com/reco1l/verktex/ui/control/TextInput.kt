@@ -45,12 +45,14 @@ inline fun Container.textInput(builder: TextInput.() -> Unit): TextInput {
 open class TextInput(initialValue: String = "") : Control<String>(initialValue), IFocusable {
 
     private val leadingIconComponent = Icon().apply {
+        color = themed { palette.accent }
         anchor = Anchor.CenterLeft
         origin = Anchor.CenterLeft
         isVisible = false
     }
 
     private val trailingIconComponent = Icon().apply {
+        color = themed { palette.accent }
         anchor = Anchor.CenterLeft
         origin = Anchor.CenterLeft
         isVisible = false
@@ -69,6 +71,7 @@ open class TextInput(initialValue: String = "") : Control<String>(initialValue),
     }
 
     private val placeholderText = Text().apply {
+        color = themed { palette.accent }
         anchor = Anchor.CenterLeft
         origin = Anchor.CenterLeft
         wrapText = false
@@ -76,6 +79,7 @@ open class TextInput(initialValue: String = "") : Control<String>(initialValue),
     }
 
     private val textComponent = Text().apply {
+        color = themed { palette.accent }
         anchor = Anchor.CenterLeft
         origin = Anchor.CenterLeft
         wrapText = false

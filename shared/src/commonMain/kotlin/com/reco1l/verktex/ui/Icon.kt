@@ -15,6 +15,9 @@ fun Container.icon(builder: Icon.() -> Unit) = Icon().apply(builder).also { +it 
 
 /**
  * A UI component that displays an icon from a font family, such as Font Awesome.
+ *
+ * It's white by default, as [com.reco1l.verktex.ui.text.Text] is: set its color for the theme's,
+ * e.g. `color = themed { palette.accent }`.
  */
 open class Icon(iconCode: Int = FAIcon.Question) : Canvas() {
 
@@ -62,7 +65,6 @@ open class Icon(iconCode: Int = FAIcon.Question) : Canvas() {
     init {
         width = wrap()
         height = wrap()
-        color = themed { palette.accent }
     }
 
 

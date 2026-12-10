@@ -35,6 +35,10 @@ inline fun Container.text(builder: Text.() -> Unit): Text {
  * auto-scrolling capabilities.
  *
  * This class also allows to add leading and trailing icons to the text.
+ *
+ * It's white by default, as every component, so it takes the color of the containers it's in (see
+ * `Component.color`): text that should be in the theme's color sets it, e.g.
+ * `color = themed { palette.accent }`.
  */
 open class Text : Canvas() {
 
@@ -70,11 +74,6 @@ open class Text : Canvas() {
 
     // The text as set when it's localized, which the spanned text is resolved from.
     private var localizedText: Localized? = null
-
-
-    init {
-        color = themed { palette.accent }
-    }
 
 
     private fun setPlainText(value: String) {

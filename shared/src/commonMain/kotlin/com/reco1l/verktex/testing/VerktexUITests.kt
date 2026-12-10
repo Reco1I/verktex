@@ -162,7 +162,7 @@ object VerktexUITests : UITestSuite("Verktex") {
                 card {
                     width = 400f.dip
                     title = "Card"
-                    content { text { text = "The content of a card." } }
+                    content { text { color = themed { palette.accent }; text = "The content of a card." } }
                 }
                 card {
                     width = 400f.dip
@@ -170,7 +170,7 @@ object VerktexUITests : UITestSuite("Verktex") {
                     isCollapsible = true
                     onExpandStatusChange = { log("Expanded: $it") }
                     content {
-                        text { text = "Tap the title to collapse it." }
+                        text { color = themed { palette.accent }; text = "Tap the title to collapse it." }
                         textButton { text = "A button" }
                     }
                 }
@@ -254,7 +254,7 @@ object VerktexUITests : UITestSuite("Verktex") {
                 }
                 triangle { width = 90f.dip; height = 90f.dip; x = 90f.dip; y = 40f.dip; color = Colors.Yellow400 }
                 box { width = 60f.dip; height = 60f.dip; x = (-20f).dip; y = 60f.dip; color = Colors.Green400 }
-                text { text = "Clipped text that overflows"; x = 8f.dip; y = 8f.dip }
+                text { color = themed { palette.accent }; text = "Clipped text that overflows"; x = 8f.dip; y = 8f.dip }
             }
 
             fun Container.clipped(builder: Container.() -> Unit) = container {
@@ -509,7 +509,7 @@ object VerktexUITests : UITestSuite("Verktex") {
                         origin = Anchor.Center
                         spacing = 8f.dip
 
-                        text { text = "Scene $level" }
+                        text { color = themed { palette.accent }; text = "Scene $level" }
                         textButton {
                             text = "Push"
                             onActionUp = { com.reco1l.verktex.Verktex.pushScene(sceneAt(++depth)) }

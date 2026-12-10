@@ -29,6 +29,7 @@ open class Card : LinearContainer() {
         set(value) {
             field = value
             titleText.text = value ?: ""
+            updateTitleBar()
         }
 
     /**
@@ -44,15 +45,10 @@ open class Card : LinearContainer() {
             if (field == value) return
             field = value
 
-            // No animation for now, just hide the title bar if the card is not collapsible.
-            if (value) {
-                titleBar.height = themed { controlStyle.minimumHeight }
-                titleBar.isVisible = true
-            } else {
-                titleBar.height = 0f.px
-                titleBar.isVisible = false
+            if (!value) {
                 isExpanded = true
             }
+            updateTitleBar()
             animateExpansion()
         }
 
@@ -94,6 +90,7 @@ open class Card : LinearContainer() {
     }
 
     private val titleText = Text().apply {
+        color = themed { palette.accent }
         anchor = Anchor.CenterLeft
         origin = Anchor.CenterLeft
 
@@ -101,6 +98,7 @@ open class Card : LinearContainer() {
     }
 
     private val chevron = Icon(FAIcon.ChevronDown).apply {
+        color = themed { palette.accent }
         anchor = Anchor.CenterRight
         origin = Anchor.CenterRight
         rotationOrigin = Anchor.Center
@@ -131,6 +129,8 @@ open class Card : LinearContainer() {
         titleBar += titleText
         titleBar += chevron
 
+        updateTitleBar()
+
         // Divider
         titleBar += Box().apply {
             width = fill()
@@ -139,6 +139,20 @@ open class Card : LinearContainer() {
             origin = Anchor.BottomCenter
             color = themed { palette.divider }
         }
+    }
+
+
+    /**
+     * Shows the title bar when the card has a title or can be collapsed, and the chevron only when it
+     * can be collapsed.
+     */
+    private fun updateTitleBar() {
+        val isShown = isCollapsible || !title.isNullOrEmpty()
+
+        // No animation for now.
+        titleBar.height = if (isShown) themed { controlStyle.minimumHeight } else 0f.px
+        titleBar.isVisible = isShown
+        chevron.isVisible = isCollapsible
     }
 
 

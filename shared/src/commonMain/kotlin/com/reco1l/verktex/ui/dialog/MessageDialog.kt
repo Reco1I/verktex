@@ -11,6 +11,7 @@ import com.reco1l.verktex.ui.themed
  */
 open class MessageDialog : Dialog<Text>(
     innerContent = Text().apply {
+        color = themed { palette.accent }
         width = fill()
         alignment = Anchor.TopCenter
         padding = themed { Padding(gap.lg) }

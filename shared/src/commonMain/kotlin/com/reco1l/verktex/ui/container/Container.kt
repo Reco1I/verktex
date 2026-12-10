@@ -271,7 +271,7 @@ open class Container : Component(), MutableIterable<Component> {
     override fun onDraw(renderer: Renderer) {
         val clip = renderer.clipBounds
 
-        if (tintChildren) renderer.pushTint(color)
+        renderer.pushTint(color)
 
         for (index in firstDrawnChildIndex() until children.size) {
             val child = children[index]
@@ -283,7 +283,7 @@ open class Container : Component(), MutableIterable<Component> {
             onDrawChild(renderer, child)
         }
 
-        if (tintChildren) renderer.popTint()
+        renderer.popTint()
     }
 
     //endregion

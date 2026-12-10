@@ -24,6 +24,7 @@ open class FormSeekBar(initialValue: Float = 0f) : FormControl<Float, SeekBar>(i
         get() = abs(value - defaultValue) < 1e-6f
 
     override val valueText = Text().apply {
+        color = themed { palette.accent }
         anchor = Anchor.CenterRight
         origin = Anchor.CenterRight
         text = initialValue.toString()

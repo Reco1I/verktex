@@ -492,15 +492,12 @@ abstract class Component {
     /**
      * The color of the component, without an alpha: its opacity is [alpha], so changing one never
      * changes the other.
+     *
+     * It's multiplied into everything its descendants draw, as the alpha is, so white leaves them as
+     * they are: coloring or fading the color of a container tints its whole subtree. A container's own
+     * background and border aren't tinted by its own color, only by its ancestors'.
      */
     var color: Color3 by themeable(Colors.White)
-
-    /**
-     * When true, this component's RGB is multiplied into its descendants' colours (the alpha always is).
-     * The component's own content, background and border are never tinted by its own RGB. Only
-     * containers have descendants, so it has no effect on other components. Default true.
-     */
-    var tintChildren: Boolean = true
 
     /**
      * The opacity of the component, from 0 to 1, multiplied into everything it and its children

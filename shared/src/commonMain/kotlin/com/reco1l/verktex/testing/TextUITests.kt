@@ -1,5 +1,6 @@
 package com.reco1l.verktex.testing
 
+import com.reco1l.verktex.ui.themed
 import com.reco1l.verktex.BuiltIn
 import com.reco1l.verktex.Verktex
 import com.reco1l.verktex.data.Color3
@@ -45,19 +46,19 @@ private fun UITestStage.typography() {
 
         section("Typography") {
             orientation = Orientation.Vertical
-            text { text = "Heading 1"; fontSettings = typography.h1 }
-            text { text = "Heading 2"; fontSettings = typography.h2 }
-            text { text = "Heading 3"; fontSettings = typography.h3 }
-            text { text = "Body text"; fontSettings = typography.body }
-            text { text = "Small body text"; fontSettings = typography.smallBody }
-            text { text = "Caption"; fontSettings = typography.caption }
+            text { color = themed { palette.accent }; text = "Heading 1"; fontSettings = typography.h1 }
+            text { color = themed { palette.accent }; text = "Heading 2"; fontSettings = typography.h2 }
+            text { color = themed { palette.accent }; text = "Heading 3"; fontSettings = typography.h3 }
+            text { color = themed { palette.accent }; text = "Body text"; fontSettings = typography.body }
+            text { color = themed { palette.accent }; text = "Small body text"; fontSettings = typography.smallBody }
+            text { color = themed { palette.accent }; text = "Caption"; fontSettings = typography.caption }
         }
 
         section("Icons") {
-            text { text = "Leading"; leadingIcon = faSolidIcon(FAIcon.Star) }
-            text { text = "Trailing"; trailingIcon = faSolidIcon(FAIcon.Heart) }
-            icon { iconCode = FAIcon.Gear }
-            icon { iconCode = FAIcon.Music }
+            text { color = themed { palette.accent }; text = "Leading"; leadingIcon = faSolidIcon(FAIcon.Star) }
+            text { color = themed { palette.accent }; text = "Trailing"; trailingIcon = faSolidIcon(FAIcon.Heart) }
+            icon { color = themed { palette.accent }; iconCode = FAIcon.Gear }
+            icon { color = themed { palette.accent }; iconCode = FAIcon.Music }
         }
 
         // Icons of different widths: with fixed width icons, the texts after them line up.
@@ -65,6 +66,7 @@ private fun UITestStage.typography() {
             orientation = Orientation.Vertical
             listOf(FAIcon.Gears to "Gears", FAIcon.User to "User", FAIcon.Book to "Book", FAIcon.ScrewdriverWrench to "Screwdriver wrench").forEach { (icon, name) ->
                 fixedWidthIcons += text {
+                    color = themed { palette.accent }
                     text = name
                     leadingIcon = faSolidIcon(icon)
                     iconSpacing = 8f.dip
@@ -75,6 +77,7 @@ private fun UITestStage.typography() {
         section("Wrapping") {
             orientation = Orientation.Vertical
             paragraph = text {
+                color = themed { palette.accent }
                 text = "A long paragraph that should wrap inside a fixed width, breaking between words. " +
                     "Change the width and the lines it may take with the steps."
             }
@@ -166,6 +169,7 @@ private fun UITestStage.variableFonts() {
                     text { text = name; color = Colors.White; alpha = 0.6f }
                     for (weight in 100..900 step 100) {
                         text {
+                            color = themed { palette.accent }
                             text = "Weight $weight"
                             fontFamily = family
                             fontWeight = Font.Weight(weight)
@@ -189,6 +193,7 @@ private fun UITestStage.variableFonts() {
                         Triple("Bold italic", Font.Weight.Bold, Font.Style.Italic),
                     )) {
                         text {
+                            color = themed { palette.accent }
                             text = label
                             fontFamily = family
                             fontWeight = weight
@@ -201,6 +206,7 @@ private fun UITestStage.variableFonts() {
 
         section("Any weight") {
             sample = text {
+                color = themed { palette.accent }
                 text = "The quick brown fox"
                 fontSize = 24f.dip
             }
@@ -223,6 +229,7 @@ private fun UITestStage.spannedText() {
         section("Styles") {
             orientation = Orientation.Vertical
             text {
+                color = themed { palette.accent }
                 spans {
                     +"Plain, "
                     color(Colors.Red400) { +"colored, " }
@@ -240,6 +247,7 @@ private fun UITestStage.spannedText() {
         section("Icons") {
             orientation = Orientation.Vertical
             text {
+                color = themed { palette.accent }
                 spans {
                     icon(FAIcon.Star)
                     space(6f.dip)
@@ -247,6 +255,7 @@ private fun UITestStage.spannedText() {
                 }
             }
             text {
+                color = themed { palette.accent }
                 spans {
                     +"Icons "
                     color(Colors.Red400) { icon(FAIcon.Heart) }
@@ -256,6 +265,7 @@ private fun UITestStage.spannedText() {
                 }
             }
             text {
+                color = themed { palette.accent }
                 spans {
                     size(32f.dip) { icon(FAIcon.CircleInfo) }
                     space(12f.dip)
@@ -263,6 +273,7 @@ private fun UITestStage.spannedText() {
                 }
             }
             text {
+                color = themed { palette.accent }
                 text = "Leading and trailing icons"
                 leadingIcon = faSolidIcon(FAIcon.ArrowLeft)
                 trailingIcon = faSolidIcon(FAIcon.ArrowRight)
@@ -272,6 +283,7 @@ private fun UITestStage.spannedText() {
 
         section("Mixed sizes share a baseline") {
             text {
+                color = themed { palette.accent }
                 spans {
                     size(32f.dip) { bold { +"128" } }
                     size(14f.dip) { color(Color4(1f, 1f, 1f, 0.6f)) { +" ms" } }
@@ -282,6 +294,7 @@ private fun UITestStage.spannedText() {
         section("Wrapping across spans") {
             orientation = Orientation.Vertical
             text {
+                color = themed { palette.accent }
                 width = 300f.dip
                 spans {
                     +"A paragraph with "
@@ -296,6 +309,7 @@ private fun UITestStage.spannedText() {
                 }
             }
             text {
+                color = themed { palette.accent }
                 width = 300f.dip
                 maxLines = 2
                 spans {
