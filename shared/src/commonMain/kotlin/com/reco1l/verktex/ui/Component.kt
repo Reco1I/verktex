@@ -1206,11 +1206,20 @@ abstract class Component {
     }
 
     /**
-     * Whether the given point in scene (window) space is inside this component's bounds.
+     * Whether the given point in scene (window) space is inside this component, as [containsLocalPoint] tells.
      */
     fun containsScenePoint(x: Float, y: Float): Boolean {
         val local = toLocalSpaceFromScene(x, y)
-        return local.x >= 0f && local.y >= 0f && local.x <= bounds.width && local.y <= bounds.height
+        return containsLocalPoint(local.x, local.y)
+    }
+
+    /**
+     * Whether the given point in local space is inside this component: within its bounds by default. A component of
+     * another shape narrows it to its shape, so presses and hover around it reach what's below, e.g. a component whose
+     * bounds overlap a neighbour's.
+     */
+    open fun containsLocalPoint(x: Float, y: Float): Boolean {
+        return x >= 0f && y >= 0f && x <= bounds.width && y <= bounds.height
     }
 
     //endregion
