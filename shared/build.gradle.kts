@@ -147,8 +147,9 @@ kotlin {
                 // The native library of the Vulkan backend and the SPIR-V of the built-in shaders.
                 implementation(project(":desktop-natives"))
 
-                // lwjgl-freetype rasterises fonts, variable ones on their axes; lwjgl-stb decodes and encodes images.
-                for (module in listOf("lwjgl", "lwjgl-glfw", "lwjgl-opengl", "lwjgl-stb", "lwjgl-freetype")) {
+                // lwjgl-freetype rasterises fonts, variable ones on their axes; lwjgl-stb decodes and encodes images;
+                // lwjgl-tinyfd opens the system's file dialogs.
+                for (module in listOf("lwjgl", "lwjgl-glfw", "lwjgl-opengl", "lwjgl-stb", "lwjgl-freetype", "lwjgl-tinyfd")) {
                     implementation("org.lwjgl:$module")
                     for (natives in lwjglNatives) {
                         runtimeOnly("org.lwjgl:$module::$natives")

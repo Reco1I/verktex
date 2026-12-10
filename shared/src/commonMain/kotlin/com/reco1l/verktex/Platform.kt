@@ -178,11 +178,12 @@ expect object Platform {
     fun copyToClipboard(text: String, label: String = "")
 
     /**
-     * Lets the user pick files of [mimeType] (e.g. `application/octet-stream`), and calls [onPicked]
-     * with copies of them in the cache, on a background thread, which it may delete. Nothing is picked
-     * if the user cancels. Does nothing unless [canPickFiles].
+     * Lets the user pick files of [filter] in the platform's own picker, and calls [onPicked] with
+     * copies of them in the cache, each keeping its file name in a folder of its own, on a background
+     * thread; it may delete them. Nothing is picked if the user cancels. Does nothing unless
+     * [canPickFiles].
      */
-    fun pickFiles(mimeType: String, onPicked: (List<Path>) -> Unit)
+    fun pickFiles(filter: FileFilter, onPicked: (List<Path>) -> Unit)
 
     /**
      * Creates a decoder for the video file at [path], or null where videos can't be played.

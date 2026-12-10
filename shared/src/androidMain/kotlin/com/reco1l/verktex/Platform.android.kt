@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
@@ -13,6 +14,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.WindowManager
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.getSystemService
 import com.reco1l.verktex.android.AndroidGameHost
@@ -191,18 +193,31 @@ actual object Platform {
         context.getSystemService<ClipboardManager>()?.setPrimaryClip(ClipData.newPlainText(label, text))
     }
 
-    actual fun pickFiles(mimeType: String, onPicked: (List<Path>) -> Unit) {
+    actual fun pickFiles(filter: FileFilter, onPicked: (List<Path>) -> Unit) {
         val activity = activity ?: return
+
+        // Most extensions (e.g. .osz) have no registered type: every file is offered, the picked ones checked.
+        val mimeTypes = if (filter.extensions.isNotEmpty() || filter.mimeTypes.isEmpty()) arrayOf("*/*") else filter.mimeTypes.toTypedArray()
 
         runOnMainThread {
             // Registered when needed, since the engine's scenes aren't tied to the activity's lifecycle.
-            val launcher = activity.activityResultRegistry.register("verktex.pickFiles", ActivityResultContracts.GetMultipleContents()) { uris ->
+            var launcher: ActivityResultLauncher<Array<String>>? = null
+            launcher = activity.activityResultRegistry.register("verktex.pickFiles", ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+                launcher?.unregister()
                 if (uris.isEmpty()) return@register
 
                 Thread({
-                    val files = uris.mapNotNull { uri ->
+                    val folder = File(activity.cacheDir, "picked/${System.nanoTime()}")
+
+                    val files = uris.mapIndexedNotNull { i, uri ->
                         try {
-                            val file = File.createTempFile("picked", null, activity.cacheDir)
+                            val name = FileFilter.safeName(displayName(activity, uri), "picked-$i")
+                            if (!filter.accepts(name)) {
+                                Logger.w("Platform", "Skipping the picked file $name, not one of ${filter.extensions}")
+                                return@mapIndexedNotNull null
+                            }
+
+                            val file = File(File(folder, "$i").apply { mkdirs() }, name)
                             activity.contentResolver.openInputStream(uri)!!.use { input ->
                                 file.outputStream().use { input.copyTo(it) }
                             }
@@ -212,11 +227,23 @@ actual object Platform {
                             null
                         }
                     }
-                    onPicked(files)
+                    if (files.isNotEmpty()) {
+                        onPicked(files)
+                    }
                 }, "pickFiles").start()
             }
-            launcher.launch(mimeType)
+            launcher.launch(mimeTypes)
         }
+    }
+
+    // The name the provider shows for [uri], null if it doesn't tell.
+    private fun displayName(context: Context, uri: Uri): String? = try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    } catch (e: Exception) {
+        Logger.e("Platform", "Couldn't query the name of $uri", e)
+        null
     }
 
     actual fun createVideoDecoder(path: String): VideoDecoder? {

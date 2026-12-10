@@ -1,6 +1,7 @@
 package com.reco1l.verktex
 
 import com.reco1l.verktex.audio.AudioBackend
+import com.reco1l.verktex.desktop.DesktopFilePicker
 import com.reco1l.verktex.desktop.DesktopProvider
 import com.reco1l.verktex.desktop.video.FFmpeg
 import com.reco1l.verktex.desktop.video.FFmpegVideoDecoder
@@ -144,7 +145,7 @@ actual object Platform {
     actual val canPickFiles: Boolean
         get() {
             attached
-            return false
+            return true
         }
 
     // Logged, a failed task doesn't end the application.
@@ -209,8 +210,8 @@ actual object Platform {
         attached
     }
 
-    actual fun pickFiles(mimeType: String, onPicked: (List<Path>) -> Unit) {
-        attached
+    actual fun pickFiles(filter: FileFilter, onPicked: (List<Path>) -> Unit) {
+        DesktopFilePicker.pick(filter, fileSystem, attached.storage.cacheDirectory, onPicked)
     }
 
     actual fun createVideoDecoder(path: String): VideoDecoder? {

@@ -32,8 +32,9 @@ The engine reads files synchronously, which a page can't do from the browser's s
   (`WebAssets`). An application's build writes both, see `webApp/build.gradle.kts`.
 - `Platform.fileSystem` is in memory (Okio's `FakeFileSystem`): `/data` and `/cache`, lost when the
   page is closed. There is no external storage nor downloads folder.
-- `Platform.pickFiles` copies the files the user picks into `/cache/picked`, and so are the files dropped
-  on the page, given to `WebGameHost.onFilesDropped`.
+- `Platform.pickFiles` offers the `FileFilter`'s extensions and types to the page's file input, and copies the
+  files the user picks into a folder of their own under `/cache/picked`, and so are the files dropped on the page,
+  given to `WebGameHost.onFilesDropped`.
 - Okio's `openZip`, `gzip` and `inflate` need zlib, which isn't there: `io/Compression.kt` has them
   everywhere (`openZipArchive`, `gunzipped`, `gzipped`, `inflatedRaw`), decoded in common code on the
   web (`io/compression/`), whole entries at once. Gzip is written uncompressed there (stored blocks).

@@ -160,9 +160,11 @@ actual object Platform {
     actual fun copyToClipboard(text: String, label: String) = writeClipboard(text)
 
     // The files are copied into the cache, which lives in memory.
-    actual fun pickFiles(mimeType: String, onPicked: (List<Path>) -> Unit) {
-        val accept = if (mimeType == "application/octet-stream" || mimeType == "*/*") "" else mimeType
-        pickFilesJs(accept) { names, contents -> copyPicked(names, contents).takeIf { it.isNotEmpty() }?.let(onPicked) }
+    actual fun pickFiles(filter: FileFilter, onPicked: (List<Path>) -> Unit) {
+        val accept = (filter.extensions.map { ".$it" } + filter.mimeTypes).joinToString(",")
+        pickFilesJs(accept) { names, contents ->
+            copyPicked(names, contents).filter { filter.accepts(it.name) }.takeIf { it.isNotEmpty() }?.let(onPicked)
+        }
     }
 
     /**
@@ -173,12 +175,15 @@ actual object Platform {
         installFileDropJs { names, contents -> copyPicked(names, contents).takeIf { it.isNotEmpty() }?.let(onDropped) }
     }
 
+    // Each pick in a folder of its own, so files of the same name don't replace each other.
+    private var pickCount = 0
+
     private fun copyPicked(names: JsStringArray, contents: JsBufferArray): List<Path> {
-        val folder = attached.storage.cacheDirectory / "picked"
+        val folder = attached.storage.cacheDirectory / "picked" / "${pickCount++}"
         val paths = ArrayList<Path>(names.length)
         fileSystem.createDirectories(folder)
         for (i in 0 until names.length) {
-            val path = folder / names[i].toString().replace('/', '_')
+            val path = folder / FileFilter.safeName(names[i].toString(), "picked-$i")
             fileSystem.write(path) { write(Uint8Array(contents[i]).toByteArray()) }
             paths += path
         }
