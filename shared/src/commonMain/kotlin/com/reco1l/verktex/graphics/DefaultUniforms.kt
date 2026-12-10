@@ -46,6 +46,10 @@ class DefaultUniforms {
                 set(ShaderClip.TRANSLATION, ShaderClip.NONE.translation)
                 set(ShaderClip.RECT, ShaderClip.NONE.rect)
                 set(ShaderClip.RADII, ShaderClip.NONE.radii)
+                set(ShaderClip.FADE_TRANSFORM, ShaderClip.NONE.fadeTransform)
+                set(ShaderClip.FADE_TRANSLATION, ShaderClip.NONE.fadeTranslation)
+                set(ShaderClip.FADE_RECT, ShaderClip.NONE.fadeRect)
+                set(ShaderClip.FADE_EDGES, ShaderClip.NONE.fadeEdges)
             }
         }
 

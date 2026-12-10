@@ -120,6 +120,7 @@ class VulkanBackendTest {
 
         assertEquals(0f, unclipped.getFloat(offsetOf(ShaderClip.TRANSLATION) + 12), 0f)
         assertEquals(1f, unclipped.getFloat(offsetOf(ShaderClip.TRANSFORM)), 0f)
+        assertEquals(0f, unclipped.getFloat(offsetOf(ShaderClip.FADE_TRANSLATION) + 12), 0f)
 
         // The fragment blocks stay within the 256 bytes of a stage.
         assertTrue(stage.uniformBlockSize <= 256)

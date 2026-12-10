@@ -305,6 +305,41 @@ class RendererCommandsTest {
     }
 
     @Test
+    fun clipsInsideAFadeKeepIt() {
+        val renderer = RecordingRenderer()
+        val fade = Vec4(0f, 16f, 0f, 24f)
+
+        renderer.begin()
+        renderer.pushClip(0f, 0f, 100f, 200f, Vec4.Zero, fade)
+        val faded = renderer.currentClip!!
+
+        renderer.pushMatrix(Mat2(tx = 10f, ty = 30f))
+        renderer.pushClip(0f, 0f, 50f, 20f, Vec4(4f, 4f, 4f, 4f))
+        val inner = renderer.currentClip!!
+        renderer.popClip()
+        renderer.popMatrix()
+        renderer.popClip()
+
+        renderer.pushClip(0f, 0f, 50f, 20f, Vec4.Zero)
+        val unfaded = renderer.currentClip!!
+        renderer.popClip()
+        renderer.end()
+
+        assertTrue(faded.isFaded)
+        assertEquals(fade, faded.fadeEdges)
+        assertEquals(Vec4(0f, 0f, 100f, 200f), faded.fadeRect)
+
+        // The inner clip has its own rectangle and space, and the fade of the outer one.
+        assertTrue(inner.isFaded)
+        assertEquals(Vec4(0f, 0f, 50f, 20f), inner.rect)
+        assertEquals(faded.fadeRect, inner.fadeRect)
+        assertEquals(faded.fadeTranslation, inner.fadeTranslation)
+        assertEquals(fade, inner.fadeEdges)
+
+        assertFalse(unfaded.isFaded)
+    }
+
+    @Test
     fun clipsWithEqualValuesDontMerge() {
         val renderer = RecordingRenderer()
         val radii = Vec4(4f, 4f, 4f, 4f)

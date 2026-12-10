@@ -196,6 +196,13 @@ open class ScrollableContainer : Container() {
     var showVerticalIndicator = true
 
 
+    /**
+     * How far from an edge the content fades out where more of it is scrolled past that edge, 0 for no
+     * fade. Each edge fades in as the content scrolls away from it, so content at its start or end
+     * isn't faded. A fade clips the content, see [clippingFade].
+     */
+    var fadingEdge: Dimension.Fixed = 0f.dip
+
     //endregion
 
     //region Dimension properties
@@ -513,6 +520,23 @@ open class ScrollableContainer : Container() {
                 color = Color4.White.alpha(indicatorXAlpha)
             )
         }
+    }
+
+    override fun clippingFade(): Vec4 {
+        val length = fadingEdge.toPixels()
+        if (length <= 0f) {
+            return Vec4.Zero
+        }
+
+        // The content beyond each edge, so the fade grows as the content scrolls past it.
+        fun fade(beyond: Float) = beyond.coerceIn(0f, length)
+
+        return Vec4(
+            x = if (scrollAxes.isHorizontal) fade(scrollX) else 0f,
+            y = if (scrollAxes.isVertical) fade(scrollY) else 0f,
+            z = if (scrollAxes.isHorizontal) fade(maxScrollX - scrollX) else 0f,
+            w = if (scrollAxes.isVertical) fade(maxScrollY - scrollY) else 0f
+        )
     }
 
     /**

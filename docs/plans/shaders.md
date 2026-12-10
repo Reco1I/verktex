@@ -73,6 +73,13 @@ When the component has a corner radius, or a rotation or a skew, the shaders cli
   antialiased over a pixel. It takes no derivatives, so shaders that don't otherwise use them don't
   need their extension on OpenGL ES 2.
 
+A clip can also fade its content out towards its edges (`pushClip`'s `fadeEdges`: the distance from
+the left, top, right and bottom edges), eased with a smoothstep. A component fades through
+`Component.clippingFade` (which clips even with `ClipMode.Disabled`), and `ScrollableContainer`'s
+`fadingEdge` fades the edges the content is scrolled past, growing as it scrolls away from them. The
+fade has its own space and rectangle (`uClipFade*`), and clips pushed inside a faded one keep its
+fade, so rounded children of a faded list still fade with it. Only the innermost fade is applied.
+
 Every built-in fragment shader except `blur.frag` multiplies its output by `clipCoverage()`, and
 those that import it use `highp` floats: the clip works in pixels of the screen, which `mediump`
 can't hold precisely. On OpenGL ES 2 `gl_FragCoord` itself is `mediump`, so clips far from the

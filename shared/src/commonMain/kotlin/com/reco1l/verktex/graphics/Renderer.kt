@@ -489,10 +489,12 @@ abstract class Renderer {
      * still limits what is drawn to its bounding box, not to its corners. Shaders pushed with
      * [pushShader] apply it only if they import `lib/clip.glsl`.
      *
-     * The radii are of the top left, top right, bottom right and bottom left corners. Pop it with
-     * [popClip].
+     * The radii are of the top left, top right, bottom right and bottom left corners. [fadeEdges] fades
+     * the content out towards the left, top, right and bottom edges, over that distance from each
+     * (0 for none). Unlike the clip's shape, the fade of an outer clip is kept by the clips pushed
+     * inside it: only the innermost fade is applied. Pop it with [popClip].
      */
-    fun pushClip(x: Float, y: Float, width: Float, height: Float, radii: Vec4) {
+    fun pushClip(x: Float, y: Float, width: Float, height: Float, radii: Vec4, fadeEdges: Vec4 = Vec4.Zero) {
         val matrix = currentTransform
         val sceneToLocal = Mat2().apply {
             set(matrix)
@@ -501,12 +503,23 @@ abstract class Renderer {
 
         val flipHeight = if (framebufferOrigin == FramebufferOrigin.BottomLeft) window.windowHeight.toFloat() else 0f
 
-        clipStack.addLast(ShaderClip(
-            transform = Vec4(sceneToLocal.a, sceneToLocal.b, sceneToLocal.c, sceneToLocal.d),
-            translation = Vec4(sceneToLocal.tx, sceneToLocal.ty, flipHeight, 1f),
-            rect = Vec4(x, y, width, height),
-            radii = radii,
-        ))
+        val transform = Vec4(sceneToLocal.a, sceneToLocal.b, sceneToLocal.c, sceneToLocal.d)
+        val translation = Vec4(sceneToLocal.tx, sceneToLocal.ty, flipHeight, 1f)
+        val rect = Vec4(x, y, width, height)
+        val isFaded = fadeEdges.x > 0f || fadeEdges.y > 0f || fadeEdges.z > 0f || fadeEdges.w > 0f
+        val outer = currentClip
+
+        clipStack.addLast(when {
+            isFaded -> ShaderClip(transform, translation, rect, radii, transform, translation, rect, fadeEdges)
+
+            // The fade of the clip this one is inside of goes on.
+            outer != null && outer.isFaded -> ShaderClip(
+                transform, translation, rect, radii,
+                outer.fadeTransform, outer.fadeTranslation, outer.fadeRect, outer.fadeEdges
+            )
+
+            else -> ShaderClip(transform, translation, rect, radii)
+        })
 
         pushScissor(x, y, width, height)
     }
