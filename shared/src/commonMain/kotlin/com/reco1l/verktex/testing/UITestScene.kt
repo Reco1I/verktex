@@ -77,6 +77,9 @@ import com.reco1l.verktex.ui.transformsEndTime
  * @param onSafeAreaSelected Called with the simulated safe area when another one is chosen.
  * @param runsSteps Whether the steps of the first test are run in sequence as soon as it's shown, as Run all
  * does, e.g. to check them from the command line, whose output has the log.
+ * @param initialRate The rate of the stage's clock at first, which steps and gestures play at, e.g. faster to check
+ * them sooner.
+ * @param onStepsRun Called once the steps run with [runsSteps] ended.
  */
 class UITestScene(
     private val suites: List<UITestSuite>,
@@ -85,6 +88,8 @@ class UITestScene(
     initialSafeArea: SimulatedSafeArea = SimulatedSafeArea.None,
     private val onSafeAreaSelected: (SimulatedSafeArea) -> Unit = {},
     private var runsSteps: Boolean = false,
+    initialRate: Float = 1f,
+    private val onStepsRun: () -> Unit = {},
 ) : Scene(), SafeAreaRoot {
 
     // A suite of the tests list: its header and the column of its tests, collapsed with it.
@@ -179,7 +184,10 @@ class UITestScene(
 
     private val logLines = ArrayDeque<String>()
 
-    private val stageClock = Verktex.clock.derive()
+    private val stageClock = Verktex.clock.derive().apply { rate = initialRate }
+
+    // Whether the running sequence is the one started for runsSteps.
+    private var isInitialRun = false
 
     // The browser is drawn flat, with square corners, filled buttons and the system font, so it can
     // be told apart from the components under test, which use the global theme.
@@ -692,6 +700,7 @@ class UITestScene(
             // Once the first test's steps are in the sidebar.
             if (runsSteps) {
                 runsSteps = false
+                isInitialRun = true
                 startSequence(it.filter { step -> step.isSequenced }, settlesFirst = true)
             }
         }
@@ -1051,6 +1060,10 @@ class UITestScene(
         if (sequence.index >= sequence.steps.size) {
             log("Ran ${sequence.steps.size} steps")
             stopSequence()
+            if (isInitialRun) {
+                isInitialRun = false
+                onStepsRun()
+            }
             return
         }
 

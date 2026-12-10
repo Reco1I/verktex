@@ -30,7 +30,9 @@ import java.util.prefs.Preferences
  * @param safeArea The safe area to simulate, as a phone's (see [SimulatedSafeArea]). Without it,
  * the last one chosen is simulated again.
  * @param runsSteps Whether the steps of the first test run in sequence as soon as it's shown, their log
- * printed to the output.
+ * printed to the output. The window closes once they ran, saving the [screenshot] first if there's one: the
+ * [screenshotDelay] is then the longest they're waited for.
+ * @param rate The rate the test's stage plays at at first, steps included, e.g. 4 to run them four times faster.
  */
 abstract class UITestApplication(
     private val initialTest: String? = null,
@@ -40,6 +42,7 @@ abstract class UITestApplication(
     private val backend: String? = null,
     private val safeArea: SimulatedSafeArea? = null,
     private val runsSteps: Boolean = false,
+    private val rate: Float = 1f,
 ) : DesktopGameHost(title = "Verktex UI tests", vsync = vsync) {
 
     private val preferences = Preferences.userRoot().node("com/reco1l/verktex/uitests")
@@ -86,6 +89,11 @@ abstract class UITestApplication(
                 initialSafeArea = safeArea,
                 onSafeAreaSelected = { preferences.put(KEY_SAFE_AREA, it.name) },
                 runsSteps = runsSteps,
+                initialRate = rate,
+                onStepsRun = {
+                    // Right away, the frame once the steps ran.
+                    if (screenshot != null) captureScreenshot(screenshot, 0.0) else close()
+                },
             ))
         }
 
@@ -103,6 +111,16 @@ abstract class UITestApplication(
 
         private const val KEY_LAST_TEST = "last_test"
         private const val KEY_SAFE_AREA = "safe_area"
+
+        /**
+         * Reads the value of `--rate`, a positive number, exiting otherwise.
+         */
+        fun parseRate(value: String?): Float {
+            return value?.toFloatOrNull()?.takeIf { it > 0f } ?: run {
+                System.err.println("Invalid rate: $value. A positive number, e.g. 4.")
+                kotlin.system.exitProcess(2)
+            }
+        }
 
         /**
          * Reads the value of `--safe-area`, a [SimulatedSafeArea]'s name or label, exiting with

@@ -31,12 +31,16 @@ A test can be opened directly by its path, `suite/test` or `suite/test/subsectio
 ```
 
 `--run` runs the test's steps in sequence as soon as it's shown, as Run all does, and the log goes to the
-output, so steps can be checked from the command line (with `--screenshot`, the window closes after the
-screenshot's delay):
+output, so steps can be checked from the command line. The window closes once they ran, after saving the
+screenshot when there's one (the screenshot's delay is then the longest they're waited for), and `--rate` plays
+them faster (the stage's rate, as the browser's speed select):
 
 ```bash
-./gradlew :desktopApp:run --args="--test 'Verktex/Controls/Select' --run --screenshot build/select.png"
+./gradlew :desktopApp:run --args="--test 'Verktex/Controls/Select' --run --rate 4 --screenshot build/select.png"
 ```
+
+To keep the window off the screen, run it on a virtual display, e.g. with Xvfb:
+`env -u WAYLAND_DISPLAY xvfb-run -a -s "-screen 0 1600x900x24" ./gradlew :desktopApp:run --args="…"`.
 
 On the web, the same path goes in the address: `http://localhost:8080/?test=Verktex/Controls/Select`.
 From a game that includes Verktex, the tasks are prefixed with `:verktex:`, and the game has its own
