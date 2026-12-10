@@ -625,7 +625,7 @@ object Verktex {
             val overlay = overlayContainer[index]
             val blur = overlay.background as? Background.Blur ?: continue
 
-            if (overlay.isVisible && blur.static && blur.radius.value > 0f
+            if (overlay.isVisible && blur.static
                 && blur.capture.isShowingCapture && blur.capture.coversWindow) {
                 return blur
             }

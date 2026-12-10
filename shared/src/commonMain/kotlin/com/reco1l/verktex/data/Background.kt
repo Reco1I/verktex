@@ -262,7 +262,8 @@ sealed class Background : ThemeDependent<Background> {
      *
      * A static blur on an overlay covering the whole window (see [Verktex.addOverlay]), such as a
      * menu, also stands for what is behind it: the scene and the overlays below aren't drawn while
-     * its capture is shown.
+     * its capture is shown. A [radius] of zero then shows what is behind as it is, frozen, for an
+     * overlay that only dims it but shouldn't cost the scene's drawing.
      *
      * It holds the capture, a texture as large as the window, so a blur is the background of a single
      * component at a time. The capture is freed when the component is removed from its parent or
@@ -312,7 +313,8 @@ sealed class Background : ThemeDependent<Background> {
         override fun onOwnerRemoved() = capture.release()
 
         override fun draw(renderer: Renderer, owner: UIComponent, radius: CornerRadius) {
-            if (this.radius.value > 0f) {
+            // A static capture without blur still stands for what's behind, see the class's documentation.
+            if (this.radius.value > 0f || static) {
                 capture.draw(renderer, owner, owner.localToScene, this.radius.toPixels(), static, radius)
             }
         }
