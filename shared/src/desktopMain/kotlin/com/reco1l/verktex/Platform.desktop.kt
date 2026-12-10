@@ -133,6 +133,8 @@ actual object Platform {
 
     actual val canForceMaxRefreshRate = false
 
+    actual val canScaleResolution = false
+
     actual var forceMaxRefreshRate = false
         set(value) {
             attached

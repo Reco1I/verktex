@@ -112,6 +112,12 @@ expect object Platform {
     val canForceMaxRefreshRate: Boolean
 
     /**
+     * Whether the window renders at the resolution scale of [VerktexSettings.ResolutionScale][com.reco1l.verktex.settings.VerktexSettings.ResolutionScale]
+     * (Android, sizing its surface's buffer), which does nothing elsewhere.
+     */
+    val canScaleResolution: Boolean
+
+    /**
      * Whether the display is asked to run at its highest refresh rate rather than the one the system
      * picks. Does nothing unless [canForceMaxRefreshRate].
      */

@@ -134,6 +134,8 @@ actual object Platform {
     // The alternative refresh rates of the display are only known from Android 12.
     actual val canForceMaxRefreshRate = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
+    actual val canScaleResolution = true
+
     actual var forceMaxRefreshRate = false
         set(value) {
             field = value
