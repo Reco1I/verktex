@@ -38,6 +38,7 @@ internal fun UITestSuite.addTextTests() {
 
 private fun UITestStage.typography() {
     lateinit var paragraph: Text
+    val fixedWidthIcons = mutableListOf<Text>()
 
     column {
         val typography = Verktex.theme.typography
@@ -59,6 +60,18 @@ private fun UITestStage.typography() {
             icon { iconCode = FAIcon.Music }
         }
 
+        // Icons of different widths: with fixed width icons, the texts after them line up.
+        section("Fixed width icons") {
+            orientation = Orientation.Vertical
+            listOf(FAIcon.Gears to "Gears", FAIcon.User to "User", FAIcon.Book to "Book", FAIcon.ScrewdriverWrench to "Screwdriver wrench").forEach { (icon, name) ->
+                fixedWidthIcons += text {
+                    text = name
+                    leadingIcon = faSolidIcon(icon)
+                    iconSpacing = 8f.dip
+                }
+            }
+        }
+
         section("Wrapping") {
             orientation = Orientation.Vertical
             paragraph = text {
@@ -67,6 +80,9 @@ private fun UITestStage.typography() {
             }
         }
     }
+
+    stepLabel("Icons")
+    toggleStep("Fixed width icons", true) { enabled -> fixedWidthIcons.forEach { it.fixedWidthIcons = enabled } }
 
     stepLabel("Wrapping")
     sliderStep("Width", 80f, 600f, 300f, step = 10f, format = { "${it.roundToInt()} dip" }) { paragraph.width = it.dip }

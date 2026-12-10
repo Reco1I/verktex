@@ -117,6 +117,17 @@ open class Text : Canvas() {
 
     var iconSpacing: Dimension.Fixed by themeable(0f.px) { invalidateMeasure() }
 
+    /**
+     * Whether the icons are centered in cells of the same width, [FIXED_ICON_WIDTH] times the font size,
+     * as Font Awesome's fixed width icons, so texts with different icons start at the same position.
+     */
+    var fixedWidthIcons = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidateMeasure()
+        }
+
     //endregion
 
     //region Font settings
@@ -331,15 +342,32 @@ open class Text : Canvas() {
 
         return buildSpannedText {
             if (leadingIcon != null) {
-                icon(leadingIcon)
+                fixedWidthIcon(leadingIcon)
                 space(iconSpacing)
             }
             +spannedText
             if (trailingIcon != null) {
                 space(iconSpacing)
-                icon(trailingIcon)
+                fixedWidthIcon(trailingIcon)
             }
         }.spans
+    }
+
+    // With fixed width icons, the space the glyph leaves in its cell is split on both sides.
+    private fun SpannedTextBuilder.fixedWidthIcon(icon: IconLookup) {
+        if (!fixedWidthIcons) {
+            icon(icon)
+            return
+        }
+
+        // Glyphs follow the user's font scale, so the cell does too.
+        val size = fontSize.toPixels() * Verktex.fontScale
+        val advance = icon.getGlyph(fontSize, fontWeight, fontStyle).advance
+        val margin = ((size * FIXED_ICON_WIDTH - advance) / 2f).coerceAtLeast(0f)
+
+        space(margin.px)
+        icon(icon)
+        space(margin.px)
     }
 
     private fun resolve(span: Span): ResolvedSpan {
@@ -727,6 +755,9 @@ open class Text : Canvas() {
         }
     }
 }
+
+// The width of a fixed width icon's cell, relative to the font size (Font Awesome's `fa-fw`).
+private const val FIXED_ICON_WIDTH = 1.25f
 
 private const val CELL_TEXT = 0
 private const val CELL_SPACE = 1
