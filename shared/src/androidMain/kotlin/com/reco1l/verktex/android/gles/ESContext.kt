@@ -8,7 +8,9 @@ import android.opengl.EGLExt
 import android.opengl.EGLSurface
 import com.reco1l.verktex.Logger
 import com.reco1l.verktex.android.AndroidWindow
+import com.reco1l.verktex.android.VSyncWaiter
 import com.reco1l.verktex.graphics.GPUContext
+import com.reco1l.verktex.graphics.VSyncMode
 
 /**
  * The EGL context the OpenGL ES backends draw with.
@@ -39,6 +41,31 @@ class ESContext(
     override val version: String
         get() = EGL14.eglQueryString(display, EGL14.EGL_VERSION)
 
+    @Volatile
+    override var vsyncMode = VSyncMode.On
+
+    /**
+     * Whether frames can be given a presentation time (`EGL_ANDROID_presentation_time`), which every mode but
+     * [VSyncMode.On] gives them so the display shows the newest one.
+     */
+    private val hasPresentationTime: Boolean
+
+    override val supportsLowLatencyVSync: Boolean
+        get() = hasPresentationTime
+
+    // The mode of the frame being drawn, read once in acquireFrame so a frame is presented as it was started.
+    private var frameMode = VSyncMode.On
+
+    // The swap interval set on the surface, -1 until one is set on it.
+    private var swapInterval = -1
+
+    // Whether the surface stamps frames with the presentation time it was last given, rather than the time
+    // they're queued at.
+    private var isPresentationTimeSet = false
+
+    // Paces drawing under low latency vsync, made the first time it's used.
+    private var vsyncWaiter: VSyncWaiter? = null
+
 
     init {
         EGL14.eglInitialize(display, null, 0, null, 0)
@@ -65,6 +92,10 @@ class ESContext(
         config = created.first
         context = created.second
         esVersion = createdVersion
+
+        hasPresentationTime = EGL14.eglQueryString(display, EGL14.EGL_EXTENSIONS)
+            ?.split(' ')
+            ?.contains("EGL_ANDROID_presentation_time") == true
     }
 
     private fun tryCreate(version: ESVersion): Pair<EGLConfig, EGLContext>? {
@@ -126,6 +157,9 @@ class ESContext(
             releaseSurface()
 
             surfaceGeneration = window.surfaceGeneration
+            // Both belong to the surface, a new one starts with the defaults.
+            swapInterval = -1
+            isPresentationTimeSet = false
             surface = EGL14.eglCreateWindowSurface(
                 display,
                 config,
@@ -141,6 +175,20 @@ class ESContext(
         }
 
         makeCurrent()
+
+        var mode = vsyncMode
+        if (mode == VSyncMode.LowLatency && !hasPresentationTime) {
+            mode = VSyncMode.On
+        }
+        frameMode = mode
+
+        // Low latency vsync keeps the interval of 1: the presentation time stops it from blocking each swap, but
+        // the display still shows at most a frame per refresh, without tearing.
+        val interval = if (mode == VSyncMode.Off) 0 else 1
+        if (interval != swapInterval) {
+            EGL14.eglSwapInterval(display, interval)
+            swapInterval = interval
+        }
         return true
     }
 
@@ -163,11 +211,41 @@ class ESContext(
     }
 
     override fun present() {
+        val mode = frameMode
+
+        // Every mode but plain vsync stamps the frame with now, so the display shows the newest frame at its next
+        // refresh and drops the older queued ones, instead of showing every queued frame in turn.
+        if (mode != VSyncMode.On && hasPresentationTime) {
+            // In CLOCK_MONOTONIC's time base, which System.nanoTime is on Android.
+            EGLExt.eglPresentationTimeANDROID(display, surface, System.nanoTime())
+            isPresentationTimeSet = true
+        } else if (isPresentationTimeSet) {
+            // The surface keeps stamping frames with the last time it was given until told otherwise.
+            EGLExt.eglPresentationTimeANDROID(display, surface, NATIVE_WINDOW_TIMESTAMP_AUTO)
+            isPresentationTimeSet = false
+        }
+
         EGL14.eglSwapBuffers(display, surface)
+
+        if (mode == VSyncMode.LowLatency) {
+            val waiter = vsyncWaiter ?: VSyncWaiter().also { vsyncWaiter = it }
+            waiter.waitForVSync()
+        }
     }
 
     override fun destroy() {
+        vsyncWaiter?.quit()
+        vsyncWaiter = null
         releaseSurface()
         EGL14.eglDestroyContext(display, context)
+    }
+
+    private companion object {
+
+        /**
+         * `NATIVE_WINDOW_TIMESTAMP_AUTO` of `system/window.h`: frames are stamped with the time they're queued at,
+         * the default.
+         */
+        const val NATIVE_WINDOW_TIMESTAMP_AUTO = Long.MIN_VALUE
     }
 }

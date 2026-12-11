@@ -784,12 +784,13 @@ bool Context::createSwapchain(uint32_t width, uint32_t height) {
     // FIFO is vsync, as OpenGL ES' swap interval of 1, and the only mode every device has. Without
     // vsync, MAILBOX replaces queued frames without tearing, IMMEDIATE tears.
     VkPresentModeKHR presentMode = VK_PRESENT_MODE_FIFO_KHR;
-    if (!vsync) {
-        uint32_t modeCount = 0;
-        vkGetPhysicalDeviceSurfacePresentModesKHR(physical, surface, &modeCount, nullptr);
-        std::vector<VkPresentModeKHR> modes(modeCount);
-        vkGetPhysicalDeviceSurfacePresentModesKHR(physical, surface, &modeCount, modes.data());
+    uint32_t modeCount = 0;
+    vkGetPhysicalDeviceSurfacePresentModesKHR(physical, surface, &modeCount, nullptr);
+    std::vector<VkPresentModeKHR> modes(modeCount);
+    vkGetPhysicalDeviceSurfacePresentModesKHR(physical, surface, &modeCount, modes.data());
+    mailboxSupported = std::find(modes.begin(), modes.end(), VK_PRESENT_MODE_MAILBOX_KHR) != modes.end();
 
+    if (!vsync) {
         for (auto candidate : {VK_PRESENT_MODE_MAILBOX_KHR, VK_PRESENT_MODE_IMMEDIATE_KHR}) {
             if (std::find(modes.begin(), modes.end(), candidate) != modes.end()) {
                 presentMode = candidate;

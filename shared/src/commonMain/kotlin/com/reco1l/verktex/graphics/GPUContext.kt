@@ -5,6 +5,18 @@ interface GPUContext {
     val version: String
 
     /**
+     * How presenting a frame waits for the display. Set from any thread, it applies from the next frame. A context
+     * that can't present with [VSyncMode.LowLatency] (see [supportsLowLatencyVSync]) presents with [VSyncMode.On].
+     */
+    var vsyncMode: VSyncMode
+
+    /**
+     * Whether the context can present with [VSyncMode.LowLatency], which only Android can.
+     */
+    val supportsLowLatencyVSync: Boolean
+        get() = false
+
+    /**
      * Prepares the window for a new frame on the calling thread, (re)creating whatever depends on
      * its surface when it changed.
      *

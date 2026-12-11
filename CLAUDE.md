@@ -100,6 +100,9 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   `Background` draws, lays out and attaches itself, and a `Padding` covering its parent's padding or
   extending into the safe area (`Padding.CoverParent`, `Padding.SafeArea`) places its component through
   a `PaddingLayout`.
+- Frames are paced by a `FrameSync` (`graphics/FrameSync.kt`, the `VerktexSettings.FrameSync` setting unless
+  `VerktexOptions.frameSync` forces one): `Verktex.applyFrameSync` sets the workers' intervals
+  (`LoopWorker.minimumInterval`) and the context's `GPUContext.vsyncMode`, see `docs/plans/frame-rate.md`.
 - Values others follow are `Bindable`s (`bindables/`): `bindValueChanged`, `bindTo`
   and `getBoundCopy` to share a value, `BindableNumber`s (`BindableInt`, `BindableFloat`…) clamped to
   their range, and `BindableList`. Listeners run on the thread that sets the value. A component follows

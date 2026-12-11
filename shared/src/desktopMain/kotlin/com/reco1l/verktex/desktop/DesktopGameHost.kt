@@ -41,15 +41,15 @@ import java.io.File
  * @param applicationName The name of the folders the application keeps its files in (see
  * [Platform.storage]), the title by default. It's separate so that a title with characters folder
  * names had better avoid can name them differently.
- * @param vsync Whether frames wait for the display's refresh, see [DesktopGPUContext.vsync].
- * Off by default, so the frame rate isn't capped to the display's.
+ *
+ * Frames are paced as the `FrameSync` setting says ([VerktexSettings.FrameSync]), unless
+ * [com.reco1l.verktex.VerktexOptions.frameSync] forces a mode.
  */
 abstract class DesktopGameHost(
     private val title: String = "Verktex",
     private val applicationName: String = title,
     private val initialWidth: Int = 1280,
     private val initialHeight: Int = 720,
-    private val vsync: Boolean = false,
 ) : GameHost {
 
     /**
@@ -130,7 +130,6 @@ abstract class DesktopGameHost(
             onPlatformAttached()
 
             val renderer = createRenderer()
-            context.vsync = vsync
 
             Verktex.initialize(
                 host = this,

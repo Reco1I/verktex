@@ -2,6 +2,7 @@
 
 #include "vk_platform.h"
 
+#include <atomic>
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -151,9 +152,13 @@ public:
     // eglSwapBuffers, which isn't part of the time spent submitting.
     void present();
 
-    // Whether presenting waits for the display (FIFO), as it always does on Android. Off, the
-    // swapchain presents as soon as it can (MAILBOX, then IMMEDIATE). Applies from the next frame.
+    // Whether presenting waits for the display (FIFO), as it does by default. Off, the swapchain
+    // presents as soon as it can (MAILBOX, then IMMEDIATE). Applies from the next frame.
     void setVsync(bool enabled);
+
+    // Whether the window's surface can present with MAILBOX, which replaces the queued frame with a newer
+    // one without tearing: low latency vsync needs it. False until a swapchain was made. Any thread.
+    bool supportsMailbox() const { return mailboxSupported.load(); }
 
     // Copies the submitted frame, before it's presented, into pixels as RGBA rows from the top, which
     // must hold width * height * 4 bytes. Waits for the GPU, it's meant for screenshots. False when
@@ -292,6 +297,7 @@ private:
     uint32_t requestedHeight = 0;
     bool swapchainOutdated = false;
     bool vsync = true;
+    std::atomic<bool> mailboxSupported{false};
     std::vector<VkImage> images;
     std::vector<VkImageView> imageViews;
     std::vector<VkFramebuffer> framebuffers;

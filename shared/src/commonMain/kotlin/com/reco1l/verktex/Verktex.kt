@@ -17,6 +17,7 @@ import kotlin.math.max
 import com.reco1l.verktex.audio.Sounds
 import com.reco1l.verktex.fonts.Fonts
 import com.reco1l.verktex.texture.Textures
+import com.reco1l.verktex.graphics.FrameSync
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.input.InputEvent
 import com.reco1l.verktex.input.KeyboardEvent
@@ -265,6 +266,7 @@ object Verktex {
     private lateinit var updateWorker: LoopWorker
 
     private var started = false
+    @Volatile
     private var paused = false
 
     //region Lifecycle
@@ -302,6 +304,36 @@ object Verktex {
     }
 
     /**
+     * Paces the workers and the graphics context as [frameSync] says, when the mode or the display's refresh rate
+     * (which the limits are multiples of) changed since they were last applied.
+     */
+    private fun applyFrameSync() {
+        val name = options.frameSync?.name ?: frameSyncSetting
+        val refreshRate = graphics.window.refreshRate
+        if (name == appliedFrameSyncName && refreshRate == appliedRefreshRate) {
+            return
+        }
+        appliedFrameSyncName = name
+        appliedRefreshRate = refreshRate
+
+        val mode = FrameSync.fromName(name).takeIf { it in supportedFrameSyncs } ?: FrameSync.VSync
+        val limits = mode.limits(refreshRate)
+        frameSync = mode
+
+        graphics.context.vsyncMode = limits.vsync
+        drawWorker.minimumInterval = 1.seconds / limits.drawRate.toDouble()
+        foregroundUpdateInterval = 1.seconds / limits.updateRate.toDouble()
+        applyUpdateInterval()
+
+        Logger.i("Verktex", "Frames paced with $mode at ${refreshRate}Hz: ${limits.drawRate} frames and ${limits.updateRate} updates a second at most, vsync ${limits.vsync}")
+    }
+
+    // In the background the update keeps its lower rate, whatever the frame limiter's.
+    private fun applyUpdateInterval() {
+        updateWorker.minimumInterval = if (paused) BACKGROUND_UPDATE_INTERVAL else foregroundUpdateInterval
+    }
+
+    /**
      * Measures the roots laid out over the window again when its safe area (or the keyboard's shift of it)
      * changed: it's a change of the padding of what grows into it, see [windowSafeArea].
      */
@@ -323,6 +355,7 @@ object Verktex {
         updateWorker.check()
 
         clock.processFrame()
+        applyFrameSync()
         treeLock.withLock {
             // Measured inside the lock, so waiting for the draw worker does not count.
             val updateStartNanos = monotonicNanos()
@@ -400,9 +433,7 @@ object Verktex {
     @JvmStatic
     fun <T> withTreeLock(block: () -> T): T = treeLock.withLock(block)
 
-    // Without a cap the update worker spins as fast as it can, which wastes a CPU core and makes each
-    // frame so short that eased interpolations barely move.
-    private val UPDATE_INTERVAL = 1.seconds / 1000
+    private val frameSyncSetting by VerktexSettings.FrameSync
 
     // In the background nothing is drawn, and the update goes on at a rate that keeps the application's work (its
     // downloads, imports, connections) going without spending a core on it.
@@ -416,9 +447,31 @@ object Verktex {
     @JvmStatic
     val isActive = Bindable(true)
 
-    // Frames are drawn at most this often. With vsync the display's refresh rate is the limit, but
-    // without it the draw worker would otherwise render thousands of frames a second for nothing.
-    private val DRAW_INTERVAL = 1.seconds / 1000
+    /**
+     * How the frames are paced: [VerktexOptions.frameSync] when the host forces one, otherwise the setting
+     * ([VerktexSettings.FrameSync]), or [FrameSync.VSync] when the platform doesn't offer that mode.
+     */
+    var frameSync = FrameSync.VSync
+        private set
+
+    /**
+     * The [FrameSync] modes this platform offers, which depends on the graphics context: low latency vsync only on
+     * Android, and nothing but vsync on the web, whose animation frames follow the display.
+     */
+    val supportedFrameSyncs: List<FrameSync>
+        get() = when {
+            Platform.target == PlatformTarget.Web -> listOf(FrameSync.VSync)
+            graphics.context.supportsLowLatencyVSync -> FrameSync.entries
+            else -> FrameSync.entries - FrameSync.LowLatencyVSync
+        }
+
+    // The update's interval in the foreground, the frame limiter's.
+    @Volatile
+    private var foregroundUpdateInterval = 1.seconds / FrameSync.MAX_RATE.toDouble()
+
+    // What the frame limits were last applied from, they're applied again when either changes.
+    private var appliedFrameSyncName: String? = null
+    private var appliedRefreshRate = 0f
 
     // Space left between the focused text input and the on-screen keyboard.
     private val IME_MARGIN = 16f.dip
@@ -442,8 +495,9 @@ object Verktex {
 
         started = true
 
-        drawWorker = Platform.createLoopWorker("draw_worker", DRAW_INTERVAL) { draw() }
-        updateWorker = Platform.createLoopWorker("update_worker", UPDATE_INTERVAL) { update() }
+        drawWorker = Platform.createLoopWorker("draw_worker") { draw() }
+        updateWorker = Platform.createLoopWorker("update_worker") { update() }
+        applyFrameSync()
 
         drawWorker.start()
         updateWorker.start()
@@ -467,11 +521,11 @@ object Verktex {
 
         Logger.i("Verktex", "Resuming the draw worker and the full update rate...")
 
-        drawWorker.resume()
-        updateWorker.minimumInterval = UPDATE_INTERVAL
-        scheduleOnUpdate { isActive.value = true }
-
         paused = false
+
+        drawWorker.resume()
+        applyUpdateInterval()
+        scheduleOnUpdate { isActive.value = true }
     }
 
     /**
@@ -494,11 +548,11 @@ object Verktex {
         // The process can be killed while paused.
         Settings.flush()
 
-        drawWorker.pause()
-        updateWorker.minimumInterval = BACKGROUND_UPDATE_INTERVAL
-        scheduleOnUpdate { isActive.value = false }
-
         paused = true
+
+        drawWorker.pause()
+        applyUpdateInterval()
+        scheduleOnUpdate { isActive.value = false }
     }
 
     /**

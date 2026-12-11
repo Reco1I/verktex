@@ -34,6 +34,14 @@ JNIEXPORT jint JNICALL VKANDROID(setSurface)(JNIEnv *env, jclass, jlong handle, 
     return context(handle)->setWindow(window, lastError);
 }
 
+JNIEXPORT void JNICALL VKANDROID(setVsync)(JNIEnv *, jclass, jlong handle, jboolean enabled) {
+    context(handle)->setVsync(enabled == JNI_TRUE);
+}
+
+JNIEXPORT jboolean JNICALL VKANDROID(supportsMailbox)(JNIEnv *, jclass, jlong handle) {
+    return context(handle)->supportsMailbox() ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT jboolean JNICALL VKANDROID(supportsExternalTextures)(JNIEnv *, jclass, jlong handle) {
     return context(handle)->supportsExternalTextures() && fromHardwareBuffer() != nullptr ? JNI_TRUE : JNI_FALSE;
 }

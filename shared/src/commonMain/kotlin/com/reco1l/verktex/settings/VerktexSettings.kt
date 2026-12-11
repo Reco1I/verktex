@@ -21,6 +21,13 @@ object VerktexSettings {
     val ResolutionScale = setting("resolution_scale", 1f)
 
     /**
+     * The name of the [com.reco1l.verktex.graphics.FrameSync] pacing the frames, applied right away. A mode the
+     * platform doesn't offer ([com.reco1l.verktex.Verktex.supportedFrameSyncs]) falls back to VSync.
+     */
+    @JvmField
+    val FrameSync = setting("frame_sync", "VSync")
+
+    /**
      * The name of the [com.reco1l.verktex.graphics.GPUBackend] to render with. It's read once
      * when the engine is initialized, so a change applies on the next start.
      */

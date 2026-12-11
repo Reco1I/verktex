@@ -1,6 +1,7 @@
 package com.reco1l.verktex.web.gl
 
 import com.reco1l.verktex.graphics.GPUContext
+import com.reco1l.verktex.graphics.VSyncMode
 import com.reco1l.verktex.web.WebWindow
 import org.khronos.webgl.Uint8Array
 import org.w3c.dom.HTMLCanvasElement
@@ -18,6 +19,11 @@ class WebGLContext private constructor(val window: WebWindow, context: WebGL2Ren
      * with [readPixels], e.g. for screenshots.
      */
     var onBeforePresent: (() -> Unit)? = null
+
+    /**
+     * Ignored: the browser presents a frame per animation frame, which follows the display's refresh.
+     */
+    override var vsyncMode = VSyncMode.On
 
 
     init {

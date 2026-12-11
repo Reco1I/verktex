@@ -26,6 +26,17 @@ internal object VKAndroidNative {
     @JvmStatic external fun setSurface(context: Long, surface: Surface?): Int
 
     /**
+     * Whether presenting waits for the display (FIFO). Off, it presents with MAILBOX when the surface can, see
+     * [supportsMailbox]. Applies from the next frame, recreating the swapchain.
+     */
+    @JvmStatic external fun setVsync(context: Long, enabled: Boolean)
+
+    /**
+     * Whether the window's surface can present with MAILBOX, false until a swapchain was made for it.
+     */
+    @JvmStatic external fun supportsMailbox(context: Long): Boolean
+
+    /**
      * Whether video frames can be imported with [importHardwareBuffer].
      */
     @JvmStatic external fun supportsExternalTextures(context: Long): Boolean

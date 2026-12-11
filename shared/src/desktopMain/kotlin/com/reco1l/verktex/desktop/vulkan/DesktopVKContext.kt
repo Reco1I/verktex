@@ -2,6 +2,7 @@ package com.reco1l.verktex.desktop.vulkan
 
 import com.reco1l.verktex.desktop.DesktopGPUContext
 import com.reco1l.verktex.desktop.DesktopWindow
+import com.reco1l.verktex.graphics.VSyncMode
 import com.reco1l.verktex.vulkan.VKContext
 import com.reco1l.verktex.vulkan.VKNative
 import org.lwjgl.glfw.GLFW.*
@@ -27,7 +28,7 @@ class DesktopVKContext private constructor(
 ) : VKContext(handle), DesktopGPUContext {
 
     @Volatile
-    override var vsync = false
+    override var vsyncMode = VSyncMode.On
 
     @Volatile
     override var onBeforePresent: (() -> Unit)? = null
@@ -37,7 +38,7 @@ class DesktopVKContext private constructor(
 
 
     override fun updateSurface(): Boolean {
-        val vsync = vsync
+        val vsync = vsyncMode != VSyncMode.Off
         if (vsync != appliedVsync) {
             VKDesktopNative.setVsync(handle, vsync)
             appliedVsync = vsync

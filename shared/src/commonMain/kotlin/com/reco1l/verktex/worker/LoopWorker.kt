@@ -11,7 +11,8 @@ interface LoopWorker {
     val name: String
 
     /**
-     * The least time between two loops, changed as the application goes to the background and back.
+     * The least time between the starts of two loops, which caps how often it loops: the frame limiter's rates, or
+     * the update's lower one in the background. Set from any thread, it applies from the next loop. Ignored where the platform paces the loops itself (the web's animation frames).
      */
     var minimumInterval: Duration
 

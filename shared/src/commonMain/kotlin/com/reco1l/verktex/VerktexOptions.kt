@@ -2,6 +2,7 @@ package com.reco1l.verktex
 
 import com.reco1l.verktex.data.Dimension
 import com.reco1l.verktex.data.dip
+import com.reco1l.verktex.graphics.FrameSync
 
 /**
  * Options of the engine, given by the game host ([GameHost.options]) and read once when the engine
@@ -22,4 +23,10 @@ data class VerktexOptions(
      * [com.reco1l.verktex.ui.container.ScrollableContainer].
      */
     val wheelScrollStep: Dimension.Fixed = 64f.dip,
+
+    /**
+     * How frames are paced, whatever [com.reco1l.verktex.settings.VerktexSettings.FrameSync] says, e.g. as fast
+     * as the engine allows in the UI test browsers. Null follows the setting.
+     */
+    val frameSync: FrameSync? = null,
 )

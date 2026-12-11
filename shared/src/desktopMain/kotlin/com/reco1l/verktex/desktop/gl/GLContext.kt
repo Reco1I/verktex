@@ -1,6 +1,7 @@
 package com.reco1l.verktex.desktop.gl
 
 import com.reco1l.verktex.desktop.DesktopGPUContext
+import com.reco1l.verktex.graphics.VSyncMode
 import com.reco1l.verktex.desktop.DesktopWindow
 import org.lwjgl.glfw.GLFW.*
 import org.lwjgl.opengl.GL
@@ -33,7 +34,7 @@ class GLContext private constructor(override val window: DesktopWindow) : Deskto
         private set
 
     @Volatile
-    override var vsync = false
+    override var vsyncMode = VSyncMode.On
 
     // The swap interval set on the context, -1 until it's current.
     private var swapInterval = -1
@@ -54,7 +55,7 @@ class GLContext private constructor(override val window: DesktopWindow) : Deskto
             onCurrent?.invoke()
         }
 
-        val interval = if (vsync) 1 else 0
+        val interval = if (vsyncMode == VSyncMode.Off) 0 else 1
         if (interval != swapInterval) {
             glfwSwapInterval(interval)
             swapInterval = interval

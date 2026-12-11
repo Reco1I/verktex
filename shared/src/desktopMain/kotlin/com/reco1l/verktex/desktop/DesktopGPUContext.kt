@@ -15,12 +15,6 @@ interface DesktopGPUContext : GPUContext {
     val window: DesktopWindow
 
     /**
-     * Whether presenting waits for the display's refresh, which caps the frame rate to it. Off, the
-     * engine draws as fast as it can. Can be changed at any time, it applies from the next frame.
-     */
-    var vsync: Boolean
-
-    /**
      * Called on the draw thread after a frame was drawn, right before it's presented. Used to read
      * the frame back with [readPixels], e.g. for screenshots.
      */

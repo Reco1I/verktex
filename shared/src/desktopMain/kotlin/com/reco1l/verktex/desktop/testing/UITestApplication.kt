@@ -1,6 +1,8 @@
 package com.reco1l.verktex.desktop.testing
 
 import com.reco1l.verktex.Verktex
+import com.reco1l.verktex.VerktexOptions
+import com.reco1l.verktex.graphics.FrameSync
 import com.reco1l.verktex.desktop.DesktopGameHost
 import com.reco1l.verktex.graphics.GPUBackend
 import com.reco1l.verktex.settings.Settings
@@ -24,7 +26,8 @@ import java.util.prefs.Preferences
  * @param screenshot When set, the frame shown [screenshotDelay] seconds after starting is saved
  * to this PNG and the window closes, e.g. for smoke checks.
  * @param screenshotDelay How long after starting the screenshot is taken.
- * @param vsync Whether frames wait for the display's refresh, see [DesktopGameHost].
+ * @param vsync Whether frames wait for the display's refresh. Off, they're drawn as fast as the engine allows
+ * ([FrameSync.Unlimited]), whatever the setting says, to see what components cost.
  * @param backend The graphics backend to open with (a [GPUBackend] name, e.g. `Vulkan`), the
  * setting's otherwise.
  * @param safeArea The safe area to simulate, as a phone's (see [SimulatedSafeArea]). Without it,
@@ -37,13 +40,16 @@ import java.util.prefs.Preferences
 abstract class UITestApplication(
     private val initialTest: String? = null,
     private val screenshot: File? = null,
-    vsync: Boolean = false,
+    private val vsync: Boolean = false,
     private val screenshotDelay: Double = SCREENSHOT_DELAY_SECONDS,
     private val backend: String? = null,
     private val safeArea: SimulatedSafeArea? = null,
     private val runsSteps: Boolean = false,
     private val rate: Float = 1f,
-) : DesktopGameHost(title = "Verktex UI tests", vsync = vsync) {
+) : DesktopGameHost(title = "Verktex UI tests") {
+
+    override val options: VerktexOptions
+        get() = VerktexOptions(frameSync = if (vsync) FrameSync.VSync else FrameSync.Unlimited)
 
     private val preferences = Preferences.userRoot().node("com/reco1l/verktex/uitests")
 
