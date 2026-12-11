@@ -765,6 +765,12 @@ class TransformSequence internal constructor(
     private var isAbsolute: Boolean,
 ) {
 
+    /**
+     * The time the sequence started at on the clock of the component: now for one started relative to now, the given
+     * time for one placed at an absolute time. See [fromStart].
+     */
+    val startTime = cursor
+
     // The time the transforms added since the sequence started, or since the last at, end at.
     private var chainEnd = cursor
 
@@ -811,6 +817,18 @@ class TransformSequence internal constructor(
         chainEnd = time
         last = null
         isAbsolute = true
+        return this
+    }
+
+    /**
+     * Makes the next transforms start at [startTime], alongside the first ones, keeping the kind of transforms the
+     * sequence adds (unlike [at], which makes them kept), e.g. `fadeIn(0.1f).then(0.5f).fadeOut(0.2f)` then
+     * `fromStart().scaleTo(1.2f, 0.8f)`.
+     */
+    fun fromStart(): TransformSequence {
+        cursor = startTime
+        chainEnd = startTime
+        last = null
         return this
     }
 

@@ -133,11 +133,16 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
 - Animations are started when a state changes, never computed in `onUpdate`: transforms
   (`ui/Transforms.kt`; the latest to start on a property replaces the others, and
   `animate`/`animateColor` reach any property through `AnimatableFloat`/`AnimatableColor`), a
-  `TransitionSlot` per animated state (expanded, checked, shown…), and `transitions`/
-  `defaultTransitions` for the interaction state. `FrameClock.interpolateFloat` is only for values
+  `TransitionSlot` per animated state (expanded, checked, shown…), and transitions for a component's states
+  (`ui/StateTransitions.kt`, `docs/transitions.md`): a `TransformSequence` block per state, of any type
+  (`stateTransitions { on(state) { … } }`), run relative to now or played as kept transforms at a time
+  (`play(component, state, time)`), through a `TransitionState` for a state of the component's own
+  (`transitionState(initial) { … }`) and `transitions { hovered { … } }`/`defaultTransitions` for the interaction
+  state. `FrameClock.interpolateFloat` is only for values
   following a target that keeps moving (a dragged thumb, a menu following its trigger).
 - On a clock that can jump (gameplay), reactions to a state or result are kept transforms
-  played at a time, through `TimedTransitions`/`TimedStates` (`docs/transforms.md#kept-transforms`). A component drawn in another layer
+  played at a time: transitions' `play`, or code keyed by the state placing each piece's transforms with
+  `transformsAt(time)` when it changes several components (`docs/transitions.md#running-or-kept`). A component drawn in another layer
   than its parent's is drawn through a `Proxy` (`docs/proxies.md`).
 - A component's color is a `Color3` (`Component.color`) and its opacity its own `alpha`, so changing
   one never changes the other (`colorTo`/`fadeTo`). Colors with an opacity of their own (backgrounds,

@@ -16,8 +16,8 @@ For animations that follow how the user interacts with a component (hover, press
 
 Sources:
 
-- `shared/src/commonMain/kotlin/com/reco1l/verktex/ui/Transforms.kt`, `TimedTransitions.kt` and `TimedStates.kt`.
-- `TransformsTest`, `KeptTransformsTest`, `TimedTransitionsTest` and `TimedStatesTest`
+- `shared/src/commonMain/kotlin/com/reco1l/verktex/ui/Transforms.kt`.
+- `TransformsTest` and `KeptTransformsTest`
   (`shared/src/desktopTest/.../ui/`) cover the behavior described here.
 
 ## Quick start
@@ -81,6 +81,9 @@ starts.
 - `delay(duration)` moves the cursor later by `duration`, from where it is.
 - `at(time)` moves the cursor to an absolute time, starts a new chain for `then` and `after`, and
   makes the sequence add kept transforms from then on.
+- `fromStart()` moves the cursor back to where the sequence started (`startTime`) and starts a new chain,
+  keeping the kind of transforms it adds: a chain alongside the first one, e.g. a scale running while a
+  fade in, hold and fade out play one after another.
 - `after { … }` calls back when the transforms added so far (since the last `at`) have ended. On an
   empty sequence, it calls back on the next update.
 
@@ -194,42 +197,9 @@ Clearing and reusing:
 
 ### Transitions keyed by a state
 
-`TimedTransitions<S>` (`timedTransitions { }`) holds a block of kept transforms per state, of any
-type, and plays one on a component at a given time. It's the counterpart of
-[transitions](transitions.md) for a clock that can jump, e.g. the judgement of a hit object keyed by
-its result:
-
-```kotlin
-val judgement = timedTransitions<HitResult> {
-    this[HitResult.Miss] = { fadeInFrom(0f, 0.15f).moveToY(40f, 0.5f, Easing.InQuad).then().fadeOut(0.2f) }
-    otherwise { scaleTo(1.4f, 0.1f).then().scaleTo(1f, 0.1f).delay(0.6f).fadeOut(0.2f) }
-}
-
-val endTime = judgement.play(piece, result, hitTime)
-```
-
-- `this[state] = { … }` sets the block of a state, and `otherwise { … }` the one of every state
-  without its own. A state with neither plays nothing.
-- `play(target, state, time)` builds the block with `transformsAt(time)`. It returns the target's
-  `transformsEndTime()` (or `time` when nothing played), to extend a lifetime with.
-- Nothing is polled nor cancelled: playing is an event at a time, and its transforms are kept, so
-  seeking back before `time` shows the earlier state again. Clear the transforms to play it anew.
-- It keeps no state, so one instance can be shared by every component it animates.
-
-`TimedStates<S, T>` (`timedStates { }`) is the same for a target of any type `T` that animates
-several components at once, e.g. a hit object, whose pieces each play their part when it's hit or
-missed. A block gets the target as its receiver and the time the state is played at:
-
-```kotlin
-private val states = timedStates<ArmedState, HitCircle> {
-    this[ArmedState.Hit] = { time -> circle.transformsAt(time) { scaleTo(1.4f, 0.2f).fadeOut(0.2f) } }
-    otherwise { time -> circle.transformsAt(time) { fadeOut(0.1f) } }
-}
-
-states.play(this, ArmedState.Hit, hitTime)
-```
-
-`play` returns whether the state had a block (its own or `otherwise`).
+[Transitions](transitions.md) play a block of transforms per state, as running transforms or, with
+`play(component, state, time)`, as kept ones at a time, e.g. the judgement of a hit object keyed by its
+result. See [Running or kept](transitions.md#running-or-kept).
 
 ### Testing
 
@@ -252,9 +222,9 @@ fun seek(to: Float) {
 
 |                    | Running transforms               | Kept transforms                          | Transitions                  |
 |--------------------|----------------------------------|------------------------------------------|------------------------------|
-| For                | UI animations                    | Timelines tied to a clock, e.g. gameplay | Reactions to hover and press |
-| Created with       | `fadeTo(…)`, `transformSequence` | `transformsAt`, `transformsNow`, `at`    | `transitions { }`            |
-| Start value        | The current value when it starts | The previous kept one's end value        | As running transforms        |
-| Going back in time | Not supported                    | Supported, the state depends on the time | Not supported                |
-| When finished      | Removed                          | Kept until cleared                       | Removed                      |
-| Times              | Relative to now                  | Absolute, on the component's clock       | Relative to the state change |
+| For                | UI animations                    | Timelines tied to a clock, e.g. gameplay | Reactions to a state         |
+| Created with       | `fadeTo(…)`, `transformSequence` | `transformsAt`, `transformsNow`, `at`    | `stateTransitions`, `transitions { }`, `transitionState` |
+| Start value        | The current value when it starts | The previous kept one's end value        | As the kind they're played as |
+| Going back in time | Not supported                    | Supported, the state depends on the time | Supported when played at a time (`play`) |
+| When finished      | Removed                          | Kept until cleared                       | As the kind they're played as |
+| Times              | Relative to now                  | Absolute, on the component's clock       | The state change, or the time given to `play` |

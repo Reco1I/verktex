@@ -145,7 +145,7 @@ open class Button : ClickableContainer() {
     private companion object {
         const val FEEDBACK_DURATION = 0.2f
 
-        val builtInTransitions = StateTransitions().apply {
+        val builtInTransitions = interactionTransitions {
             idle {
                 scaleTo(1f, FEEDBACK_DURATION, Easing.OutQuint)
                 fadeTo(1f, FEEDBACK_DURATION, Easing.OutQuint)

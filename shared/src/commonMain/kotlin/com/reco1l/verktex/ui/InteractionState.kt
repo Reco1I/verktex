@@ -37,41 +37,38 @@ enum class InteractionState {
  * }
  * ```
  *
- * A state without a block runs the one of a related state: pressed falls back to hovered, and
- * every state to idle. Changing the state cancels the transforms the previous block started and
- * still running, the other transforms of the component are left alone. The block of the initial
- * state runs on the first update.
+ * The [StateTransitions] of the interaction state: a state without a block runs the one of a related state, pressed
+ * falling back to hovered, and every state to idle, then to [otherwise]. Changing the state cancels the transforms the
+ * previous block started and still running, the other transforms of the component are left alone. The block of the
+ * initial state runs on the first update.
  */
-class StateTransitions {
+class InteractionTransitions : StateTransitions<InteractionState>() {
 
-    private val blocks = arrayOfNulls<Component.() -> Unit>(InteractionState.entries.size)
+    fun idle(block: TransformSequence.() -> Unit) = on(InteractionState.Idle, block = block)
 
-    fun idle(block: Component.() -> Unit) = set(InteractionState.Idle, block)
+    fun hovered(block: TransformSequence.() -> Unit) = on(InteractionState.Hovered, block = block)
 
-    fun hovered(block: Component.() -> Unit) = set(InteractionState.Hovered, block)
+    fun pressed(block: TransformSequence.() -> Unit) = on(InteractionState.Pressed, block = block)
 
-    fun pressed(block: Component.() -> Unit) = set(InteractionState.Pressed, block)
+    fun disabled(block: TransformSequence.() -> Unit) = on(InteractionState.Disabled, block = block)
 
-    fun disabled(block: Component.() -> Unit) = set(InteractionState.Disabled, block)
-
-    /**
-     * Sets the transforms to run when the component enters [state].
-     */
-    operator fun set(state: InteractionState, block: Component.() -> Unit) {
-        blocks[state.ordinal] = block
-    }
-
-    internal fun blockFor(state: InteractionState): (Component.() -> Unit)? {
-        return blocks[state.ordinal] ?: when (state) {
-            InteractionState.Pressed -> blocks[InteractionState.Hovered.ordinal] ?: blocks[InteractionState.Idle.ordinal]
-            else -> blocks[InteractionState.Idle.ordinal]
-        }
+    override fun blockFor(state: InteractionState): (TransformSequence.() -> Unit)? {
+        return ownBlock(state)
+            ?: (if (state == InteractionState.Pressed) ownBlock(InteractionState.Hovered) else null)
+            ?: ownBlock(InteractionState.Idle)
+            ?: super.blockFor(state)
     }
 }
 
 /**
+ * Creates an [InteractionTransitions].
+ */
+inline fun interactionTransitions(block: InteractionTransitions.() -> Unit) =
+    InteractionTransitions().apply(block)
+
+/**
  * Sets the [InteractionController.transitions] of this component.
  */
-inline fun Interactive.transitions(block: StateTransitions.() -> Unit) {
-    interaction.transitions = StateTransitions().apply(block)
+inline fun Interactive.transitions(block: InteractionTransitions.() -> Unit) {
+    interaction.transitions = interactionTransitions(block)
 }

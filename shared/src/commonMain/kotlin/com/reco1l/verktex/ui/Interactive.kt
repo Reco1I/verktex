@@ -34,7 +34,7 @@ interface Interactive {
      * [InteractionController.transitions] are set (e.g. [Button] scaling while pressed). Unlike those,
      * having them doesn't make the component [isHoverable].
      */
-    val defaultTransitions: StateTransitions?
+    val defaultTransitions: StateTransitions<InteractionState>?
         get() = null
 
     /**
@@ -81,11 +81,11 @@ class InteractionController(private val owner: Component) {
     var onHoverExit: (() -> Unit)? = null
 
     /**
-     * The transforms to run when [Interactive.interactionState] changes, see [StateTransitions]. They
+     * The transforms to run when [Interactive.interactionState] changes, see [InteractionTransitions]. They
      * replace the built-in feedback of the components that have one, their
      * [Interactive.defaultTransitions].
      */
-    var transitions: StateTransitions? = null
+    var transitions: StateTransitions<InteractionState>? = null
         set(value) {
             field = value
             lastState = null
@@ -128,7 +128,7 @@ class InteractionController(private val owner: Component) {
         val block = transitions?.blockFor(state)
         if (block != null) {
             val slot = stateTransition ?: owner.transitionSlot().also { stateTransition = it }
-            slot.run(block)
+            slot.run { transformSequence(block = block) }
         } else {
             stateTransition?.cancel()
         }

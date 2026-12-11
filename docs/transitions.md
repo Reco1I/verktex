@@ -1,17 +1,24 @@
 # Transitions
 
-The Transitions API lets a component animate as the user interacts with it. A component declares
-transforms for each interaction state: idle, hovered, pressed and disabled. The engine runs the
-matching block when the state changes. It's built on [transforms](transforms.md)
-(`scaleTo`, `fadeTo`, `rotateTo`, `moveTo`, `colorTo`…) and on hover, which is described below.
+The Transitions API lets a component animate as its state changes. A component declares a block of
+transforms for each state, and the matching block plays when the state changes. The state can be the
+interaction state the engine tracks (idle, hovered, pressed and disabled), a state of the component's own of
+any type (expanded, the selected tab…), or a result played at a time on a clock that can jump (a hit
+object's judgement). It's built on [transforms](transforms.md): a block is a `TransformSequence`
+(`scaleTo`, `fadeTo`, `rotateTo`, `moveTo`, `colorTo`, `then`, `delay`…), played as running transforms,
+relative to now, or as kept transforms, at an absolute time, see [Running or kept](#running-or-kept). Hover
+is described below.
 
 Sources:
 
-- `ui/InteractionState.kt` defines `InteractionState`, `StateTransitions` and the `transitions { }` builder.
+- `ui/StateTransitions.kt` defines `StateTransitions<S>`, transitions keyed by a state of any type, played
+  running or kept, and `TransitionState<S>`, a component's state of its own that plays them, see
+  [Custom states](#custom-states).
+- `ui/InteractionState.kt` defines `InteractionState`, `InteractionTransitions` and the `transitions { }` builder.
 - `ui/Interactive.kt` defines `Interactive`, the components with an interaction state, and their
   `InteractionController` (`interaction`): hover, transitions and state callbacks.
 - `ui/HoverTracker.kt` and `input/InputEvent.kt` (`HoverEvent`) resolve which components are hovered.
-- `HoverTest` (`shared/src/desktopTest/`) covers the behavior described here. The "Verktex/Hover and
+- `HoverTest` and `StateTransitionsTest` (`shared/src/desktopTest/`) cover the behavior described here. The "Verktex/Hover and
   transitions" UI test shows it on screen.
 
 ## Quick start
@@ -42,8 +49,9 @@ clickableContainer {
 }
 ```
 
-Each block runs with the component as its receiver, so `scaleTo(…)` animates the component itself.
-Durations are in seconds, as with any transform.
+Each block is a `TransformSequence` of the component, so `scaleTo(…)` animates the component itself.
+Transforms added one after another start together; `then()` and `delay(…)` make the next ones wait, and
+`fromStart()` goes back to the start of the block. Durations are in seconds, as with any transform.
 
 ## Interaction states
 
@@ -69,17 +77,23 @@ override val interactionState
 
 ## Declaring transitions
 
-`transitions { }` creates a `StateTransitions` and sets it as the component's `interaction.transitions`. It
-replaces any transitions set before. Inside it:
+`transitions { }` creates an `InteractionTransitions` and sets it as the component's `interaction.transitions`.
+It replaces any transitions set before. Inside it:
 
 - `idle { }`, `hovered { }`, `pressed { }` and `disabled { }` set the block for one state.
-- `this[state] = { … }` sets a block when the state is a variable.
+- `on(state) { … }` sets a block when the state is a variable, `on(a, b) { … }` the same block for several.
+- `otherwise { }` sets the block of the states left without one.
 
 A state without a block runs the block of a related state:
 
 - `Pressed` runs `hovered`, or `idle` when there's no `hovered` block. A touch never hovers, but a
   press still shows the hover feedback.
 - `Hovered` and `Disabled` run `idle`.
+- Without those, the `otherwise` block runs.
+
+`interactionTransitions { }` creates one without setting it, to share between components (e.g. in a
+companion object). `interaction.transitions` takes any `StateTransitions<InteractionState>`: one made with
+`stateTransitions { }` has only the `otherwise` fallback.
 
 With only an `idle` and a `hovered` block, the component reacts to hover, and keeps the hovered look
 while pressed.
@@ -122,10 +136,8 @@ Only the transforms the block added to the component itself are tracked, through
   were added, so the most recent one sets the property each frame.
 - **Transforms on other components aren't tracked.** A block that animates a child (`icon.scaleTo(…)`)
   must set that property in every state's block, or the child keeps its last value.
-- `transformSequence { }` inside a block is tracked, since it adds to the component's transforms.
-  Steps that haven't started yet are cancelled too.
-- A block that calls `clearTransforms()` or `clearAnimations()` clears everything on the component,
-  including other transforms, and nothing is tracked for that state.
+- Steps of the block that haven't started yet (after a `then()` or a `delay`) are cancelled too.
+- A block's receiver is the sequence, not the component: it can't clear the component's transforms.
 
 ### Built-in feedback
 
@@ -153,6 +165,75 @@ buttons and the accent on the others. The other controls draw it in the accent.
 Things that set properties every frame override transitions on the same property. This applies to
 `onUpdate` easing like the button's, and to [kept transforms](transforms.md#kept-transforms), which apply
 after running ones. Don't combine them on the same property.
+
+## Custom states
+
+`InteractionState` is the state the engine tracks for every interactive component. A component's own
+states (expanded or collapsed, the selected tab, loading…) have transitions of their own, keyed by a value
+of any type, through a `TransitionState<S>`:
+
+```kotlin
+enum class Status { Online, Away, Offline }
+
+val status = indicator.transitionState(initial = Status.Online) {
+    on(Status.Online) { colorTo(Colors.Green, 0.2f).fadeTo(1f, 0.2f) }
+    on(Status.Away) { colorTo(Colors.Yellow, 0.2f) }
+    otherwise { fadeTo(0.4f, 0.2f) }
+}
+
+status.value = Status.Away
+```
+
+- `on(state) { … }` sets the block of a state (`on(a, b) { … }` of several), and `otherwise { … }` the one
+  of every state without its own. A state with neither cancels what the previous block started and runs nothing.
+- Setting `value` to another state runs as an interaction state change does (see [How they run](#how-they-run)):
+  what the previous block started and is still running is cancelled, keeping its values, and the new block's
+  transforms start from the current ones. Setting the same value does nothing.
+- The initial state plays nothing: the component should start with its look.
+- `follow(bindable)` takes a `Bindable`'s value as the state, now and on each of its changes, until the
+  component is detached (through its `bindings`).
+- `play(state, time)` plays the state's block as kept transforms instead, see below.
+- The transitions are a `StateTransitions<S>` (`stateTransitions { }`), which keeps no state: one instance
+  can be shared by every component, with `transitionState(initial, transitions)`.
+
+Unlike the interaction state, a `TransitionState` isn't polled: it only plays when its value is set. It's a
+`TransitionSlot` that knows its blocks; an animation that isn't a choice between states (a thumb growing
+while dragged and bouncing back) can still use a `transitionSlot()` directly.
+
+## Running or kept
+
+The same `StateTransitions` play either kind of [transform](transforms.md#how-they-run):
+
+| | Running | Kept |
+|-|-|-|
+| Played with | `transitions.run(component, state)`, `TransitionState.value`, the interaction state | `transitions.play(component, state, time)`, `TransitionState.play(state, time)` |
+| Starts | Now | At `time`, on the component's clock |
+| The previous state's transforms | Cancelled by a `TransitionState` or the interaction controller (`run` alone cancels nothing) | Kept: seeking back before `time` shows the earlier state again |
+| For | UI | A clock that can jump, such as gameplay's |
+
+Kept transitions are how gameplay reacts to a result, e.g. a judgement keyed by the hit result:
+
+```kotlin
+private val judgement = stateTransitions<HitResult> {
+    on(HitResult.Miss) {
+        fadeInFrom(0f, 0.15f).then(0.5f).fadeOut(0.2f)
+        fromStart().moveToY(40f, 0.85f, Easing.InQuad)
+    }
+    on(HitResult.SliderPoint) {}
+    otherwise { scaleTo(1.4f, 0.1f).then().scaleTo(1f, 0.1f).delay(0.6f).fadeOut(0.2f) }
+}
+
+val endTime = judgement.play(piece, result, hitTime)
+```
+
+- `play` returns the time the component's transforms end at (`transformsEndTime()`), or `time` when the
+  state has no block, to extend a lifetime with. `run` returns whether the state had a block.
+- Nothing is polled: playing is an event at a time. Clear the component's transforms to play it anew.
+- `fromStart()` goes back to the time the block started at keeping the kind of transforms the sequence adds,
+  where `at(time)` would make a running block add kept ones. `startTime` is that time.
+- A reaction that changes several components, or the tree (a hit object's pieces, removed as it's judged),
+  isn't a block of one component: write it as code keyed by the state, placing each piece's transforms with
+  `transformsAt(time)`, as the game's hit objects do in their `playState`.
 
 ## Hover
 
