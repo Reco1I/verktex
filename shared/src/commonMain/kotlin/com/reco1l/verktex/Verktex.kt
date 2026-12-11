@@ -4,6 +4,7 @@ import kotlin.concurrent.Volatile
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 import kotlin.time.Duration.Companion.seconds
+import com.reco1l.verktex.bindables.Bindable
 import com.reco1l.verktex.time.monotonicNanos
 import com.reco1l.verktex.ui.Component
 import kotlinx.atomicfu.locks.withLock
@@ -403,6 +404,18 @@ object Verktex {
     // frame so short that eased interpolations barely move.
     private val UPDATE_INTERVAL = 1.seconds / 1000
 
+    // In the background nothing is drawn, and the update goes on at a rate that keeps the application's work (its
+    // downloads, imports, connections) going without spending a core on it.
+    private val BACKGROUND_UPDATE_INTERVAL = 1.seconds / 30
+
+    /**
+     * Whether the application is active: in the foreground and drawn. It goes false as the engine is [pause]d, the
+     * application sent to the background, and back as it's [resume]d, changing on the update thread, as
+     * osu!framework's `IsActive`: what shouldn't go on unseen, such as gameplay, pauses itself following it.
+     */
+    @JvmStatic
+    val isActive = Bindable(true)
+
     // Frames are drawn at most this often. With vsync the display's refresh rate is the limit, but
     // without it the draw worker would otherwise render thousands of frames a second for nothing.
     private val DRAW_INTERVAL = 1.seconds / 1000
@@ -452,18 +465,18 @@ object Verktex {
             return
         }
 
-        Logger.i("Verktex", "Resuming draw and update workers...")
+        Logger.i("Verktex", "Resuming the draw worker and the full update rate...")
 
         drawWorker.resume()
-        updateWorker.resume()
-
-        clock.start()
+        updateWorker.minimumInterval = UPDATE_INTERVAL
+        scheduleOnUpdate { isActive.value = true }
 
         paused = false
     }
 
     /**
-     * Pauses the engine's main loops for drawing and updating.
+     * Pauses the engine as the application goes to the background: nothing is drawn, and the update goes on at a lower
+     * rate, with [isActive] false.
      */
     fun pause() {
         if (!started) {
@@ -476,15 +489,14 @@ object Verktex {
             return
         }
 
-        Logger.i("Verktex", "Pausing draw and update workers...")
+        Logger.i("Verktex", "Pausing the draw worker and lowering the update rate...")
 
         // The process can be killed while paused.
         Settings.flush()
 
-        clock.pause()
-
         drawWorker.pause()
-        updateWorker.pause()
+        updateWorker.minimumInterval = BACKGROUND_UPDATE_INTERVAL
+        scheduleOnUpdate { isActive.value = false }
 
         paused = true
     }

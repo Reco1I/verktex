@@ -1,6 +1,7 @@
 package com.reco1l.verktex.worker
 
 import kotlin.concurrent.Volatile
+import kotlin.time.Duration
 
 interface LoopWorker {
 
@@ -8,6 +9,11 @@ interface LoopWorker {
      * The name of the worker thread, which can be used for identification and debugging purposes.
      */
     val name: String
+
+    /**
+     * The least time between two loops, changed as the application goes to the background and back.
+     */
+    var minimumInterval: Duration
 
     /**
      * Starts the worker thread, initiating its execution.

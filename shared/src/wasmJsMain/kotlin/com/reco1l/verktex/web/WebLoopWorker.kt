@@ -3,6 +3,7 @@ package com.reco1l.verktex.web
 import com.reco1l.verktex.Platform
 import com.reco1l.verktex.worker.LoopWorker
 import kotlinx.browser.window
+import kotlin.time.Duration
 
 /**
  * A [LoopWorker] on the web, where there's a single thread: every worker loops once per animation frame
@@ -16,6 +17,9 @@ class WebLoopWorker(
      */
     internal val order: Int,
 ) : LoopWorker {
+
+    // Each worker loops once a frame of the browser, which throttles the frames of a hidden page itself.
+    override var minimumInterval: Duration = Duration.ZERO
 
     private var running = false
     private var paused = false

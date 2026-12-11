@@ -1,6 +1,7 @@
 package com.reco1l.verktex.worker
 
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.nanoseconds
 import com.reco1l.verktex.time.monotonicNanos
 import java.util.concurrent.ConcurrentLinkedQueue
 
@@ -13,7 +14,13 @@ abstract class ThreadLoopWorker(
     minimumInterval: Duration = Duration.ZERO
 ) : LoopWorker {
 
-    private val minimumIntervalNanos = minimumInterval.inWholeNanoseconds
+    @Volatile private var minimumIntervalNanos = minimumInterval.inWholeNanoseconds
+
+    override var minimumInterval: Duration
+        get() = minimumIntervalNanos.nanoseconds
+        set(value) {
+            minimumIntervalNanos = value.inWholeNanoseconds
+        }
     private var lastLoopNanos = 0L
 
     @Volatile private var running = true
@@ -52,6 +59,7 @@ abstract class ThreadLoopWorker(
     }
 
     private fun waitForInterval() {
+        val minimumIntervalNanos = minimumIntervalNanos
         if (minimumIntervalNanos <= 0) return
 
         // Loops are scheduled from the previous deadline rather than from when the previous loop

@@ -76,6 +76,9 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
 - The desktop target compiles against the API of Java 11 (`-Xjdk-release=11`): `PixelBuffer` is
   expected abstract, as `java.nio.ByteBuffer` is on Android and up to Java 16.
 - API only the platform sources should use is public under `@VerktexPlatformApi`.
+- `Verktex.pause()` (the application in the background) stops drawing but not updating: the update worker goes on at
+  30 Hz (`LoopWorker.minimumInterval`) and `Verktex.isActive` goes false on the update thread, for what shouldn't go
+  on unseen to pause itself, as osu!framework's `IsActive`.
 - Engine-wide behavior an application chooses (e.g. a right click as a long press, the distance of a
   wheel notch) is a `VerktexOptions` field: the host gives them (`GameHost.options`) and
   `Verktex.initialize` keeps them in `Verktex.options`. User preferences are `VerktexSettings` instead.
