@@ -582,6 +582,25 @@ object Verktex {
     }
 
     /**
+     * Replaces the topmost scene with [scene]: going back from it goes to the scene below, which isn't entered in
+     * between, as it would be popping the topmost scene and pushing [scene].
+     */
+    @JvmStatic
+    fun replaceScene(scene: Scene): Unit = treeLock.withLock {
+        sceneHost?.let {
+            it.replaceScene(scene)
+            return
+        }
+
+        val previousScene = sceneStack.removeLast()
+        sceneStack.addLast(scene)
+
+        previousScene.onLeave()
+        scene.onEnter()
+        focusManager.validate()
+    }
+
+    /**
      * Replaces every scene in the stack with [scene], so that none of them can be gone back to, like a
      * splash screen once the game has started.
      */
@@ -877,6 +896,15 @@ interface SceneHost {
      * Removes the topmost scene and returns it, or null if the host has no scenes.
      */
     fun popScene(): Scene?
+
+    /**
+     * Replaces the topmost scene of the host with [scene], without entering the one below in between. By default, pops
+     * it and pushes [scene].
+     */
+    fun replaceScene(scene: Scene) {
+        popScene()
+        pushScene(scene)
+    }
 
     /**
      * Replaces every scene of the host with [scene]. By default, pops them all and pushes it.

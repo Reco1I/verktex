@@ -38,8 +38,15 @@ class BASSAudioStream(
             return BASS.BASS_ChannelBytes2Seconds(id, length)
         }
 
+    // Whether the stream played to its end, which BASS then reports as the position 0: it reads as its length until
+    // it's played or moved again, as osu!framework's tracks do, so a clock following it doesn't jump back.
+    @Volatile
+    private var hasCompleted = false
+
     override var position: Double
         get() {
+            if (hasCompleted && !isPlaying) return length
+
             val pos = BASS.BASS_ChannelGetPosition(id, BASS.BASS_POS_BYTE)
             if (pos == -1L) return 0.0
             return BASS.BASS_ChannelBytes2Seconds(id, pos)
@@ -47,6 +54,7 @@ class BASSAudioStream(
         set(value) {
             if (value < 0.0) throw IllegalArgumentException("Position cannot be negative")
 
+            hasCompleted = false
             val pos = BASS.BASS_ChannelSeconds2Bytes(id, value)
 
             // While changing the speed the output position isn't the one that has to be moved.
@@ -122,7 +130,7 @@ class BASSAudioStream(
     private val baseFrequency = readAttribute(id, BASS.BASS_ATTRIB_FREQ)
 
     // Kept referenced as long as the sync exists, JNA frees a collected callback.
-    private val endSync = BASS.SyncProc { _, _, _, _ -> onEnd?.invoke() }
+    private val endSync = BASS.SyncProc { _, _, _, _ -> onCompleted() }
 
     private val spectrumBuffer by lazy {
         ByteBuffer.allocateDirect(FFT_SIZE shl 1).order(ByteOrder.nativeOrder())
@@ -171,6 +179,7 @@ class BASSAudioStream(
 
     override fun play(restart: Boolean) {
         if (isPlaying && !restart) return
+        hasCompleted = false
         BASS.BASS_ChannelPlay(id, restart)
     }
 
@@ -180,7 +189,16 @@ class BASSAudioStream(
     }
 
     override fun stop() {
+        hasCompleted = false
         BASS.BASS_ChannelStop(id)
+    }
+
+    // From BASS's thread, at the end of the stream, or of each loop while it's looping.
+    private fun onCompleted() {
+        if (!looping) {
+            hasCompleted = true
+        }
+        onEnd?.invoke()
     }
 
     override fun dispose() {

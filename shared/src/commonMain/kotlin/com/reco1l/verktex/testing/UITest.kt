@@ -272,6 +272,27 @@ class UITestStage internal constructor(private val logger: (String) -> Unit) : C
         return scene
     }
 
+    override fun replaceScene(scene: Scene) {
+        val previous = scenes.lastOrNull() ?: return pushScene(scene)
+
+        if (!allowsNavigation) {
+            log("Blocked opening ${scene::class.simpleName}")
+            return
+        }
+
+        scenes.removeLast()
+        this -= previous
+
+        // Singleton scenes keep the parent of a previous stage otherwise.
+        scene.removeSelf()
+        scenes.addLast(scene)
+        add(scenes.size - 1, scene)
+
+        previous.onLeave()
+        scene.isVisible = true
+        scene.onEnter()
+    }
+
     /**
      * Pops the scenes of the test and runs the [onDispose] blocks.
      */
