@@ -201,14 +201,14 @@ androidComponents {
 // pick a newer one of the same major versions (avformat 62, avcodec 62, avutil 60, swscale 9) and
 // update the release, the assets and the checksums. FFmpegVideoDecoder reads structs at the offsets
 // of these versions and refuses others.
-val ffmpegRelease = "autobuild-2026-11-24-12-41"
+val ffmpegRelease = "autobuild-2026-12-11-12-45"
 val ffmpegBuilds = mapOf(
-    "win32-x86-64" to ("ffmpeg-n8.1.3-41-ga8029b6528-win64-lgpl-shared-8.1.zip" to
-        "dbed3e64d68de76472bf2cd0b0f3250384fb96bac14b635a708e998f6e1d6996"),
-    "linux-x86-64" to ("ffmpeg-n8.1.3-41-ga8029b6528-linux64-lgpl-shared-8.1.tar.xz" to
-        "8d6114c1a6dfd92e0eb383c1a3064b6ef062a53cd9c0fc286f3ee44845192775"),
-    "linux-aarch64" to ("ffmpeg-n8.1.3-41-ga8029b6528-linuxarm64-lgpl-shared-8.1.tar.xz" to
-        "efaa5e961dd929e6f6e1c39d868fe7105f46d861faceed03d15f7a26401f496b"),
+    "win32-x86-64" to ("ffmpeg-n8.1.4-18-g22b33bc196-win64-lgpl-shared-8.1.zip" to
+        "b1f3e1db6c559c6af2848ff727dbb719cf0a5b91a8b0c62e307ddf89851ef7c5"),
+    "linux-x86-64" to ("ffmpeg-n8.1.4-18-g22b33bc196-linux64-lgpl-shared-8.1.tar.xz" to
+        "4a262c0cf09b065380b4fe8a4e5f33faf67a5f4b0f1d073245ebadca87454316"),
+    "linux-aarch64" to ("ffmpeg-n8.1.4-18-g22b33bc196-linuxarm64-lgpl-shared-8.1.tar.xz" to
+        "7460ff4368074c345f6edf48610e88542abbd738fd6d55225d868a8c4886041f"),
 )
 
 // JNA's name for the platform, which FFmpegVideoDecoder looks the libraries up under.
