@@ -132,15 +132,7 @@ actual object Platform {
             return null
         }
 
-    actual val canForceMaxRefreshRate = false
-
     actual val canScaleResolution = false
-
-    actual var forceMaxRefreshRate = false
-        set(value) {
-            attached
-            field = value
-        }
 
     actual val canPickFiles: Boolean
         get() {

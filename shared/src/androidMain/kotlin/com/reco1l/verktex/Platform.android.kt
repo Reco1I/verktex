@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
-import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
@@ -133,16 +132,7 @@ actual object Platform {
     actual val haptics: Haptics?
         get() = attached.haptics
 
-    // The alternative refresh rates of the display are only known from Android 12.
-    actual val canForceMaxRefreshRate = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-
     actual val canScaleResolution = true
-
-    actual var forceMaxRefreshRate = false
-        set(value) {
-            field = value
-            applyForceMaxRefreshRate(value)
-        }
 
     actual val canPickFiles: Boolean
         get() = activity != null
@@ -248,26 +238,6 @@ actual object Platform {
 
     actual fun createVideoDecoder(path: String): VideoDecoder? {
         return if (canPlayVideos) ExoPlayerVideoDecoder(context, path) else null
-    }
-
-
-    private fun applyForceMaxRefreshRate(enabled: Boolean) {
-        val activity = activity ?: return
-
-        activity.runOnUiThread {
-            @Suppress("DEPRECATION")
-            val display = activity.windowManager.defaultDisplay
-            val fastestMode = display.supportedModes.maxByOrNull { it.refreshRate }
-
-            val attributes = activity.window.attributes
-            attributes.preferredDisplayModeId = if (enabled && fastestMode != null) fastestMode.modeId else 0
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                attributes.preferMinimalPostProcessing = enabled && display.isMinimalPostProcessingSupported
-            }
-
-            activity.window.attributes = attributes
-        }
     }
 
 
