@@ -105,8 +105,9 @@ class TabSelector : Container() {
 
     override fun onMeasure(parentConstraints: LayoutConstraints, contentConstraints: LayoutConstraints): Vec2 {
         // The tabs share the selector's width equally. A selector wrapping them is as wide as its widest
-        // tab times their count, so none of them is narrower than its text, which would wrap.
-        if (width is Dimension.ContentSizeFraction) {
+        // tab times their count, so none of them is narrower than its text, which would wrap. Filling a width
+        // without a limit, as a dropdown's rows do, wraps them too.
+        if (width is Dimension.ContentSizeFraction || !parentConstraints.availableWidth.isFinite()) {
             val unbounded = contentConstraints.loosen().copy(maxWidth = Float.POSITIVE_INFINITY)
             var widest = 0f
             var count = 0

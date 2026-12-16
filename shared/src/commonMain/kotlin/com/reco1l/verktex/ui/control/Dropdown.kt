@@ -37,10 +37,11 @@ import com.reco1l.verktex.ui.themed
 import com.reco1l.verktex.ui.FAIcon
 import com.reco1l.verktex.ui.Icon
 import com.reco1l.verktex.data.Colors
+import com.reco1l.verktex.ui.shape.Box
 
 /**
- * A menu opened from a [trigger]: rows of buttons ([addButton]), of any component ([addItem]), and of submenus
- * ([addSubmenu]), dropdowns of their own opened beside the row that opens them, which is selected while they're open,
+ * A menu opened from a [trigger]: rows of buttons ([addButton]), of any component ([addItem]), separators between
+ * groups of rows ([addSeparator]), and of submenus ([addSubmenu]), dropdowns of their own opened beside the row that opens them, which is selected while they're open,
  * and close with the menu.
  */
 class Dropdown(var trigger: Component) : ScrollableContainer() {
@@ -355,6 +356,20 @@ class Dropdown(var trigger: Component) : ScrollableContainer() {
     fun <T : Component> addItem(component: T): T {
         optionsContainer += component
         return component
+    }
+
+    /**
+     * Adds a thin line across the menu, between groups of rows.
+     */
+    fun addSeparator(): Box {
+        val separator = Box().apply {
+            width = Dimension.FillAvailable
+            height = 1f.dip
+            color = themed { palette.border }
+        }
+
+        optionsContainer += separator
+        return separator
     }
 
     /**

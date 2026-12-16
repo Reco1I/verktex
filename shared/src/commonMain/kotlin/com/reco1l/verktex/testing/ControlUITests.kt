@@ -264,6 +264,7 @@ private fun UITestStage.dropdowns() {
             text = "Plain action"
             onActionUp = { log("Plain action"); hideAll() }
         }
+        addSeparator()
         size = addSubmenu({ text = "Size" }) {
             for (name in listOf("Small", "Medium", "Large")) {
                 val button = addButton {
