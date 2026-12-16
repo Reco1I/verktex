@@ -4,7 +4,7 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
-// Built by :desktop-natives into the resources, at natives/<platform>/. A library can't be loaded
+// Built by :natives:desktop into the resources, at natives/<platform>/. A library can't be loaded
 // from a jar, it's copied to a temporary folder first. Only Linux x64 is built so far.
 internal actual fun loadVulkanLibrary() {
     val os = System.getProperty("os.name").lowercase()
@@ -16,7 +16,7 @@ internal actual fun loadVulkanLibrary() {
 
     val resource = "/natives/$platform/libverktex_vulkan.so"
     val input = VKNative::class.java.getResourceAsStream(resource)
-        ?: throw UnsatisfiedLinkError("$resource isn't packaged, it wasn't built (see :desktop-natives).")
+        ?: throw UnsatisfiedLinkError("$resource isn't packaged, it wasn't built (see :natives:desktop).")
 
     val directory = Files.createTempDirectory("verktex-vulkan").toFile()
     val library = File(directory, "libverktex_vulkan.so")

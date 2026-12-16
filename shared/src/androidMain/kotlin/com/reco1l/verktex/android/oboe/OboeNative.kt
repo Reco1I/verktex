@@ -4,7 +4,7 @@ import com.reco1l.verktex.Logger
 
 /**
  * The JNI functions of `libverktex_audio` (`natives/audio/android/audio_jni.cpp`, built by
- * `:android-natives`): the engine's native audio core and its Oboe output. Handles are native
+ * `:natives:android`): the engine's native audio core and its Oboe output. Handles are native
  * pointers, never used after they're released.
  */
 internal object OboeNative {

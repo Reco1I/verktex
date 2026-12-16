@@ -1,5 +1,5 @@
 # The native audio core of Verktex, see docs/audio-backends.md. Platform independent: Android links it
-# into the library of the Oboe backend (android-natives), and on its own it builds with its tests:
+# into the library of the Oboe backend (natives/android), and on its own it builds with its tests:
 #
 #   cmake -S natives/audio -B build/audio -DVERKTEX_AUDIO_TESTS=ON && cmake --build build/audio && ctest --test-dir build/audio
 cmake_minimum_required(VERSION 3.18.1)

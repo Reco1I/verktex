@@ -2,7 +2,7 @@
 
 // What the Vulkan backend's core (vk_context.cpp) takes from the platform it's built for: the Vulkan
 // headers with the platform's window system, and logging. Android builds with
-// VK_USE_PLATFORM_ANDROID_KHR, see android-natives; desktop gets its surfaces from GLFW, so it needs
+// VK_USE_PLATFORM_ANDROID_KHR, see natives/android; desktop gets its surfaces from GLFW, so it needs
 // no window system of its own.
 
 #include <vulkan/vulkan.h>

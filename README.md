@@ -9,7 +9,8 @@ settings, localization, networking and video.
 | `:shared` | The engine, with an `android` and a `desktop` target over common code. |
 | `:androidApp` | The browser of its UI tests on Android. |
 | `:desktopApp` | The browser of its UI tests on desktop. |
-| `:android-natives` | The native code of the Android platform, and its compiled shaders. |
+| `:natives:android` | The native code of the Android platform, and its compiled shaders. |
+| `:natives:desktop` | The native code of the desktop platform, and its compiled shaders. |
 | `:shadertools` | The shader translator, used by the Vulkan backend and by the build. |
 
 ## Building

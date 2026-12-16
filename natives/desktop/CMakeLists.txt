@@ -6,7 +6,7 @@ project(verktex_native CXX)
 # Its sources are shared with Android, in natives/vulkan at the root of Verktex. The build passes the
 # folders of the Vulkan headers and of jni.h (both from the NDK, so no Vulkan SDK or JDK headers are
 # needed).
-set(VULKAN_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/../../../../natives/vulkan)
+set(VULKAN_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/../vulkan)
 
 add_library(verktex_vulkan SHARED
         ${VULKAN_SOURCES}/vk_context.cpp

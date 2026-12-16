@@ -12,7 +12,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 //   clocks). It can't depend on Android or the JVM, and expects what differs per platform, e.g.
 //   Platform.
 // - jvmMain: what Android and desktop share because both run on a JVM, e.g. ThreadLoopWorker.
-// - androidMain: the Android platform. Its native code is in :android-natives.
+// - androidMain: the Android platform. Its native code is in :natives:android.
 // - desktopMain: the desktop platform (OpenGL 3.3 through LWJGL and GLFW, BASS through JNA), see
 //   docs/desktop-platform.md.
 // - wasmJsMain: the web platform (Kotlin/Wasm, WebGL 2, the browser's single thread), see
@@ -125,7 +125,7 @@ kotlin {
             implementation(libs.media3.decoder.ffmpeg)
 
             // The native library of the Vulkan backend and the SPIR-V of the built-in shaders.
-            implementation(project(":android-natives"))
+            implementation(project(":natives:android"))
         }
 
         getByName("androidHostTest").dependencies {
@@ -145,7 +145,7 @@ kotlin {
                 runtimeOnly("org.lwjgl:lwjgl-vulkan::natives-macos-arm64")
 
                 // The native library of the Vulkan backend and the SPIR-V of the built-in shaders.
-                implementation(project(":desktop-natives"))
+                implementation(project(":natives:desktop"))
 
                 // lwjgl-freetype rasterises fonts, variable ones on their axes; lwjgl-stb decodes and encodes images;
                 // lwjgl-tinyfd opens the system's file dialogs.

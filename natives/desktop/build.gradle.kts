@@ -1,7 +1,7 @@
 import java.io.ByteArrayOutputStream
 import java.util.Properties
 
-// What the desktop platform needs natively, the counterpart of :android-natives: the library of the
+// What the desktop platform needs natively, the counterpart of :natives:android: the library of the
 // Vulkan backend, built from natives/vulkan with CMake, and the SPIR-V of the built-in shaders. Both
 // are resources, which the desktopMain of :shared depends on. Only Linux x64 is built so far; on other
 // systems, or without CMake, a C++ compiler or the Vulkan loader, nothing is built and desktop stays on
@@ -128,7 +128,7 @@ abstract class BuildVulkanLibrary : DefaultTask() {
 
 val buildVulkanLibrary = tasks.register<BuildVulkanLibrary>("buildVulkanLibrary") {
     sources.set(rootProject.layout.projectDirectory.dir("natives/vulkan"))
-    cmakeLists.set(layout.projectDirectory.file("src/main/cpp/CMakeLists.txt"))
+    cmakeLists.set(layout.projectDirectory.file("CMakeLists.txt"))
     cmake.set(cmakeExecutable?.path ?: "")
     ninja.set(ninjaExecutable?.path ?: "")
     vulkanInclude.set(ndkDirectory?.resolve("sources/third_party/vulkan/src/include")?.path ?: "")
@@ -172,4 +172,9 @@ sourceSets.main {
     resources.srcDir(files(shaderOutput).builtBy(compileVulkanShaders))
     // The translated GLSL the shader compiler leaves next to its output.
     resources.exclude("shaders-glsl450/**")
+}
+
+// Named after the engine rather than the project's folder, the distributions list it in lib/.
+tasks.named<Jar>("jar") {
+    archiveBaseName.set("verktex-natives")
 }

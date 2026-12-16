@@ -102,7 +102,7 @@ class DesktopProvider : Provider {
     }
 
     override fun createShaderSource(vertexShaderPath: String, fragmentShaderPath: String, isExternal: Boolean): Shader.Source? {
-        // The SPIR-V of the Vulkan backend, compiled by :desktop-natives next to the built-in shaders.
+        // The SPIR-V of the Vulkan backend, compiled by :natives:desktop next to the built-in shaders.
         return readShaderSource(this, vertexShaderPath, fragmentShaderPath, isExternal) { readSpirv(it, isExternal) }
     }
 

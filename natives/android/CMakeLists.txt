@@ -4,7 +4,7 @@ project(verktex_native CXX)
 
 # The Vulkan backend, see verktex/docs/vulkan-backend.md and vulkan/VKNative.kt. Its sources are
 # shared with the desktop build, in natives/vulkan at the root of Verktex.
-set(VULKAN_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/../../../../natives/vulkan)
+set(VULKAN_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/../vulkan)
 
 add_library(verktex_vulkan SHARED
         ${VULKAN_SOURCES}/vk_context.cpp
@@ -23,7 +23,7 @@ target_link_libraries(verktex_vulkan vulkan android log)
 # core of natives/audio, its Oboe output and its JNI functions. Oboe is built from source at the tag
 # OBOE_VERSION (gradle/libs.versions.toml), so it links with the static STL: its Prefab package is
 # built against c++_shared. OBOE_SOURCE_DIR can point to a checkout of it instead, to build offline.
-set(AUDIO_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/../../../../natives/audio)
+set(AUDIO_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/../audio)
 add_subdirectory(${AUDIO_SOURCES} ${CMAKE_CURRENT_BINARY_DIR}/audio)
 
 if (OBOE_SOURCE_DIR)

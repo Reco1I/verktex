@@ -52,12 +52,12 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
 - `:androidApp`, `:desktopApp` and `:webApp`: the applications, with only their entry points: the
   browsers of the engine's own UI tests (`VerktexUITestActivity`, `VerktexUITestsMain`). The layout follows
   https://kotlinlang.org/docs/multiplatform/multiplatform-project-recommended-structure.html.
-- `:android-natives`: what the Android platform needs from the NDK, which the Kotlin Multiplatform
+- `:natives:android` (`natives/android/`): what the Android platform needs from the NDK, which the Kotlin Multiplatform
   Android plugin can't build: the native library of the Vulkan backend (its sources are shared with
   desktop in `natives/vulkan/`, see `docs/plans/vulkan-backend.md`), the one of the Oboe audio backend
   (the native audio core of `natives/audio/` and Oboe, built from source), the task
   that compiles the shaders to SPIR-V, and the Vulkan validation layer of debug builds.
-- `:desktop-natives`: its desktop counterpart, a plain JVM module whose resources are the Vulkan
+- `:natives:desktop` (`natives/desktop/`): its desktop counterpart, a plain JVM module whose resources are the Vulkan
   backend's library, built from `natives/vulkan/` with CMake (Linux x64 so far, skipped without the
   tools), and the SPIR-V of the built-in shaders.
 - `:shadertools` (`shadertools/`): the shader translator, used by the Vulkan backend and the build.
