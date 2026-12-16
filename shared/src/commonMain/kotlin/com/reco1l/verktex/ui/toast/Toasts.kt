@@ -35,6 +35,12 @@ object Toasts {
      */
     val Long = 3500.milliseconds
 
+    /**
+     * The hint shown below a dismissible [Toast] on touch platforms. A [CharSequence], so an
+     * application can give a localized one that follows the language.
+     */
+    var swipeHint: CharSequence = "Swipe to dismiss"
+
     private const val FADE_DURATION = 0.2f
 
     private val container = Container().apply {

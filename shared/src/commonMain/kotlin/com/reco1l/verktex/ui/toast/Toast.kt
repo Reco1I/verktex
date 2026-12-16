@@ -1,5 +1,7 @@
 package com.reco1l.verktex.ui.toast
 
+import com.reco1l.verktex.Platform
+import com.reco1l.verktex.PlatformTarget
 import com.reco1l.verktex.data.Anchor
 import com.reco1l.verktex.data.Background
 import com.reco1l.verktex.data.CornerRadius
@@ -11,6 +13,7 @@ import com.reco1l.verktex.input.InputEvent
 import com.reco1l.verktex.input.PointerEvent
 import com.reco1l.verktex.math.Easing
 import com.reco1l.verktex.ui.Button
+import com.reco1l.verktex.ui.Component
 import com.reco1l.verktex.ui.FAIcon
 import com.reco1l.verktex.ui.IconButton
 import com.reco1l.verktex.ui.container.setHierarchyScrollPrevention
@@ -25,8 +28,8 @@ import com.reco1l.verktex.ui.themed
  * A message shown above the scene, see [Toasts]: a [text] with an optional [title] above it.
  *
  * A [dismissible][isDismissible] one has a close button and can be swiped sideways, both of which
- * call [onDismiss]. Subclasses can add to it: below the text in [body], and before or after it
- * with [add].
+ * call [onDismiss], and on touch platforms says it can be swiped below its text ([Toasts.swipeHint]).
+ * Subclasses can add to it: below the text with [addToBody], and before or after it with [add].
  */
 open class Toast : LinearContainer() {
 
@@ -43,16 +46,25 @@ open class Toast : LinearContainer() {
         fontSettings = themed { typography.smallBody }
     }
 
+    private val swipeHintText = Text().apply {
+        width = fill()
+        fontSettings = themed { typography.smallCaption }
+        color = themed { palette.contentSubtle }
+        text = Toasts.swipeHint
+        isVisible = false
+    }
+
     /**
-     * The column of the title and the text.
+     * The column of the title, the text and the swipe hint.
      */
-    protected val body = LinearContainer().apply {
+    private val body = LinearContainer().apply {
         orientation = Orientation.Vertical
         width = fill()
         spacing = 2f.dip
 
         +titleText
         +messageText
+        +swipeHintText
     }
 
     private val closeButton = IconButton().apply {
@@ -79,6 +91,7 @@ open class Toast : LinearContainer() {
         set(value) {
             field = value
             closeButton.isVisible = value
+            swipeHintText.isVisible = value && isTouchPlatform
         }
 
     /**
@@ -120,6 +133,14 @@ open class Toast : LinearContainer() {
 
         +body
         +closeButton
+    }
+
+
+    /**
+     * Adds [component] below the text, above the swipe hint.
+     */
+    protected fun addToBody(component: Component) {
+        body.add(body.childCount - 1, component)
     }
 
 
@@ -193,6 +214,9 @@ open class Toast : LinearContainer() {
     }
 }
 
+
+// Where toasts are swiped away with a finger, so the hint is shown.
+private val isTouchPlatform get() = Platform.target == PlatformTarget.Android
 
 private val SWIPE_THRESHOLD = 12f.dip
 
