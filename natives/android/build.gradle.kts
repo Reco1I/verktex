@@ -2,9 +2,8 @@ import java.util.Properties
 
 // What the Android platform needs from the NDK, which the Kotlin Multiplatform Android plugin of
 // :shared can't build: the native library of the Vulkan backend (see docs/vulkan-backend.md), the one
-// of the Oboe audio backend (see docs/audio-backends.md), the
-// SPIR-V of the built-in shaders, compiled with the NDK's glslc, and the Vulkan validation layer of
-// debug builds. It has no code of its own, the androidMain of :shared depends on it.
+// of the Oboe audio backend (see docs/audio-backends.md), and the Vulkan validation layer of debug
+// builds. The Vulkan library compiles the shaders to SPIR-V at runtime, with glslang. It has no code of its own, the androidMain of :shared depends on it.
 plugins {
     alias(libs.plugins.android.library)
 }
@@ -25,6 +24,8 @@ android {
                 arguments += "-DANDROID_STL=c++_static"
                 // Oboe is fetched at this tag and built from source, with the same static STL.
                 arguments += "-DOBOE_VERSION=${libs.versions.oboe.get()}"
+                // glslang, which compiles the shaders at runtime, likewise.
+                arguments += "-DGLSLANG_VERSION=${libs.versions.glslang.get()}"
             }
         }
     }
@@ -69,77 +70,6 @@ val validationLayers: String? = providers.gradleProperty("verktex.validationLaye
     ?: rootProject.file("local.properties").takeIf { it.isFile }?.let { file ->
         Properties().apply { file.inputStream().use(::load) }.getProperty("verktex.validationLayers")
     }
-
-// Vulkan shaders: the built-in GLSL ES shaders are translated and compiled to SPIR-V with the NDK's
-// glslc, and packaged next to them as <name>.spv. Without the NDK they are skipped with a warning.
-abstract class CompileVulkanShaders : DefaultTask() {
-
-    @get:InputDirectory
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val shaderDirectory: DirectoryProperty
-
-    @get:Input
-    abstract val glslc: Property<String>
-
-    @get:Classpath
-    abstract val toolClasspath: ConfigurableFileCollection
-
-    @get:OutputDirectory
-    abstract val outputDirectory: DirectoryProperty
-
-    @get:Inject
-    abstract val exec: ExecOperations
-
-    @TaskAction
-    fun compile() {
-        // The assets keep their path, the SPIR-V of shaders/main.vert is shaders/main.vert.spv.
-        val output = outputDirectory.get().dir("shaders").asFile
-
-        exec.javaexec {
-            classpath = toolClasspath
-            mainClass.set("com.reco1l.verktex.shaders.CompileVulkanShadersKt")
-            args(shaderDirectory.get().asFile.path, output.path, glslc.get())
-        }
-    }
-}
-
-val vulkanShaderTools: Configuration = configurations.create("vulkanShaderTools") {
-    isCanBeConsumed = false
-    isCanBeResolved = true
-    attributes {
-        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage::class.java, Usage.JAVA_RUNTIME))
-    }
-}
-
-dependencies {
-    vulkanShaderTools(dependencies.project(":shadertools"))
-}
-
-// The built-in shaders, which :shared packages itself.
-val sharedAssets: Directory = rootProject.layout.projectDirectory.dir("shared/assets")
-
-val compileVulkanShaders = tasks.register<CompileVulkanShaders>("compileVulkanShaders") {
-    val os = System.getProperty("os.name").lowercase()
-    val host = when {
-        "windows" in os -> "windows-x86_64"
-        "mac" in os -> "darwin-x86_64"
-        else -> "linux-x86_64"
-    }
-    val name = if ("windows" in os) "glslc.exe" else "glslc"
-
-    shaderDirectory.set(sharedAssets.dir("shaders"))
-    toolClasspath.from(vulkanShaderTools)
-    outputDirectory.set(layout.buildDirectory.dir("generated/vulkanShaders"))
-    glslc.set(androidComponents.sdkComponents.ndkDirectory
-        .map { it.file("shader-tools/$host/$name").asFile.path }
-        .orElse(""))
-}
-
-androidComponents {
-    onVariants(selector().all()) { variant ->
-        variant.sources.assets?.addGeneratedSourceDirectory(compileVulkanShaders, CompileVulkanShaders::outputDirectory)
-    }
-}
 
 if (validationLayers != null) {
     val copyValidationLayers = tasks.register<CopyValidationLayers>("copyValidationLayers") {

@@ -2,8 +2,8 @@ import java.io.ByteArrayOutputStream
 import java.util.Properties
 
 // What the desktop platform needs natively, the counterpart of :natives:android: the library of the
-// Vulkan backend, built from natives/vulkan with CMake, and the SPIR-V of the built-in shaders. Both
-// are resources, which the desktopMain of :shared depends on. Only Linux x64 is built so far; on other
+// Vulkan backend, built from natives/vulkan with CMake (with glslang, which compiles the shaders to
+// SPIR-V at runtime), as a resource the desktopMain of :shared depends on. Only Linux x64 is built so far; on other
 // systems, or without CMake, a C++ compiler or the Vulkan loader, nothing is built and desktop stays on
 // OpenGL. See docs/vulkan-backend.md.
 plugins {
@@ -61,6 +61,9 @@ abstract class BuildVulkanLibrary : DefaultTask() {
     abstract val jniHeader: Property<String>
 
     @get:Input
+    abstract val glslangVersion: Property<String>
+
+    @get:Input
     abstract val platform: Property<String>
 
     @get:Internal
@@ -100,6 +103,7 @@ abstract class BuildVulkanLibrary : DefaultTask() {
             "-DCMAKE_BUILD_TYPE=Release",
             "-DVULKAN_INCLUDE=${vulkanInclude.get()}",
             "-DJNI_INCLUDE=${jniInclude.path}",
+            "-DGLSLANG_VERSION=${glslangVersion.get()}",
         )
         if (ninja.get().isNotEmpty()) {
             configure += listOf("-G", "Ninja", "-DCMAKE_MAKE_PROGRAM=${ninja.get()}")
@@ -133,45 +137,14 @@ val buildVulkanLibrary = tasks.register<BuildVulkanLibrary>("buildVulkanLibrary"
     ninja.set(ninjaExecutable?.path ?: "")
     vulkanInclude.set(ndkDirectory?.resolve("sources/third_party/vulkan/src/include")?.path ?: "")
     jniHeader.set(ndkDirectory?.resolve("toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/jni.h")?.path ?: "")
+    glslangVersion.set(libs.versions.glslang)
     platform.set(if (isLinuxX64) "linux-x64" else "")
     workDirectory.set(layout.buildDirectory.dir("vulkanLibrary"))
     outputDirectory.set(layout.buildDirectory.dir("generated/vulkanLibrary"))
 }
 
-// The built-in shaders translated and compiled to SPIR-V with the NDK's glslc, as on Android, as
-// shaders/<name>.spv next to the GLSL ones :shared packages. Without glslc they're skipped with a warning.
-val vulkanShaderTools: Configuration = configurations.create("vulkanShaderTools") {
-    isCanBeConsumed = false
-    isCanBeResolved = true
-    attributes {
-        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage::class.java, Usage.JAVA_RUNTIME))
-    }
-}
-
-dependencies {
-    vulkanShaderTools(dependencies.project(":shadertools"))
-}
-
-val shaderDirectory: Directory = rootProject.layout.projectDirectory.dir("shared/assets/shaders")
-val shaderOutput = layout.buildDirectory.dir("generated/vulkanShaders")
-
-val compileVulkanShaders = tasks.register<JavaExec>("compileVulkanShaders") {
-    val glslc = ndkDirectory?.resolve("shader-tools/linux-x86_64/glslc")?.takeIf { it.canExecute() } ?: findOnPath("glslc")
-
-    inputs.dir(shaderDirectory).withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.property("glslc", glslc?.path ?: "")
-    outputs.dir(shaderOutput)
-
-    classpath = vulkanShaderTools
-    mainClass.set("com.reco1l.verktex.shaders.CompileVulkanShadersKt")
-    args(shaderDirectory.asFile.path, shaderOutput.get().dir("shaders").asFile.path, glslc?.path ?: "")
-}
-
 sourceSets.main {
     resources.srcDir(buildVulkanLibrary.flatMap { it.outputDirectory })
-    resources.srcDir(files(shaderOutput).builtBy(compileVulkanShaders))
-    // The translated GLSL the shader compiler leaves next to its output.
-    resources.exclude("shaders-glsl450/**")
 }
 
 // Named after the engine rather than the project's folder, the distributions list it in lib/.

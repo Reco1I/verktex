@@ -102,13 +102,7 @@ class DesktopProvider : Provider {
     }
 
     override fun createShaderSource(vertexShaderPath: String, fragmentShaderPath: String, isExternal: Boolean): Shader.Source? {
-        // The SPIR-V of the Vulkan backend, compiled by :natives:desktop next to the built-in shaders.
-        return readShaderSource(this, vertexShaderPath, fragmentShaderPath, isExternal) { readSpirv(it, isExternal) }
-    }
-
-    private fun readSpirv(shaderPath: String, isExternal: Boolean): ByteArray? {
-        val path = "$shaderPath.spv"
-        return if (exists(path, isExternal)) read(path, isExternal) else null
+        return readShaderSource(this, vertexShaderPath, fragmentShaderPath, isExternal)
     }
 
 }

@@ -26,12 +26,6 @@ plugins {
 // as resources on desktop.
 val sharedAssets: Directory = layout.projectDirectory.dir("assets")
 
-// The shader import expander of :shadertools, compiled into the web platform, see wasmJsMain.
-val syncShaderImports = tasks.register<Sync>("syncShaderImports") {
-    from(rootProject.layout.projectDirectory.file("shadertools/src/main/kotlin/com/reco1l/verktex/shaders/ShaderImports.kt"))
-    into(layout.buildDirectory.dir("generated/shaderImports/com/reco1l/verktex/shaders"))
-}
-
 val lwjglNatives = listOf("natives-windows", "natives-linux", "natives-linux-arm64", "natives-macos", "natives-macos-arm64")
 
 kotlin {
@@ -110,10 +104,6 @@ kotlin {
         getByName("jvmMain").dependencies {
             // The HTTP engine of Network.
             implementation(libs.ktor.client.okhttp)
-
-            // Shader translation and uniform layouts of the Vulkan backend, shared with the build
-            // that compiles the Vulkan shaders.
-            implementation(project(":shadertools"))
         }
 
         androidMain.dependencies {
@@ -124,7 +114,7 @@ kotlin {
             implementation(libs.media3.exoplayer)
             implementation(libs.media3.decoder.ffmpeg)
 
-            // The native library of the Vulkan backend and the SPIR-V of the built-in shaders.
+            // The native library of the Vulkan backend, which compiles the shaders to SPIR-V.
             implementation(project(":natives:android"))
         }
 
@@ -144,7 +134,7 @@ kotlin {
                 runtimeOnly("org.lwjgl:lwjgl-vulkan::natives-macos")
                 runtimeOnly("org.lwjgl:lwjgl-vulkan::natives-macos-arm64")
 
-                // The native library of the Vulkan backend and the SPIR-V of the built-in shaders.
+                // The native library of the Vulkan backend, which compiles the shaders to SPIR-V.
                 implementation(project(":natives:desktop"))
 
                 // lwjgl-freetype rasterises fonts, variable ones on their axes; lwjgl-stb decodes and encodes images;
@@ -161,10 +151,6 @@ kotlin {
         }
 
         getByName("wasmJsMain") {
-            // The shader imports are expanded at runtime, as on the other platforms, with the
-            // expander of :shadertools, a JVM module the web can't depend on: its source is compiled in.
-            kotlin.srcDir(syncShaderImports)
-
             dependencies {
                 implementation(libs.kotlinx.browser)
                 // Files live in memory, see Platform.fileSystem.

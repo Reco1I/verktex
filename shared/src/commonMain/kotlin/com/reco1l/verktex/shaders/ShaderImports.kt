@@ -18,8 +18,7 @@ package com.reco1l.verktex.shaders
  *
  * A source without imports is returned as it is.
  *
- * Expansion runs before any translation, at runtime as at build time: the SPIR-V compiled at build
- * time and the layout derived from the source at runtime must come from the same text.
+ * Expansion runs before any translation, so every backend translates and compiles the same text.
  */
 object ShaderImports {
 

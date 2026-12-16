@@ -120,18 +120,11 @@ class AndroidProvider(private val context: android.content.Context) : Provider {
         isExternal: Boolean
     ): Shader.Source? {
         return try {
-            readShaderSource(this, vertexShaderPath, fragmentShaderPath, isExternal) { readSpirv(it, isExternal) }
+            readShaderSource(this, vertexShaderPath, fragmentShaderPath, isExternal)
         } catch (e: Exception) {
             e.printStackTrace()
             null
         }
-    }
-
-    // The SPIR-V the build compiled next to a shader, see Shader.Source.
-    private fun readSpirv(shaderPath: String, isExternal: Boolean): ByteArray? {
-        val path = "$shaderPath.spv"
-        if (!exists(path, isExternal)) return null
-        return openFile(path, isExternal)?.use { it.readBytes() }
     }
 
     //endregion

@@ -9,9 +9,8 @@ settings, localization, networking and video.
 | `:shared` | The engine, with an `android` and a `desktop` target over common code. |
 | `:androidApp` | The browser of its UI tests on Android. |
 | `:desktopApp` | The browser of its UI tests on desktop. |
-| `:natives:android` | The native code of the Android platform, and its compiled shaders. |
-| `:natives:desktop` | The native code of the desktop platform, and its compiled shaders. |
-| `:shadertools` | The shader translator, used by the Vulkan backend and by the build. |
+| `:natives:android` | The native code of the Android platform. |
+| `:natives:desktop` | The native code of the desktop platform. |
 
 ## Building
 
@@ -22,7 +21,7 @@ Requires Java 17, and for the Android target the Android SDK (platform `android-
 ./gradlew build
 
 # Tests
-./gradlew :shared:desktopTest :shared:testAndroidHostTest :shadertools:test
+./gradlew :shared:desktopTest :shared:testAndroidHostTest
 
 # The UI test browser, on desktop
 ./gradlew :desktopApp:run

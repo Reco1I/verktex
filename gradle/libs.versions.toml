@@ -9,6 +9,9 @@ media3 = "1.4.1"
 lwjgl = "3.4.3"
 # Built from source by :natives:android (a git tag of https://github.com/google/oboe), see docs/audio-backends.md.
 oboe = "1.9.3"
+# Built from source by the natives (a git tag of https://github.com/KhronosGroup/glslang): it compiles the
+# shaders to SPIR-V at runtime for the Vulkan backend.
+glslang = "16.6.0"
 
 [libraries]
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }

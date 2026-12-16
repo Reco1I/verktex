@@ -2,7 +2,8 @@ package com.reco1l.verktex.shaders
 
 /**
  * Translates GLSL ES 3.00 shaders, the language the engine's shaders are written in, to GLSL 4.50
- * for Vulkan (`GL_KHR_vulkan_glsl`), to be compiled to SPIR-V with glslc. Every stage translates on
+ * for Vulkan (`GL_KHR_vulkan_glsl`), which the Vulkan backend compiles to SPIR-V with glslang at
+ * runtime (`VKShader`). Every stage translates on
  * its own, so a vertex shader shared by several programs compiles once:
  *
  * - `#version 300 es` becomes `#version 450`.

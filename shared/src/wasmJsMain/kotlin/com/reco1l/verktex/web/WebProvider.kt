@@ -6,7 +6,7 @@ import com.reco1l.verktex.Provider
 import com.reco1l.verktex.fonts.FontFamily
 import com.reco1l.verktex.graphics.Shader
 import com.reco1l.verktex.graphics.Texture
-import com.reco1l.verktex.shaders.ShaderImports
+import com.reco1l.verktex.graphics.readShaderSource
 import okio.Path.Companion.toPath
 
 /**
@@ -57,17 +57,7 @@ class WebProvider : Provider {
         }
     }
 
-    // The imports of each stage are expanded as the other platforms do (readShaderSource). WebGL has no
-    // SPIR-V.
     override fun createShaderSource(vertexShaderPath: String, fragmentShaderPath: String, isExternal: Boolean): Shader.Source? {
-        fun expand(path: String): ShaderImports.Expanded? {
-            val text = read(path, isExternal)?.decodeToString() ?: return null
-            return ShaderImports.expand(text, path) { read(it, isExternal)?.decodeToString() }
-        }
-
-        val vertex = expand(vertexShaderPath) ?: return null
-        val fragment = expand(fragmentShaderPath) ?: return null
-
-        return Shader.Source(vertex.source, fragment.source, vertexFiles = vertex.files, fragmentFiles = fragment.files)
+        return readShaderSource(this, vertexShaderPath, fragmentShaderPath, isExternal)
     }
 }

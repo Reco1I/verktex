@@ -46,9 +46,8 @@ class DesktopVulkanContextTest {
             VKNative.uploadTexture(context, texture, 0, 0, 4, 4, pixels, 0, pixels.capacity())
             VKNative.destroyTexture(context, texture)
 
-            val spirv = javaClass.getResourceAsStream("/shaders/color.frag.spv")?.use { it.readBytes() }
-            assumeTrue("The SPIR-V wasn't built (no glslc)", spirv != null)
-            val module = VKNative.createShaderModule(context, spirv!!)
+            val spirv = VKNative.compileShader(SHADER, isFragment = true)
+            val module = VKNative.createShaderModule(context, spirv)
             assertNotEquals(0L, module)
             VKNative.destroyShaderModule(context, module)
 
@@ -57,5 +56,13 @@ class DesktopVulkanContextTest {
         } finally {
             VKNative.destroyContext(context)
         }
+    }
+
+    private companion object {
+        const val SHADER = """
+            #version 450
+            layout(location = 0) out vec4 fragColor;
+            void main() { fragColor = vec4(1.0); }
+        """
     }
 }

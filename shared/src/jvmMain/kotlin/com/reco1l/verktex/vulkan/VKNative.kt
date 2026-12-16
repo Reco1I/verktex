@@ -69,6 +69,14 @@ internal object VKNative {
      */
     @JvmStatic external fun present(context: Long)
 
+    /**
+     * Compiles the GLSL 450 [GLSL450VulkanTranslator][com.reco1l.verktex.shaders.GLSL450VulkanTranslator]
+     * made of a stage to SPIR-V for Vulkan 1.0, with glslang. Needs no context, any thread can call it.
+     *
+     * @throws IllegalArgumentException with the compiler's log when it doesn't compile.
+     */
+    @JvmStatic external fun compileShader(source: String, isFragment: Boolean): ByteArray
+
     @JvmStatic external fun createShaderModule(context: Long, spirv: ByteArray): Long
     @JvmStatic external fun destroyShaderModule(context: Long, module: Long)
 

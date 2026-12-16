@@ -3,6 +3,7 @@
 // the context and giving it a window is each platform's, see vk_jni_android.cpp.
 
 #include "vk_jni.h"
+#include "vk_shader_compiler.h"
 
 namespace verktex::jni {
 
@@ -87,6 +88,28 @@ JNIEXPORT jlong JNICALL VKNATIVE(createShaderModule)(JNIEnv *env, jclass, jlong 
     env->GetByteArrayRegion(spirv, 0, size, reinterpret_cast<jbyte *>(words.data()));
 
     return toHandle(context(handle)->createShaderModule(words.data(), static_cast<size_t>(size)));
+}
+
+// Throws an IllegalArgumentException with the compiler's log when the source doesn't compile. It
+// doesn't use lastError: shaders are compiled where they're made, not only on the draw thread.
+JNIEXPORT jbyteArray JNICALL VKNATIVE(compileShader)(JNIEnv *env, jclass, jstring source, jboolean isFragment) {
+    const char *chars = env->GetStringUTFChars(source, nullptr);
+    std::string text(chars);
+    env->ReleaseStringUTFChars(source, chars);
+
+    std::vector<uint32_t> spirv;
+    std::string error;
+    auto stage = isFragment ? verktex::ShaderStage::Fragment : verktex::ShaderStage::Vertex;
+
+    if (!verktex::compileShader(text, stage, spirv, error)) {
+        env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"), error.c_str());
+        return nullptr;
+    }
+
+    auto size = static_cast<jsize>(spirv.size() * sizeof(uint32_t));
+    jbyteArray result = env->NewByteArray(size);
+    env->SetByteArrayRegion(result, 0, size, reinterpret_cast<const jbyte *>(spirv.data()));
+    return result;
 }
 
 JNIEXPORT void JNICALL VKNATIVE(destroyShaderModule)(JNIEnv *, jclass, jlong handle, jlong module) {

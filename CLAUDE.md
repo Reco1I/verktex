@@ -11,7 +11,7 @@ applications include it (`includeBuild`) and depend on `com.reco1l.verktex:<modu
 ./gradlew build
 
 # Tests
-./gradlew :shared:desktopTest :shared:testAndroidHostTest :shadertools:test
+./gradlew :shared:desktopTest :shared:testAndroidHostTest
 
 # The native audio core's tests (CMake and a C++17 compiler)
 cmake -S natives/audio -B build/audio -DVERKTEX_AUDIO_TESTS=ON && cmake --build build/audio && ctest --test-dir build/audio
@@ -55,12 +55,18 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
 - `:natives:android` (`natives/android/`): what the Android platform needs from the NDK, which the Kotlin Multiplatform
   Android plugin can't build: the native library of the Vulkan backend (its sources are shared with
   desktop in `natives/vulkan/`, see `docs/plans/vulkan-backend.md`), the one of the Oboe audio backend
-  (the native audio core of `natives/audio/` and Oboe, built from source), the task
-  that compiles the shaders to SPIR-V, and the Vulkan validation layer of debug builds.
+  (the native audio core of `natives/audio/` and Oboe, built from source), and the Vulkan validation
+  layer of debug builds.
 - `:natives:desktop` (`natives/desktop/`): its desktop counterpart, a plain JVM module whose resources are the Vulkan
   backend's library, built from `natives/vulkan/` with CMake (Linux x64 so far, skipped without the
-  tools), and the SPIR-V of the built-in shaders.
-- `:shadertools` (`shadertools/`): the shader translator, used by the Vulkan backend and the build.
+  tools).
+- The Vulkan library of both compiles shaders to SPIR-V at runtime with glslang
+  (`natives/vulkan/vk_shader_compiler.cpp`, `natives/vulkan/glslang.cmake`, built from source at the
+  tag `glslang` of `gradle/libs.versions.toml`): `VKShader` translates each stage with
+  `GLSL450VulkanTranslator` (`commonMain/.../shaders/`, with `ShaderImports`), which gives its uniform
+  layout, and compiles the translation (`VKNative.compileShader`). Nothing about shaders runs in the
+  build; `BuiltInShadersVulkanTest` compiles every built-in one. Building the natives needs git and
+  Python 3 (glslang's build).
 
 ## Conventions
 

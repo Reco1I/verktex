@@ -37,6 +37,3 @@ include(":webApp")
 // The native code of each platform, built from the C++ sources in natives/.
 include(":natives:android")
 include(":natives:desktop")
-
-// The shader translator, used by the Vulkan backend and by the build.
-include(":shadertools")

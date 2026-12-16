@@ -8,8 +8,11 @@ project(verktex_native CXX)
 # needed).
 set(VULKAN_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/../vulkan)
 
+include(${VULKAN_SOURCES}/glslang.cmake)
+
 add_library(verktex_vulkan SHARED
         ${VULKAN_SOURCES}/vk_context.cpp
+        ${VULKAN_SOURCES}/vk_shader_compiler.cpp
         ${VULKAN_SOURCES}/vk_jni_common.cpp
         ${VULKAN_SOURCES}/vk_jni_desktop.cpp)
 
@@ -21,4 +24,4 @@ set_target_properties(verktex_vulkan PROPERTIES CXX_VISIBILITY_PRESET hidden)
 # The loader GLFW uses as well, so both share it. Its runtime name is enough: no development
 # package is needed, and a system without it fails to load the library, falling back to OpenGL.
 find_library(VULKAN_LOADER NAMES libvulkan.so.1 vulkan REQUIRED)
-target_link_libraries(verktex_vulkan ${VULKAN_LOADER} -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL)
+target_link_libraries(verktex_vulkan ${VERKTEX_GC_SECTIONS} -s glslang glslang-default-resource-limits ${VULKAN_LOADER} -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL)

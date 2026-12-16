@@ -6,8 +6,7 @@ import com.reco1l.verktex.shaders.ShaderImports
 
 /**
  * Reads a shader program through [provider], expanding the imports of each stage with
- * [ShaderImports], the way the build does before compiling the SPIR-V. [readSpirv] returns the SPIR-V
- * compiled next to a stage's file, if any.
+ * [ShaderImports]. Every platform's [Provider.createShaderSource] reads its shaders this way.
  *
  * @return null if a stage's file doesn't exist.
  * @throws com.reco1l.verktex.shaders.ShaderImportException if an import can't be expanded.
@@ -18,7 +17,6 @@ fun readShaderSource(
     vertexPath: String,
     fragmentPath: String,
     isExternal: Boolean,
-    readSpirv: (path: String) -> ByteArray?,
 ): Shader.Source? {
 
     fun expand(path: String): ShaderImports.Expanded? {
@@ -32,8 +30,6 @@ fun readShaderSource(
     return Shader.Source(
         vertex.source,
         fragment.source,
-        spirvVertex = readSpirv(vertexPath),
-        spirvFragment = readSpirv(fragmentPath),
         vertexFiles = vertex.files,
         fragmentFiles = fragment.files,
     )
