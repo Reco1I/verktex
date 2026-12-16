@@ -106,8 +106,8 @@ class PerformanceOverlay : ClickableContainer() {
     init {
         anchor = Anchor.BottomRight
         origin = Anchor.BottomRight
-        x = (-8f).dip
-        y = (-8f).dip
+        x = (-4f).dip
+        y = (-4f).dip
 
         onActionUp = { isExpanded = !isExpanded }
 
@@ -230,7 +230,7 @@ class PerformanceOverlay : ClickableContainer() {
             if (!isExpanded) {
                 summaryText.spans {
                     color(fpsColor) { bold { +"${fps.toFixed(0)} FPS" } }
-                    color(SECONDARY_TEXT_COLOR) { +"  ${PerformanceStats.frameTime.toFixed(1)} ms  ·  $backendName" }
+                    color(SECONDARY_TEXT_COLOR) { +"  ${PerformanceStats.frameTime.toFixed(1)} ms" }
                 }
                 super.onUpdate(clock)
                 return
