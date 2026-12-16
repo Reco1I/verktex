@@ -42,10 +42,6 @@ class InputQueueTest {
     @Before
     fun showScene() {
         Input.clearPendingEvents()
-
-        // The engine is loaded before the first scene is made: a scene loading it reads its empty scene uninitialized.
-        Verktex.scene
-
         scene = RecordingScene()
         Verktex.resetScenes(scene)
     }

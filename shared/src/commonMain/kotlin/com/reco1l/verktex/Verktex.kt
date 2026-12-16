@@ -176,7 +176,9 @@ object Verktex {
 
     //endregion
 
-    private val sceneStack = ArrayDeque<Scene>().apply { addLast(Scene.EmptyScene) }
+    // Made as it's first used: the empty scene is a Scene, whose construction loads this object, so a Scene made
+    // before this object is loaded would find its empty scene uninitialized (null) here.
+    private val sceneStack by lazy { ArrayDeque<Scene>().apply { addLast(Scene.EmptyScene) } }
 
     // A scene of its own, so the background is laid out over the whole window, see [background].
     private val backgroundContainer = Scene()
