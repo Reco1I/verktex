@@ -4,6 +4,8 @@ import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 import com.reco1l.verktex.Logger
 import com.reco1l.verktex.Verktex
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 
 /**
  * The InputManager class is responsible for managing and dispatching input events such as keyboard,
@@ -11,6 +13,15 @@ import com.reco1l.verktex.Verktex
  *
  * Input dispatching should be done by the game host of the specific platform, and this class
  * provides a centralized way to handle these events.
+ *
+ * A platform whose events come on another thread than the update worker's queues them ([enqueueKeyboardEvent],
+ * [enqueuePointerEvent], [enqueueScrollEvent]) instead of dispatching them: its thread never waits for the component
+ * tree, which the update and draw workers hold while they run, and the update worker dispatches them in order at the
+ * start of its next update ([dispatchPendingEvents]), as osu!framework's input handlers and AndEngine's touch
+ * controller do. Whether they're consumed isn't known when they're queued, so the platform tells the system they are,
+ * and gives what the system would have done with one nothing consumes (e.g. Android's back press finishing the
+ * activity) as the event's `onUnconsumed`, run by the update worker if nothing did. The `dispatch` functions dispatch
+ * right away, from the update worker or a platform with a single thread.
  */
 object Input {
 
@@ -42,6 +53,32 @@ object Input {
      */
     @JvmStatic
     var dispatchHistoricalMoves = false
+
+    /**
+     * Guards the [pendingEvents] and the pools of the queued events, which the platform's thread and the update
+     * worker share.
+     */
+    private val queueLock = SynchronizedObject()
+
+    /**
+     * The events queued by the platform, oldest first, until the update worker dispatches them.
+     */
+    private val pendingEvents = ArrayDeque<InputEvent>()
+
+    /**
+     * The events taken out of [pendingEvents] by the update worker as it dispatches them.
+     */
+    private val dispatchingEvents = ArrayDeque<InputEvent>()
+
+    // The queued events, reused once dispatched. They grow as a burst of events needs, never logging it.
+    private val queuedKeyboardEvents = ArrayDeque<KeyboardEvent>()
+    private val queuedPointerEvents = ArrayDeque<PointerEvent>()
+    private val queuedScrollEvents = ArrayDeque<ScrollEvent>()
+
+    // What the platform does with each of the pending and dispatching events when nothing consumes it, in their order,
+    // null for nothing (see the `enqueue` functions). The events are data classes: they're matched by their place.
+    private val pendingActions = ArrayDeque<(() -> Unit)?>()
+    private val dispatchingActions = ArrayDeque<(() -> Unit)?>()
 
 
     //region Utils
@@ -85,16 +122,48 @@ object Input {
         metaPressed: Boolean
     ): Boolean {
         val event = keyboardEventPool.removeLastOrElse { KeyboardEvent() }
-        event.action = action
-        event.key = key
-        event.shiftPressed = shiftPressed
-        event.ctrlPressed = ctrlPressed
-        event.altPressed = altPressed
-        event.metaPressed = metaPressed
+        event.set(action, key, shiftPressed, ctrlPressed, altPressed, metaPressed)
 
         val consumed = Verktex.onInputEvent(event)
         keyboardEventPool.addLast(event)
         return consumed
+    }
+
+    /**
+     * Queues a keyboard event, dispatched at the start of the next update, see [dispatchKeyboardEvent].
+     *
+     * @param onUnconsumed What the platform does with the event when nothing consumes it, run by the update worker
+     * then, e.g. Android finishing the activity on a back press. Null for nothing.
+     */
+    @JvmOverloads
+    fun enqueueKeyboardEvent(
+        action: KeyboardEvent.Action,
+        key: KeyboardEvent.Key,
+        shiftPressed: Boolean,
+        ctrlPressed: Boolean,
+        altPressed: Boolean,
+        metaPressed: Boolean,
+        onUnconsumed: (() -> Unit)? = null
+    ) = synchronized(queueLock) {
+        val event = queuedKeyboardEvents.removeLastOrNull() ?: KeyboardEvent()
+        event.set(action, key, shiftPressed, ctrlPressed, altPressed, metaPressed)
+        enqueue(event, onUnconsumed)
+    }
+
+    private fun KeyboardEvent.set(
+        action: KeyboardEvent.Action,
+        key: KeyboardEvent.Key,
+        shiftPressed: Boolean,
+        ctrlPressed: Boolean,
+        altPressed: Boolean,
+        metaPressed: Boolean
+    ) {
+        this.action = action
+        this.key = key
+        this.shiftPressed = shiftPressed
+        this.ctrlPressed = ctrlPressed
+        this.altPressed = altPressed
+        this.metaPressed = metaPressed
     }
 
     /**
@@ -118,32 +187,61 @@ object Input {
         time: Long = 0
     ): Boolean {
         val event = pointerEventPool.removeLastOrElse { PointerEvent() }
-        event.action = action
-        event.button = button
-        event.pointerId = pointerId
-        event.x = x
-        event.y = y
-        event.time = time
+        event.set(action, button, pointerId, x, y, time)
 
-        val previousEvent = pointerState[pointerId]
+        val consumed = dispatchPointer(event)
+        pointerEventPool.addLast(event)
+        return consumed
+    }
+
+    /**
+     * Queues a pointer event, dispatched at the start of the next update, see [dispatchPointerEvent].
+     *
+     * @param onUnconsumed What the platform does with the event when nothing consumes it, see [enqueueKeyboardEvent].
+     */
+    @JvmOverloads
+    fun enqueuePointerEvent(
+        action: PointerEvent.Action,
+        button: PointerEvent.Button,
+        pointerId: Int,
+        x: Float,
+        y: Float,
+        time: Long = 0,
+        onUnconsumed: (() -> Unit)? = null
+    ) = synchronized(queueLock) {
+        val event = queuedPointerEvents.removeLastOrNull() ?: PointerEvent()
+        event.set(action, button, pointerId, x, y, time)
+        enqueue(event, onUnconsumed)
+    }
+
+    private fun PointerEvent.set(action: PointerEvent.Action, button: PointerEvent.Button, pointerId: Int, x: Float, y: Float, time: Long) {
+        this.action = action
+        this.button = button
+        this.pointerId = pointerId
+        this.x = x
+        this.y = y
+        this.time = time
+    }
+
+    // Dispatches [event], its delta taken from the last event of its pointer as it's dispatched, in order.
+    private fun dispatchPointer(event: PointerEvent): Boolean {
+        val previousEvent = pointerState[event.pointerId]
         if (previousEvent != null) {
-            event.deltaX = x - previousEvent.x
-            event.deltaY = y - previousEvent.y
+            event.deltaX = event.x - previousEvent.x
+            event.deltaY = event.y - previousEvent.y
 
-            previousEvent.action = action
-            previousEvent.button = button
-            previousEvent.x = x
-            previousEvent.y = y
-            previousEvent.time = time
+            previousEvent.action = event.action
+            previousEvent.button = event.button
+            previousEvent.x = event.x
+            previousEvent.y = event.y
+            previousEvent.time = event.time
         } else {
             event.deltaX = 0f
             event.deltaY = 0f
-            pointerState[pointerId] = event.copy(deltaX = 0f, deltaY = 0f)
+            pointerState[event.pointerId] = event.copy(deltaX = 0f, deltaY = 0f)
         }
 
-        val consumed = Verktex.onInputEvent(event)
-        pointerEventPool.addLast(event)
-        return consumed
+        return Verktex.onInputEvent(event)
     }
 
     /**
@@ -164,15 +262,102 @@ object Input {
         deltaY: Float
     ): Boolean {
         val event = scrollEventPool.removeLastOrElse { ScrollEvent() }
-        event.pointerId = pointerId
-        event.x = x
-        event.y = y
-        event.deltaX = deltaX
-        event.deltaY = deltaY
+        event.set(pointerId, x, y, deltaX, deltaY)
 
         val consumed = Verktex.onInputEvent(event)
         scrollEventPool.addLast(event)
         return consumed
+    }
+
+    /**
+     * Queues a scroll event, dispatched at the start of the next update, see [dispatchScrollEvent].
+     *
+     * @param onUnconsumed What the platform does with the event when nothing consumes it, see [enqueueKeyboardEvent].
+     */
+    @JvmOverloads
+    fun enqueueScrollEvent(
+        pointerId: Int,
+        x: Float,
+        y: Float,
+        deltaX: Float,
+        deltaY: Float,
+        onUnconsumed: (() -> Unit)? = null
+    ) = synchronized(queueLock) {
+        val event = queuedScrollEvents.removeLastOrNull() ?: ScrollEvent()
+        event.set(pointerId, x, y, deltaX, deltaY)
+        enqueue(event, onUnconsumed)
+    }
+
+    private fun ScrollEvent.set(pointerId: Int, x: Float, y: Float, deltaX: Float, deltaY: Float) {
+        this.pointerId = pointerId
+        this.x = x
+        this.y = y
+        this.deltaX = deltaX
+        this.deltaY = deltaY
+    }
+
+    // Holding the queue's lock.
+    private fun enqueue(event: InputEvent, onUnconsumed: (() -> Unit)?) {
+        // Nothing dispatches them while the engine doesn't update (e.g. before it starts): the oldest are dropped.
+        if (pendingEvents.size >= MAX_PENDING_EVENTS) {
+            release(pendingEvents.removeFirst())
+            pendingActions.removeFirst()
+        }
+        pendingEvents.addLast(event)
+        pendingActions.addLast(onUnconsumed)
+    }
+
+    // Holding the queue's lock.
+    private fun release(event: InputEvent) {
+        when (event) {
+            is KeyboardEvent -> queuedKeyboardEvents.addLast(event)
+            is PointerEvent -> queuedPointerEvents.addLast(event)
+            is ScrollEvent -> queuedScrollEvents.addLast(event)
+            else -> Unit
+        }
+    }
+
+    /**
+     * Dispatches the events queued since the last update, oldest first. Called by the update worker, holding the
+     * component tree, at the start of each update.
+     */
+    internal fun dispatchPendingEvents() {
+        synchronized(queueLock) {
+            if (pendingEvents.isEmpty()) {
+                return
+            }
+            dispatchingEvents.addAll(pendingEvents)
+            dispatchingActions.addAll(pendingActions)
+            pendingEvents.clear()
+            pendingActions.clear()
+        }
+
+        for (i in dispatchingEvents.indices) {
+            val event = dispatchingEvents[i]
+            val consumed = if (event is PointerEvent) dispatchPointer(event) else Verktex.onInputEvent(event)
+
+            if (!consumed) {
+                dispatchingActions[i]?.invoke()
+            }
+        }
+        dispatchingActions.clear()
+
+        synchronized(queueLock) {
+            for (event in dispatchingEvents) {
+                release(event)
+            }
+        }
+        dispatchingEvents.clear()
+    }
+
+    /**
+     * Drops the events queued and not dispatched, e.g. as the engine stops.
+     */
+    internal fun clearPendingEvents() = synchronized(queueLock) {
+        while (pendingEvents.isNotEmpty()) {
+            release(pendingEvents.removeFirst())
+        }
+        pendingActions.clear()
     }
 
     /**
@@ -190,4 +375,6 @@ object Input {
         Verktex.clearHoverPosition()
     }
 
+    // The most events kept while the engine doesn't dispatch them.
+    private const val MAX_PENDING_EVENTS = 1024
 }

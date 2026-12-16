@@ -19,6 +19,7 @@ import com.reco1l.verktex.fonts.Fonts
 import com.reco1l.verktex.texture.Textures
 import com.reco1l.verktex.graphics.FrameSync
 import com.reco1l.verktex.graphics.Renderer
+import com.reco1l.verktex.input.Input
 import com.reco1l.verktex.input.InputEvent
 import com.reco1l.verktex.input.KeyboardEvent
 import com.reco1l.verktex.input.PointerEvent
@@ -369,6 +370,9 @@ object Verktex {
             // A focused component removed or hidden since loses the focus (e.g. the keyboard closes with its dialog).
             focusManager.validate()
 
+            // The input queued by the platform since the last update, before the components update with it.
+            Input.dispatchPendingEvents()
+
             // Before updating, so the components see their hover (and their state transitions run) this frame.
             updateHover()
 
@@ -418,8 +422,9 @@ object Verktex {
 
     /**
      * Guards the component tree, which is traversed by the draw and update workers and modified by
-     * input events coming from the platform's UI thread. It is fair, otherwise the draw worker
-     * re-acquires it in a loop and starves the update worker.
+     * the platform's callbacks. Input events are queued by the platform instead and dispatched by the
+     * update worker ([Input.dispatchPendingEvents]), so its thread doesn't wait for a whole update or
+     * frame. It is fair, otherwise the draw worker re-acquires it in a loop and starves the update worker.
      */
     private val treeLock = fairReentrantLock()
 
@@ -573,6 +578,7 @@ object Verktex {
         // Waits for both workers, nothing may use the graphics context after this.
         drawWorker.stop()
         updateWorker.stop()
+        Input.clearPendingEvents()
 
         // The context takes every GPU resource with it, cached textures and fonts must be forgotten.
         graphics.context.destroy()

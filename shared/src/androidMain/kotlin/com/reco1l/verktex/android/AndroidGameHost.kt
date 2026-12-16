@@ -243,19 +243,21 @@ abstract class AndroidGameHost : AppCompatActivity(), GameHost {
             else -> return super.onGenericMotionEvent(event)
         }
 
-        val consumed = inViewSpace(event) {
+        // Queued, see Input: the activity does nothing with a scroll, it's always consumed.
+        inViewSpace(event) {
             // The window can render at a lower resolution than the view, see Platform.resolutionScale.
             val scale = Platform.resolutionScale
 
-            Input.dispatchScrollEvent(
+            Input.enqueueScrollEvent(
                 pointerId = event.getPointerId(event.actionIndex),
                 x = event.getX(event.actionIndex) * scale,
                 y = event.getY(event.actionIndex) * scale,
                 deltaX = event.getAxisValue(MotionEvent.AXIS_HSCROLL),
                 deltaY = event.getAxisValue(MotionEvent.AXIS_VSCROLL)
             )
+            true
         }
-        return consumed || super.onGenericMotionEvent(event)
+        return true
     }
 
     // Where a mouse hovers, in the view's space (see inViewSpace).
@@ -265,8 +267,10 @@ abstract class AndroidGameHost : AppCompatActivity(), GameHost {
         Input.dispatchHover(event.x * scale, event.y * scale)
     }
 
+    // Queued, see Input: the UI thread doesn't wait for the component tree. The activity does nothing
+    // with a touch, it's always consumed.
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        val consumed = inViewSpace(event) {
+        inViewSpace(event) {
             // A mouse keeps hovering while a button is held, touches never hover.
             if (event.isFromSource(InputDevice.SOURCE_MOUSE)) {
                 dispatchHover(event)
@@ -281,7 +285,7 @@ abstract class AndroidGameHost : AppCompatActivity(), GameHost {
             // The window can render at a lower resolution than the view, see Platform.resolutionScale.
             val scale = Platform.resolutionScale
 
-            fun dispatch(action: PointerEvent.Action, index: Int) = Input.dispatchPointerEvent(
+            fun dispatch(action: PointerEvent.Action, index: Int) = Input.enqueuePointerEvent(
                 action = action,
                 button = button,
                 pointerId = event.getPointerId(index),
@@ -291,40 +295,43 @@ abstract class AndroidGameHost : AppCompatActivity(), GameHost {
             )
 
             // Move and cancel events carry every pointer at once, each one is dispatched.
-            fun dispatchAll(action: PointerEvent.Action) =
-                (0 until event.pointerCount).fold(false) { consumed, index -> dispatch(action, index) or consumed }
+            fun dispatchAll(action: PointerEvent.Action) {
+                for (index in 0 until event.pointerCount) {
+                    dispatch(action, index)
+                }
+            }
 
             // The samples batched into a move since the last one, oldest first.
-            fun dispatchHistory(): Boolean {
-                var consumed = false
+            fun dispatchHistory() {
                 for (i in 0 until event.historySize) {
                     for (index in 0 until event.pointerCount) {
-                        consumed = Input.dispatchPointerEvent(
+                        Input.enqueuePointerEvent(
                             action = PointerEvent.Action.Move,
                             button = button,
                             pointerId = event.getPointerId(index),
                             x = event.getHistoricalX(index, i) * scale,
                             y = event.getHistoricalY(index, i) * scale,
                             time = event.getHistoricalEventTime(i)
-                        ) or consumed
+                        )
                     }
                 }
-                return consumed
             }
 
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> dispatch(PointerEvent.Action.Down, event.actionIndex)
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> dispatch(PointerEvent.Action.Up, event.actionIndex)
                 MotionEvent.ACTION_MOVE -> {
-                    val historyConsumed = Input.dispatchHistoricalMoves && dispatchHistory()
-                    dispatchAll(PointerEvent.Action.Move) or historyConsumed
+                    if (Input.dispatchHistoricalMoves) {
+                        dispatchHistory()
+                    }
+                    dispatchAll(PointerEvent.Action.Move)
                 }
                 MotionEvent.ACTION_CANCEL -> dispatchAll(PointerEvent.Action.Cancel)
                 else -> dispatchAll(PointerEvent.Action.Unknown)
             }
+            true
         }
-
-        return consumed || super.onTouchEvent(event)
+        return true
     }
 
     private fun loadBuiltInFonts() {
@@ -344,30 +351,49 @@ abstract class AndroidGameHost : AppCompatActivity(), GameHost {
         BuiltIn.Fonts.FontAwesomeIconBrands = load("fa-brands", "fa-brands.otf")
     }
 
-    // A press no component consumed goes to the activity, where Back finishes it: scenes consume the
-    // presses they handle in their onInputEvent.
+    // Keys the engine knows are queued, see Input, and always consumed: what the activity does with
+    // one nothing consumes (unconsumedKeyAction) is done once the engine dispatched it. Scenes consume
+    // the presses they handle in their onInputEvent. The others (volume, media...) are the system's.
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        val consumed = Input.dispatchKeyboardEvent(
-            action = KeyboardEvent.Action.Down,
-            key = event.toInputKey(),
-            shiftPressed = event.isShiftPressed,
-            ctrlPressed = event.isCtrlPressed,
-            altPressed = event.isAltPressed,
-            metaPressed = event.isMetaPressed
-        )
-        return consumed || super.onKeyDown(keyCode, event)
+        return enqueueKey(KeyboardEvent.Action.Down, keyCode, event) || super.onKeyDown(keyCode, event)
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-        val consumed = Input.dispatchKeyboardEvent(
-            action = KeyboardEvent.Action.Up,
-            key = event.toInputKey(),
+        return enqueueKey(KeyboardEvent.Action.Up, keyCode, event) || super.onKeyUp(keyCode, event)
+    }
+
+    // Queues the key event, returns false when the engine has no key for it.
+    private fun enqueueKey(action: KeyboardEvent.Action, keyCode: Int, event: KeyEvent): Boolean {
+        val key = event.toInputKey()
+        if (key == KeyboardEvent.Key.Unknown) {
+            return false
+        }
+
+        Input.enqueueKeyboardEvent(
+            action = action,
+            key = key,
             shiftPressed = event.isShiftPressed,
             ctrlPressed = event.isCtrlPressed,
             altPressed = event.isAltPressed,
-            metaPressed = event.isMetaPressed
+            metaPressed = event.isMetaPressed,
+            onUnconsumed = unconsumedKeyAction(action, keyCode)
         )
-        return consumed || super.onKeyUp(keyCode, event)
+        return true
+    }
+
+    /**
+     * What the activity does with a key event nothing in the engine consumed, which it was told was
+     * consumed as it was queued, null for nothing. Run on the update worker: what the activity does
+     * goes to the UI thread.
+     *
+     * Back finishes the activity (through its back dispatcher, after its callbacks) on the press, as
+     * the release doesn't follow a press the activity saw.
+     */
+    protected open fun unconsumedKeyAction(action: KeyboardEvent.Action, keyCode: Int): (() -> Unit)? = when {
+        action == KeyboardEvent.Action.Down && keyCode == KeyEvent.KEYCODE_BACK -> {
+            { runOnUiThread { onBackPressedDispatcher.onBackPressed() } }
+        }
+        else -> null
     }
 
     /**

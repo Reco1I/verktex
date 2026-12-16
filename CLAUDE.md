@@ -91,6 +91,13 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
 - Engine-wide behavior an application chooses (e.g. a right click as a long press, the distance of a
   wheel notch) is a `VerktexOptions` field: the host gives them (`GameHost.options`) and
   `Verktex.initialize` keeps them in `Verktex.options`. User preferences are `VerktexSettings` instead.
+- Input from a platform's own thread is queued (`Input.enqueuePointerEvent`, `enqueueKeyboardEvent`,
+  `enqueueScrollEvent`) and dispatched in order by the update worker at the start of each update
+  (`Input.dispatchPendingEvents`), as osu!framework does: the platform's thread never waits for the
+  component tree the update and draw workers hold. The platform tells its system a queued event was
+  consumed, and gives what the system would have done with one nothing consumes as its `onUnconsumed`,
+  run then (Android's back press finishing the activity: `AndroidGameHost.unconsumedKeyAction`). The
+  `Input.dispatch*Event` functions dispatch right away: the web's single thread and the UI tests use them.
 - Hover (`interaction.isHovered`) follows a mouse, never touches: hosts give its position
   (`Input.dispatchHover`), and each update a `HoverEvent` hit-tested like a press finds the topmost
   `isHoverable` component, which is hovered with its interactive ancestors. Components that block

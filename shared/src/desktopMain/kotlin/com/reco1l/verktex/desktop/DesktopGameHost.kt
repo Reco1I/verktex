@@ -286,7 +286,7 @@ abstract class DesktopGameHost(
         glfwSetScrollCallback(handle) { _, deltaX, deltaY ->
             // Positive is up and left, as Android's scroll axes.
             val (x, y) = cursorPosition()
-            Input.dispatchScrollEvent(pointerId = 0, x = x, y = y, deltaX = deltaX.toFloat(), deltaY = deltaY.toFloat())
+            Input.enqueueScrollEvent(pointerId = 0, x = x, y = y, deltaX = deltaX.toFloat(), deltaY = deltaY.toFloat())
         }
 
         glfwSetCharCallback(handle) { _, codePoint ->
@@ -299,7 +299,7 @@ abstract class DesktopGameHost(
                 return@glfwSetKeyCallback
             }
 
-            Input.dispatchKeyboardEvent(
+            Input.enqueueKeyboardEvent(
                 // A held key repeats as more presses, as on Android.
                 action = if (action == GLFW_RELEASE) KeyboardEvent.Action.Up else KeyboardEvent.Action.Down,
                 key = glfwKeyToInputKey(key),
@@ -346,7 +346,7 @@ abstract class DesktopGameHost(
     private fun dispatchPointer(action: PointerEvent.Action, button: PointerEvent.Button) {
         val (x, y) = cursorPosition()
 
-        Input.dispatchPointerEvent(
+        Input.enqueuePointerEvent(
             action = action,
             button = button,
             pointerId = 0,
