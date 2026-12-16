@@ -48,6 +48,11 @@ abstract class VKContext protected constructor(
     var onRenderPassRecreated: (() -> Unit)? = null
 
     /**
+     * Called on the draw thread just before the context is destroyed, while it can still be used.
+     */
+    var onDestroy: (() -> Unit)? = null
+
+    /**
      * The ring of the frame being recorded, valid from [acquireFrame] to [submit].
      */
     lateinit var ring: VKFrameRing
@@ -105,6 +110,7 @@ abstract class VKContext protected constructor(
     }
 
     override fun destroy() {
+        onDestroy?.invoke()
         VKNative.destroyContext(handle)
     }
 

@@ -112,6 +112,25 @@ JNIEXPORT jbyteArray JNICALL VKNATIVE(compileShader)(JNIEnv *env, jclass, jstrin
     return result;
 }
 
+JNIEXPORT jstring JNICALL VKNATIVE(compilerVersion)(JNIEnv *env, jclass) {
+    return env->NewStringUTF(verktex::compilerVersion().c_str());
+}
+
+JNIEXPORT void JNICALL VKNATIVE(loadPipelineCache)(JNIEnv *env, jclass, jlong handle, jbyteArray data) {
+    jsize size = env->GetArrayLength(data);
+    std::vector<uint8_t> bytes(static_cast<size_t>(size));
+    env->GetByteArrayRegion(data, 0, size, reinterpret_cast<jbyte *>(bytes.data()));
+    context(handle)->loadPipelineCache(bytes.data(), bytes.size());
+}
+
+JNIEXPORT jbyteArray JNICALL VKNATIVE(pipelineCacheData)(JNIEnv *env, jclass, jlong handle) {
+    std::vector<uint8_t> data = context(handle)->pipelineCacheData();
+    auto size = static_cast<jsize>(data.size());
+    jbyteArray result = env->NewByteArray(size);
+    env->SetByteArrayRegion(result, 0, size, reinterpret_cast<const jbyte *>(data.data()));
+    return result;
+}
+
 JNIEXPORT void JNICALL VKNATIVE(destroyShaderModule)(JNIEnv *, jclass, jlong handle, jlong module) {
     context(handle)->destroyShaderModule(fromHandle<VkShaderModule>(module));
 }

@@ -3,6 +3,7 @@
 
 #include "vk_shader_compiler.h"
 
+#include <glslang/build_info.h>
 #include <glslang/Public/ResourceLimits.h>
 #include <glslang/Public/ShaderLang.h>
 #include <SPIRV/GlslangToSpv.h>
@@ -47,6 +48,11 @@ bool compileShader(const std::string &source, ShaderStage stage, std::vector<uin
     spirv.clear();
     glslang::GlslangToSpv(*program.getIntermediate(language), spirv);
     return true;
+}
+
+std::string compilerVersion() {
+    return std::to_string(GLSLANG_VERSION_MAJOR) + "." + std::to_string(GLSLANG_VERSION_MINOR) + "." +
+           std::to_string(GLSLANG_VERSION_PATCH) + GLSLANG_VERSION_FLAVOR;
 }
 
 } // namespace verktex

@@ -7,7 +7,7 @@ import com.reco1l.verktex.shaders.GLSL450VulkanTranslator.Stage
 /**
  * A shader made from its GLSL ES sources: each stage is translated with [GLSL450VulkanTranslator], which
  * gives its uniform layout, and the translation compiled to SPIR-V by the native library, with glslang,
- * when the shader is made. The layouts and the SPIR-V come from the same translation, so they always
+ * when the shader is made, or read from the [VKShaderCache] when it was compiled before. The layouts and the SPIR-V come from the same translation, so they always
  * match.
  *
  * Uniforms are packed per draw by the renderer, see [VKUniformPacker].
@@ -59,7 +59,7 @@ class VKShader internal constructor(
 
     private fun compile(stage: GLSL450VulkanTranslator.Result, isVertex: Boolean): ByteArray {
         return try {
-            VKNative.compileShader(stage.source, isFragment = !isVertex)
+            VKShaderCache.spirv(stage.source, isFragment = !isVertex)
         } catch (e: IllegalArgumentException) {
             throw IllegalArgumentException("The ${if (isVertex) "vertex" else "fragment"} shader doesn't compile:\n${e.message}${source.describeFiles(isVertex)}", e)
         }

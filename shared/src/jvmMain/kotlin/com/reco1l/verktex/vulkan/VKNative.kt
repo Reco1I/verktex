@@ -77,6 +77,19 @@ internal object VKNative {
      */
     @JvmStatic external fun compileShader(source: String, isFragment: Boolean): ByteArray
 
+    /**
+     * The version of glslang the library was built with, e.g. "16.6.0", see [VKShaderCache].
+     */
+    @JvmStatic external fun compilerVersion(): String
+
+    /**
+     * Adds what [pipelineCacheData] gave on an earlier run to the context's pipeline cache, see
+     * [VKPipelineCache]. The driver ignores data of another device or driver version.
+     */
+    @JvmStatic external fun loadPipelineCache(context: Long, data: ByteArray)
+
+    @JvmStatic external fun pipelineCacheData(context: Long): ByteArray
+
     @JvmStatic external fun createShaderModule(context: Long, spirv: ByteArray): Long
     @JvmStatic external fun destroyShaderModule(context: Long, module: Long)
 

@@ -64,7 +64,10 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   (`natives/vulkan/vk_shader_compiler.cpp`, `natives/vulkan/glslang.cmake`, built from source at the
   tag `glslang` of `gradle/libs.versions.toml`): `VKShader` translates each stage with
   `GLSL450VulkanTranslator` (`commonMain/.../shaders/`, with `ShaderImports`), which gives its uniform
-  layout, and compiles the translation (`VKNative.compileShader`). Nothing about shaders runs in the
+  layout, and compiles the translation (`VKNative.compileShader`), keeping the SPIR-V in the cache
+  directory (`VKShaderCache`, by the hash of the translation, per glslang version). The driver's pipeline
+  cache is kept there too (`VKPipelineCache`: loaded as the renderer starts, saved a while after
+  pipelines are created and before the context is destroyed). Nothing about shaders runs in the
   build; `BuiltInShadersVulkanTest` compiles every built-in one. Building the natives needs git and
   Python 3 (glslang's build).
 

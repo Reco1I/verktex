@@ -173,6 +173,13 @@ public:
     uint64_t completedSubmissionCount();
 
     VkShaderModule createShaderModule(const uint32_t *code, size_t size);
+
+    // Adds the pipelines of data, what pipelineCacheData() gave on an earlier run, to the pipeline
+    // cache. The driver ignores data of another device or driver version.
+    void loadPipelineCache(const void *data, size_t size);
+
+    // The pipeline cache's data, to save and load on the next run.
+    std::vector<uint8_t> pipelineCacheData();
     void destroyShaderModule(VkShaderModule module);
 
     // vertexInput: bindingCount, (stride, inputRate) per binding, attributeCount,

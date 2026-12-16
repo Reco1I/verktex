@@ -1414,6 +1414,32 @@ VkShaderModule Context::createShaderModule(const uint32_t *code, size_t size) {
     return module;
 }
 
+void Context::loadPipelineCache(const void *data, size_t size) {
+    VkPipelineCacheCreateInfo info{VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
+    info.initialDataSize = size;
+    info.pInitialData = data;
+
+    VkPipelineCache loaded = VK_NULL_HANDLE;
+    if (vkCreatePipelineCache(device, &info, nullptr, &loaded) != VK_SUCCESS) {
+        LOGW("The saved pipeline cache couldn't be loaded.");
+        return;
+    }
+    vkMergePipelineCaches(device, pipelineCache, 1, &loaded);
+    vkDestroyPipelineCache(device, loaded, nullptr);
+}
+
+std::vector<uint8_t> Context::pipelineCacheData() {
+    size_t size = 0;
+    if (vkGetPipelineCacheData(device, pipelineCache, &size, nullptr) != VK_SUCCESS) return {};
+
+    std::vector<uint8_t> data(size);
+    // VK_INCOMPLETE if it grew meanwhile: what was written is still valid data.
+    VkResult result = vkGetPipelineCacheData(device, pipelineCache, &size, data.data());
+    if (result != VK_SUCCESS && result != VK_INCOMPLETE) return {};
+    data.resize(size);
+    return data;
+}
+
 void Context::destroyShaderModule(VkShaderModule module) {
     std::lock_guard lock(mutex);
     // Pipelines keep what they need, a module can go as soon as they're created.

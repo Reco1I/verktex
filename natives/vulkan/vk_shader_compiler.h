@@ -17,4 +17,7 @@ enum class ShaderStage {
 // when it fails. Any thread can call it.
 bool compileShader(const std::string &source, ShaderStage stage, std::vector<uint32_t> &spirv, std::string &error);
 
+// The version of glslang, e.g. "16.6.0": SPIR-V compiled by another version may differ.
+std::string compilerVersion();
+
 } // namespace verktex

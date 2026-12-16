@@ -45,12 +45,18 @@ class VKRenderer(
 
     private val defaultUniforms = DefaultUniforms()
     private val pipelines = HashMap<VKPipelineKey, Long>()
+    private val pipelineCache = VKPipelineCache(context)
     private var skipsLogged = false
 
 
     init {
         context.onRenderPassRecreated = ::destroyPipelines
+        context.onDestroy = pipelineCache::saveNow
+        pipelineCache.load()
+
+        val start = System.nanoTime()
         createBuiltInShaders()
+        Logger.i("VKRenderer", "Built-in shaders ready in ${(System.nanoTime() - start) / 1_000_000} ms.")
     }
 
 
@@ -203,7 +209,7 @@ class VKRenderer(
                 VKPipelineState.blendFactors(key.blendMode),
                 VKPipelineState.depth(key.depthState),
                 key.ycbcrSampler
-            )
+            ).also { pipelineCache.onPipelineCreated() }
         }
     }
 
@@ -238,5 +244,6 @@ class VKRenderer(
         }
 
         PerformanceStats.gpuTime = VKNative.gpuTime(context.handle)
+        pipelineCache.update()
     }
 }
