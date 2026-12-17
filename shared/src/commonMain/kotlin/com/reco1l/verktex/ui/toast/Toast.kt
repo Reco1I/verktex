@@ -27,8 +27,9 @@ import com.reco1l.verktex.ui.themed
 /**
  * A message shown above the scene, see [Toasts]: a [text] with an optional [title] above it.
  *
- * A [dismissible][isDismissible] one has a close button and can be swiped sideways, both of which
- * call [onDismiss], and on touch platforms says it can be swiped below its text ([Toasts.swipeHint]).
+ * A [dismissible][isDismissible] one can be swiped sideways, which calls [onDismiss]. On touch
+ * platforms it says so below its text ([Toasts.swipeHint]), elsewhere it has a close button instead,
+ * which calls it too.
  * Subclasses can add to it: below the text with [addToBody], and before or after it with [add].
  */
 open class Toast : LinearContainer() {
@@ -85,12 +86,13 @@ open class Toast : LinearContainer() {
     private var swipeDistance = 0f
 
     /**
-     * Whether it has a close button and can be swiped away, see [onDismiss].
+     * Whether it can be swiped away (and, where there is no swipe hint, closed with its button), see [onDismiss].
      */
     var isDismissible = false
         set(value) {
             field = value
-            closeButton.isVisible = value
+            // The hint takes the place of the close button.
+            closeButton.isVisible = value && !isTouchPlatform
             swipeHintText.isVisible = value && isTouchPlatform
         }
 
