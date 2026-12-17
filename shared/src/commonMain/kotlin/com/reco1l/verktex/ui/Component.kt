@@ -1006,11 +1006,7 @@ abstract class Component {
         // A scissor is enough for a rectangle aligned to the screen, and costs nothing in the shaders.
         // Rounded corners, rotations and skews need the shaders' clip.
         var isShaderClipped = false
-
-        // A fade clips too, since it ends transparent at the edges.
-        val fade = clippingFade()
-        val isFaded = fade.x > 0f || fade.y > 0f || fade.z > 0f || fade.w > 0f
-        val isClipped = clipping != ClipMode.Disabled || isFaded
+        val isClipped = clipping != ClipMode.Disabled
 
         if (isClipped) {
             val area = clippingArea()
@@ -1024,8 +1020,8 @@ abstract class Component {
             val isRounded = radii.x > 0f || radii.y > 0f || radii.z > 0f || radii.w > 0f
             val isAxisAligned = localToSceneMatrix.b == 0f && localToSceneMatrix.c == 0f
 
-            if (isRounded || !isAxisAligned || isFaded) {
-                renderer.pushClip(x, y, width, height, radii, fade)
+            if (isRounded || !isAxisAligned) {
+                renderer.pushClip(x, y, width, height, radii)
                 isShaderClipped = true
             } else {
                 renderer.pushScissor(x, y, width, height)
@@ -1072,13 +1068,6 @@ abstract class Component {
 
         return Vec4(0f, 0f, bounds.width, bounds.height)
     }
-
-    /**
-     * How far from the left, top, right and bottom edges of [clippingArea] the content fades out, in
-     * local space, 0 for an edge that doesn't fade. A fade clips the content to [clippingArea] even
-     * while [clipping] is disabled. None by default, see [com.reco1l.verktex.ui.container.ScrollableContainer.fadingEdge].
-     */
-    protected open fun clippingFade(): Vec4 = Vec4.Zero
 
     /**
      * The radius of the top left, top right, bottom right and bottom left corners of the area the

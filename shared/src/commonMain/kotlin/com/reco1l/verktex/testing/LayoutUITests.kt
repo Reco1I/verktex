@@ -597,9 +597,6 @@ private fun UITestStage.scrollable() {
             "Both ${both.scrollX.toFixed(0)}, ${both.scrollY.toFixed(0)}"
     }
 
-    toggleStep("Fading edges", initialValue = true) { enabled ->
-        listOf(vertical, horizontal, both).forEach { it.fadingEdge = if (enabled) 32f.dip else 0f.dip }
-    }
     step("Scroll the list down with the wheel") { input.scroll(vertical, -10f) }
     step("Drag the list back up") { input.drag(vertical, Vec2(0.5f, 0.2f), Vec2(0.5f, 0.9f)) }
     step("Drag the row left") { input.drag(horizontal, Vec2(0.9f, 0.5f), Vec2(0.1f, 0.5f)) }
@@ -620,8 +617,6 @@ private fun UITestStage.recycler() {
     }.also { +it }
 
     log("${items.size} items, only the visible ones have a component")
-
-    toggleStep("Fading edges", initialValue = true) { recycler.fadingEdge = if (it) 48f.dip else 0f.dip }
 
     step("Scroll down with the wheel") { input.scroll(recycler, -20f) }
     // Released while moving, so it keeps going.
