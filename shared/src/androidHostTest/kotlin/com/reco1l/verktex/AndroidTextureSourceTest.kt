@@ -85,7 +85,8 @@ class AndroidTextureSourceTest {
         assertEquals(7, write.y)
         assertEquals(3, write.width)
         assertEquals(2, write.height)
-        // The byte order isn't checked, Robolectric's bitmaps copy ARGB ints instead of RGBA bytes.
+        // The byte order isn't checked: Robolectric's bitmaps copy ARGB ints, and its native graphics (host Skia)
+        // copies BGRA bytes where a device copies RGBA. Any texture on a device shows a swap.
         assertEquals(6, write.pixels.size)
     }
 

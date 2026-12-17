@@ -94,9 +94,10 @@ internal class BlurCapture {
             renderer.captureFramebuffer(texture)
 
             if (radius > 0f) {
-                // What is outside the component stays as it is, the blur is kept within its shape.
+                // What is outside the component stays as it is, the blur is kept within its shape, and
+                // reads nothing past its bounds.
                 if (!isWindow) renderer.pushClip(0f, 0f, bounds.width, bounds.height, Vec4(topLeft, topRight, bottomRight, bottomLeft))
-                blur(renderer, texture, radius, if (isWindow) BlendMode.Opaque else BlendMode.Alpha)
+                blur(renderer, texture, radius, if (isWindow) BlendMode.Opaque else BlendMode.Alpha, blurBounds(renderer, texture, localToScene, bounds.width, bounds.height, isWindow))
                 if (!isWindow) renderer.popClip()
             }
             isCaptured = true
@@ -181,7 +182,32 @@ internal class BlurCapture {
      * it again, one axis at a time. Each pass doubles the spacing of the taps of the last one, so a
      * large radius takes a few passes instead of many taps.
      */
-    private fun blur(renderer: Renderer, texture: Texture, radius: Float, blendMode: BlendMode) {
+    /**
+     * The UVs of the capture the blur keeps its taps in: the bounding box of the component in the window, inset by
+     * half a texel so linear filtering doesn't read past it, or the whole capture for the window.
+     */
+    private fun blurBounds(renderer: Renderer, texture: Texture, localToScene: Mat2, width: Float, height: Float, isWindow: Boolean): Vec4 {
+        if (isWindow) return Vec4(0f, 0f, 1f, 1f)
+
+        val corners = FloatArray(8)
+        localToScene.transform(0f, 0f, corners, 0)
+        localToScene.transform(width, 0f, corners, 2)
+        localToScene.transform(width, height, corners, 4)
+        localToScene.transform(0f, height, corners, 6)
+
+        val halfU = 0.5f / texture.width
+        val halfV = 0.5f / texture.height
+        val u0 = (minOf(corners[0], corners[2], corners[4], corners[6]) / texture.width + halfU).coerceIn(0f, 1f)
+        val u1 = (maxOf(corners[0], corners[2], corners[4], corners[6]) / texture.width - halfU).coerceIn(0f, 1f)
+        val top = renderer.captureV(minOf(corners[1], corners[3], corners[5], corners[7]) / texture.height)
+        val bottom = renderer.captureV(maxOf(corners[1], corners[3], corners[5], corners[7]) / texture.height)
+        val v0 = (minOf(top, bottom) + halfV).coerceIn(0f, 1f)
+        val v1 = (maxOf(top, bottom) - halfV).coerceIn(0f, 1f)
+
+        return Vec4(u0, v0, maxOf(u0, u1), maxOf(v0, v1))
+    }
+
+    private fun blur(renderer: Renderer, texture: Texture, radius: Float, blendMode: BlendMode, bounds: Vec4) {
 
         // A pass has a deviation of two steps, the variances of all passes add up to the radius.
         // Steps longer than 1.5 pixels skip over details in the first pass, more passes are used then.
@@ -194,20 +220,20 @@ internal class BlurCapture {
 
         renderer.pushBlendMode(blendMode)
         repeat(passes) {
-            drawBlurPass(renderer, texture, Vec2(step / texture.width, 0f))
+            drawBlurPass(renderer, texture, Vec2(step / texture.width, 0f), bounds)
             renderer.captureFramebuffer(texture)
-            drawBlurPass(renderer, texture, Vec2(0f, step / texture.height))
+            drawBlurPass(renderer, texture, Vec2(0f, step / texture.height), bounds)
             renderer.captureFramebuffer(texture)
             step *= 2f
         }
         renderer.popBlendMode()
     }
 
-    private fun drawBlurPass(renderer: Renderer, texture: Texture, direction: Vec2) = with(renderer) {
+    private fun drawBlurPass(renderer: Renderer, texture: Texture, direction: Vec2, bounds: Vec4) = with(renderer) {
         setState(
             shader = BuiltIn.Shaders.Blur,
             texture = texture,
-            uniformSet = Shader.UniformSet().set("uDirection", direction)
+            uniformSet = Shader.UniformSet().set("uDirection", direction).set("uBounds", bounds)
         )
 
         val width = texture.width
