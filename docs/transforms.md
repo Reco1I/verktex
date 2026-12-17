@@ -182,6 +182,26 @@ On each update, for each property:
 - `after { }` callbacks of kept transforms are called once, the first time the time passes them, not
   again when the time goes back and passes them again.
 
+### Fixed starts and loops
+
+Two modifiers of a sequence change the transform added last, kept or running:
+
+- `from(x)`, `from(x, y)` (the second value of a `scaleTo` or a `moveTo`), `from(color)` (a `colorTo`'s
+  `Color3` or an `animateColor`'s `Color4`) make it start from the value given instead of where the
+  previous kept transform on its property ends, as `fadeInFrom` does for alpha. The property is held at
+  that value before it starts if it's the first. Timelines that give each step both its values, such as
+  osu! storyboard commands, use it.
+- `loop(iterations, period)` plays it `iterations` times, starting again every `period` seconds from its
+  start (osu!framework's `Loop`, whose pause is `period` minus the duration). Between two iterations it
+  holds its end value, and it ends once the last iteration does: `then()`, `after { }`,
+  `transformsEndTime()` and `isAnimating` follow that end. A loop is a single transform whatever the
+  number of iterations, and seeking into any of them works.
+
+```kotlin
+// Pulses three times, at 10, 14 and 18 seconds, from half its size each time.
+sprite.transformsAt(10f) { scaleTo(1f, 1f, Easing.OutQuad).from(0.5f).loop(3, 4f) }
+```
+
 Clearing and reusing:
 
 - `clearTransforms()` removes them and pools them, so a pooled component (e.g. a hit object's piece)

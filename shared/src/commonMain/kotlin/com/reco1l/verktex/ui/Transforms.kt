@@ -1,6 +1,8 @@
 package com.reco1l.verktex.ui
 
 import kotlin.jvm.JvmOverloads
+import kotlin.math.floor
+import kotlin.math.min
 import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.data.Color4
 import com.reco1l.verktex.data.Colors
@@ -117,8 +119,12 @@ class Transform internal constructor(internal val target: Component) {
     // Whether the callback of a kept transform was called, which is only once.
     internal var isCallbackCalled = false
 
+    // How many times it plays, and every how many seconds it starts again, see loop.
+    private var iterations = 1
+    private var period = 0f
+
     internal val endTime
-        get() = startTime + duration
+        get() = startTime + (iterations - 1) * period + duration
 
     internal val customProperty: Any?
         get() = floatProperty ?: colorProperty
@@ -152,15 +158,48 @@ class Transform internal constructor(internal val target: Component) {
         hasFixedStart = false
         onFinished = null
         isCallbackCalled = false
+        iterations = 1
+        period = 0f
         return this
     }
 
     /**
-     * Makes it start from [value] instead of the value the property has, for a transform of a single float property.
+     * Makes it start from [x] (and [y], the second value of a scale or a translation) instead of the value the
+     * property has or the one the previous kept transform on it ends at.
      */
-    internal fun startFrom(value: Float) {
-        startX = value
+    internal fun startFrom(x: Float, y: Float = x) {
+        startX = x
+        startY = y
         hasFixedStart = true
+    }
+
+    /**
+     * Makes a color transform start from [color] instead of the color the component has or the one the previous kept
+     * transform on it ends at.
+     */
+    internal fun startFrom(color: Color3) {
+        startRGB = color
+        hasFixedStart = true
+    }
+
+    /**
+     * Makes a custom color transform start from [color], see [startFrom].
+     */
+    internal fun startFrom(color: Color4) {
+        startColor = color
+        hasFixedStart = true
+    }
+
+    /**
+     * Plays it [iterations] times, starting again every [period] seconds from its start, as osu!framework's `Loop`
+     * (whose pause is [period] minus the duration). Between two iterations it holds its end value, and it ends once
+     * the last one does.
+     */
+    fun loop(iterations: Int, period: Float): Transform {
+        require(iterations >= 1) { "A transform plays at least once." }
+        this.iterations = iterations
+        this.period = period.coerceAtLeast(0f)
+        return this
     }
 
     /**
@@ -223,8 +262,20 @@ class Transform internal constructor(internal val target: Component) {
             hasStarted = true
         }
 
-        val hasEnded = duration <= 0f || time >= endTime
-        val progress = if (hasEnded) 1f else easing.interpolate((time - startTime) / duration).coerceIn(0f, 1f)
+        val hasEnded = time >= endTime
+
+        // The time within the iteration playing, the last one once they all started.
+        val localTime = if (iterations > 1 && period > 0f) {
+            time - min(floor((time - startTime) / period), (iterations - 1).toFloat()) * period
+        } else {
+            time
+        }
+
+        val progress = if (duration <= 0f || localTime >= startTime + duration) {
+            1f
+        } else {
+            easing.interpolate((localTime - startTime) / duration).coerceIn(0f, 1f)
+        }
 
         applyProgress(progress, mask)
         return hasEnded
@@ -404,7 +455,9 @@ internal class TransformTracker {
             Transform.Kind.Delay -> Unit
 
             Transform.Kind.Color -> {
-                transform.startRGB = if (chainedProperties and Transform.COLOR != 0) chainedRGB else target.color
+                if (!transform.hasFixedStart) {
+                    transform.startRGB = if (chainedProperties and Transform.COLOR != 0) chainedRGB else target.color
+                }
                 chainedRGB = transform.endRGB
                 chainedProperties = chainedProperties or Transform.COLOR
             }
@@ -421,7 +474,9 @@ internal class TransformTracker {
             Transform.Kind.CustomColor -> {
                 val property = transform.colorProperty!!
                 val custom = chainedCustom ?: HashMap<Any, Any>().also { chainedCustom = it }
-                transform.startColor = custom[property] as Color4? ?: property.value
+                if (!transform.hasFixedStart) {
+                    transform.startColor = custom[property] as Color4? ?: property.value
+                }
                 custom[property] = transform.endColor
             }
 
@@ -776,6 +831,9 @@ class TransformSequence internal constructor(
 
     private var last: Transform? = null
 
+    // The transform added last, which from and loop change.
+    private var lastAdded: Transform? = null
+
 
     private fun add(
         kind: Transform.Kind,
@@ -797,6 +855,9 @@ class TransformSequence internal constructor(
             transform.startFrom(from)
         }
         tracker.add(transform)
+        if (kind != Transform.Kind.Delay) {
+            lastAdded = transform
+        }
 
         chainEnd = maxOf(chainEnd, transform.endTime)
 
@@ -816,6 +877,7 @@ class TransformSequence internal constructor(
         cursor = time
         chainEnd = time
         last = null
+        lastAdded = null
         isAbsolute = true
         return this
     }
@@ -875,6 +937,48 @@ class TransformSequence internal constructor(
         return this
     }
 
+
+    /**
+     * Makes the transform added last start from [x] (and [y], the second value of a [scaleTo] or a [moveTo]), whatever
+     * the property's value or the end of the previous kept transform on it, e.g. `moveToX(100f, 1f).from(0f)`.
+     */
+    fun from(x: Float, y: Float = x): TransformSequence {
+        lastAddedTransform().startFrom(x, y)
+        return this
+    }
+
+    /**
+     * Makes the [colorTo] added last start from [color], see [from].
+     */
+    fun from(color: Color3): TransformSequence {
+        lastAddedTransform().startFrom(color)
+        return this
+    }
+
+    /**
+     * Makes the [animateColor] added last start from [color], see [from].
+     */
+    fun from(color: Color4): TransformSequence {
+        lastAddedTransform().startFrom(color)
+        return this
+    }
+
+    /**
+     * Plays the transform added last [iterations] times, starting again every [period] seconds, see [Transform.loop].
+     */
+    fun loop(iterations: Int, period: Float): TransformSequence {
+        val transform = lastAddedTransform()
+        transform.loop(iterations, period)
+        chainEnd = maxOf(chainEnd, transform.endTime)
+
+        val currentLast = last
+        if (currentLast == null || transform.endTime >= currentLast.endTime) {
+            last = transform
+        }
+        return this
+    }
+
+    private fun lastAddedTransform() = checkNotNull(lastAdded) { "No transform was added to the sequence." }
 
     fun scaleTo(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
         add(Transform.Kind.Scale, duration, easing, value, value)

@@ -246,4 +246,93 @@ class KeptTransformsTest {
         assertEquals(20f, component.translationY.resolve(0f), 1e-4f)
         assertEquals(90f, component.rotationZ, 1e-4f)
     }
+
+    @Test
+    fun `Loop plays again every period, holding its end value between iterations`() {
+        component.alpha = 0f
+        // Fades in over 1s, three times, starting at 10, 14 and 18.
+        component.transformsAt(10f) { fadeIn(1f).from(0f).loop(3, 4f) }
+
+        seek(10.5f)
+        assertEquals(0.5f, component.alpha, 1e-4f)
+
+        seek(12f)
+        assertEquals(1f, component.alpha, 1e-4f)
+
+        seek(14.25f)
+        assertEquals(0.25f, component.alpha, 1e-4f)
+
+        seek(18.75f)
+        assertEquals(0.75f, component.alpha, 1e-4f)
+
+        seek(30f)
+        assertEquals(1f, component.alpha, 1e-4f)
+
+        // Back to an earlier iteration.
+        seek(14.5f)
+        assertEquals(0.5f, component.alpha, 1e-4f)
+
+        seek(5f)
+        assertEquals(0f, component.alpha, 1e-4f)
+    }
+
+    @Test
+    fun `Loop ends once its last iteration does`() {
+        component.transformsAt(10f) { fadeIn(1f).loop(3, 4f) }
+
+        assertEquals(19f, component.transformsEndTime(), 1e-4f)
+
+        seek(18.5f)
+        assertTrue(component.isAnimating)
+
+        seek(19f)
+        assertFalse(component.isAnimating)
+    }
+
+    @Test
+    fun `Next step after a loop starts from its end value, once it ended`() {
+        var called = false
+
+        component.alpha = 0f
+        component.transformsAt(0f) {
+            fadeTo(0.5f, 1f).from(0f).loop(2, 2f)
+            then()
+            fadeTo(1f, 1f)
+            after { called = true }
+        }
+
+        // The loop ends at 3, the next step starts there from 0.5.
+        seek(3.5f)
+        assertEquals(0.75f, component.alpha, 1e-4f)
+
+        seek(4f)
+        assertTrue(called)
+    }
+
+    @Test
+    fun `Fixed start values replace the chained ones`() {
+        component.transformsAt(0f) {
+            moveToX(100f, 1f).from(0f)
+            moveTo(10f, 20f, 1f).from(0f, 0f)
+            scaleTo(2f, 1f).from(1f, 3f)
+            colorTo(com.reco1l.verktex.data.Colors.White, 1f).from(com.reco1l.verktex.data.Colors.Black)
+        }
+        component.transformsAt(5f) { moveToX(200f, 1f).from(50f) }
+
+        seek(0.5f)
+        assertEquals(5f, component.translationX.resolve(0f), 1e-4f)
+        assertEquals(10f, component.translationY.resolve(0f), 1e-4f)
+        assertEquals(1.5f, component.scaleX, 1e-4f)
+        assertEquals(2.5f, component.scaleY, 1e-4f)
+        // From black rather than the component's white, halfway in linear light.
+        assertTrue(component.color.red in 0.6f..0.9f)
+
+        // Held at the start of the first step before it begins.
+        seek(-1f)
+        assertEquals(0f, component.translationY.resolve(0f), 1e-4f)
+        assertEquals(1f, component.scaleX, 1e-4f)
+
+        seek(5.5f)
+        assertEquals(125f, component.translationX.resolve(0f), 1e-4f)
+    }
 }
