@@ -15,7 +15,6 @@ uniform vec4 uBounds;
 
 out vec4 fragColor;
 
-#import "lib/color.glsl"
 #import "lib/clip.glsl"
 
 // A 9-tap Gaussian (sigma of 2 steps) in 5 fetches, linear filtering blends each pair of taps.
@@ -36,5 +35,5 @@ void main() {
     color += tap(vUV + uDirection * OFFSET_2) * WEIGHT_2;
     color += tap(vUV - uDirection * OFFSET_2) * WEIGHT_2;
 
-    fragColor = vec4(color, 1.0) * premultiply(vColor) * clipCoverage();
+    fragColor = vec4(color, 1.0) * vColor * clipCoverage();
 }

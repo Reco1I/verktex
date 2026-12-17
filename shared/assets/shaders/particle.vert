@@ -24,6 +24,7 @@ out vec2 vUV;
 out vec4 vColor;
 
 #import "lib/viewport.glsl"
+#import "lib/color.glsl"
 
 void main() {
     float age = uTime - aLife.x;
@@ -42,6 +43,8 @@ void main() {
     gl_Position = vec4(toNDC(transformed.xy, uViewportSize), 0.0, 1.0);
 
     vUV = mix(uUVRect.xy, uUVRect.zw, aCorner + 0.5);
-    vColor = aColor * uColorMultiplier;
-    vColor.a *= mix(aAlpha.x, aAlpha.y, progress);
+    // The particle's own colour is straight, the multiplier comes from the renderer premultiplied.
+    vec4 color = aColor;
+    color.a *= mix(aAlpha.x, aAlpha.y, progress);
+    vColor = premultiply(color) * uColorMultiplier;
 }

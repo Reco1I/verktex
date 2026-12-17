@@ -34,7 +34,8 @@ import kotlin.math.abs
 /**
  * Draws with the built-in shaders through OpenGL 3.3, translated as the desktop backend translates them, and
  * reads the pixels back: a translucent colour or texture blended over a known background must give what
- * premultiplied blending gives, so a shader that forgets to premultiply, or premultiplies twice, fails.
+ * premultiplied blending gives, so a shader that premultiplies the colours the renderer already premultiplied,
+ * or forgets a texture is premultiplied, fails.
  * Skipped where no OpenGL context can be made (no display).
  */
 class ShaderBlendingTest {
@@ -43,18 +44,18 @@ class ShaderBlendingTest {
     private val background = intArrayOf(0, 0, 255, 255)
 
     @Test
-    fun colorShaderBlendsAStraightColourAsPremultiplied() {
-        // Half transparent red, straight, over blue: half of each.
-        val pixel = draw("color.frag", vertexColor = intArrayOf(255, 0, 0, 128), mode = BlendMode.Alpha)
+    fun colorShaderBlendsAPremultipliedColour() {
+        // Half transparent red, premultiplied as the renderer gives it, over blue: half of each.
+        val pixel = draw("color.frag", vertexColor = intArrayOf(128, 0, 0, 128), mode = BlendMode.Alpha)
         assertPixel(intArrayOf(128, 0, 127, 255), pixel)
     }
 
     @Test
-    fun textureShaderMultipliesAPremultipliedTextureByAStraightColour() {
+    fun textureShaderMultipliesAPremultipliedTextureByAPremultipliedColour() {
         // The texture is (255, 64, 32) at half alpha, premultiplied; the colour halves it again.
         val pixel = draw(
             "texture.frag",
-            vertexColor = intArrayOf(255, 255, 255, 128),
+            vertexColor = intArrayOf(128, 128, 128, 128),
             texture = intArrayOf(128, 32, 16, 128),
             mode = BlendMode.Alpha
         )
@@ -64,13 +65,14 @@ class ShaderBlendingTest {
 
     @Test
     fun quadShaderBlendsItsFillAsPremultiplied() {
-        val pixel = draw("quad.frag", vertexColor = intArrayOf(255, 255, 255, 255), uColor = floatArrayOf(0f, 1f, 0f, 0.5f), mode = BlendMode.Alpha)
+        val pixel = draw("quad.frag", vertexColor = intArrayOf(255, 255, 255, 255), uColor = floatArrayOf(0f, 0.5f, 0f, 0.5f), mode = BlendMode.Alpha)
         assertPixel(intArrayOf(0, 128, 127, 255), pixel)
     }
 
     @Test
-    fun additiveAddsTheColourWeightedByItsAlphaAndKeepsTheDestinationAlpha() {
-        val pixel = draw("color.frag", vertexColor = intArrayOf(255, 0, 0, 128), mode = BlendMode.Additive)
+    fun anAdditiveColourBlendedAsAlphaAddsItsLightAndKeepsTheDestinationAlpha() {
+        // As the renderer gives an additive draw's colour: premultiplied, with an alpha of 0.
+        val pixel = draw("color.frag", vertexColor = intArrayOf(128, 0, 0, 0), mode = BlendMode.Alpha)
         assertPixel(intArrayOf(128, 0, 255, 255), pixel)
     }
 

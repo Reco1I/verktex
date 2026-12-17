@@ -13,10 +13,13 @@ texels into a sprite's edges.
   `AndroidTextureSource.premultiplyRows` only runs for bitmaps with `isPremultiplied == false`.
 - **Desktop:** `stb_image` gives straight alpha, `PixelsTextureSource.decode` premultiplies it once.
   `DesktopFontSource` writes glyphs as `(coverage, coverage, coverage, coverage)`.
-- **Colours given to shaders** (vertex colours, `uColor`, border colours) keep straight alpha, so code
-  calling the engine is unchanged. Each shader premultiplies them, e.g.
-  `texture(uTexture, vUV) * premultiply(vColor)` (`lib/color.glsl`), and composites in premultiplied
-  space: `ui.frag` puts a box's border over its fill as `border + fill * (1 - border.a)`.
+- **Colours given to shaders** (vertex colours, colour uniforms, box border colours) are premultiplied
+  by the renderer (`Renderer.transformColorPacked`, `transformColorInto`; `Color4.packedPremultipliedRGBA`),
+  so code calling the engine keeps giving straight `Color4`s and `transformColor` keeps the straight,
+  inherited colour. Shaders multiply them as they are, e.g. `texture(uTexture, vUV) * vColor`, and
+  composite in premultiplied space: `ui.frag` puts a box's border over its fill as
+  `border + fill * (1 - border.a)`. Only a shader's own straight colours are premultiplied in it
+  (`premultiply`, `lib/color.glsl`), as `particle.vert` does with each particle's colour.
 
 ## Blend modes
 
@@ -30,7 +33,12 @@ texels into a sprite's edges.
 | `Multiply` | `DstColor, OneMinusSrcAlpha` | `DstColor, OneMinusSrcAlpha`  |
 
 `Additive` keeps the destination's alpha: light covers nothing, so a framebuffer drawn into additively
-and composited later with `Alpha` adds the same light as drawing straight onto what's behind it. A
+and composited later with `Alpha` adds the same light as drawing straight onto what's behind it. The
+renderer never records it, though: under `Additive` it gives colours premultiplied with an alpha of 0,
+and records the draw as `Alpha`, whose `One, OneMinusSrcAlpha` then adds the colour and keeps the
+destination's alpha just the same. Additive and alpha draws so share commands instead of splitting on
+every change (the health bar, effects and particles alternate). The factors in the table are only used
+by a draw recorded with `Additive` directly, which none is. A
 `Custom` mode ported from straight alpha uses `One` where it had `SrcAlpha` as the RGB source factor
 (see the game's `HitLightingPiece`). The window is cleared opaque, and desktop screenshots are saved
 opaque whatever alpha the frame left.
@@ -52,13 +60,17 @@ and read again at every pass it came back sharp at the edges, as stripes spaced 
 
 ## Rules for new code
 
-- A new shader must output premultiplied colours and premultiply the straight colours it's given.
+- A new shader must output premultiplied colours and take the colours the renderer gives as they are
+  (premultiplied, with an alpha of 0 for additive draws), multiplying them into its output. Colours of
+  its own with straight alpha are premultiplied in it.
 - A new texture source must write premultiplied pixels (`Texture.PixelTarget` says so).
 
 ## Tests
 
 - `ShaderBlendingTest` draws with the built-in shaders through OpenGL 3.3 and reads the pixels back: a
   shader that forgets to premultiply, or premultiplies twice, fails it (skipped without a display).
+- `RendererCommandsTest`: additive and alpha draws share a command, and colours come premultiplied, with
+  an alpha of 0 under `Additive`.
 - `TextureUploadsTest`: the gutter and its extrusion. `PixelsTextureSourceTest`: decoded images and
   glyphs are premultiplied. `BlendModeTest`: the blend factors.
 - Android's channel order isn't tested on the host: Robolectric's bitmaps copy ARGB ints, and its native
@@ -74,10 +86,6 @@ on that phone.
 
 ## Not done
 
-- **Merging additive and alpha batches.** Additive could be `Alpha` with a source alpha of 0 so the two
-  share batches, but only if every colour reached the shaders premultiplied (vertex colours have no room
-  for a flag), which changes every built-in shader and the slider's gamma-corrected gradient. Measured
-  in a desktop play it would save about 5 of 36 draw commands a frame, too little for that.
 - **Mipmaps**, if they're ever added: a 1 pixel gutter is enough for bilinear filtering without them.
   Mipmapped atlases need gutters of `2^levels` pixels, and the levels must be generated from the
   premultiplied pixels (which `glGenerateMipmap` does, as it averages what's stored).

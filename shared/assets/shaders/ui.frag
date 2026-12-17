@@ -20,7 +20,7 @@ uniform sampler2D uTexture;
 
 out vec4 fragColor;
 
-// Colours given to shaders have straight alpha, textures and the output are premultiplied.
+// Colours, textures and the output are premultiplied, see lib/color.glsl.
 
 // Modes: 0 draws a rounded box, 1 samples the texture, 2 draws a soft rounded box (a shadow), 3
 // fills with the color alone: the inside of a rounded box, away from its corners and border, which
@@ -35,7 +35,6 @@ bool hasFlag(float flags, float bit) {
     return mod(floor(flags / bit), 2.0) > 0.5;
 }
 
-#import "lib/color.glsl"
 #import "lib/sdf.glsl"
 #import "lib/clip.glsl"
 
@@ -86,12 +85,12 @@ void main() {
     float mode = vBox.w - flags * 4.0;
 
     if (mode > 0.5 && mode < 1.5) {
-        fragColor = texture(uTexture, vUV) * premultiply(vColor * uColor) * clip;
+        fragColor = texture(uTexture, vUV) * vColor * uColor * clip;
         return;
     }
 
     if (mode > 2.5) {
-        fragColor = premultiply(uColor * vColor) * clip;
+        fragColor = uColor * vColor * clip;
         return;
     }
 
@@ -117,14 +116,14 @@ void main() {
         alpha = (1.0 - smoothstep(0.0, softness, dist)) * clamp(0.5 + dist / aa, 0.0, 1.0);
     }
 
-    vec4 fill = premultiply(uColor * vColor);
+    vec4 fill = uColor * vColor;
 
     if (borderWidth > 0.0 && !isSoft) {
         float borderMask = clamp(0.5 + (dist + borderWidth) / aa, 0.0, 1.0);
 
         // The border goes over the fill, so a translucent border tints it instead of showing
         // what is behind the box.
-        vec4 border = premultiply(borderColor(vUV * vBox.xy, vBox.xy, flags)) * borderMask;
+        vec4 border = borderColor(vUV * vBox.xy, vBox.xy, flags) * borderMask;
         fill = border + fill * (1.0 - border.a);
     }
 

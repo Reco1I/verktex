@@ -172,7 +172,8 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   a container tints everything in it (the game dims hit objects that way). A container's own background and border
   are tinted by its ancestors only. `Text` and `Icon` are white by default too: text in the theme's color sets it
   (`color = themed { palette.accent }`).
-- Textures and shader outputs are premultiplied, see `docs/texture-blending.md`.
+- Textures, the colours the renderer gives shaders and shader outputs are premultiplied; an additive draw gets
+  colours with an alpha of 0 and is recorded as an alpha one, so the two share commands. See `docs/texture-blending.md`.
 - Textures are kept in `TextureStore`s (`Textures.store(name)`, `Textures.default` when none is given), each
   with atlases of its own, so a store is unloaded at once by releasing them (`unloadAll()`); sounds likewise
   in `SoundStore`s. `Texture.Region`s are immutable: removing one never moves the others, and an atlas that

@@ -153,6 +153,40 @@ class RendererCommandsTest {
     }
 
     @Test
+    fun additiveDrawsMergeWithAlphaOnesAndGiveTheirColoursWithoutAlpha() {
+        val renderer = RecordingRenderer()
+
+        renderer.begin()
+        renderer.drawRect(0f, 0f, 10f, 10f, Color4(1f, 0f, 0f, 0.5f))
+        renderer.pushBlendMode(com.reco1l.verktex.graphics.BlendMode.Additive)
+        renderer.drawRect(0f, 0f, 10f, 10f, Color4(1f, 0f, 0f, 0.5f))
+        renderer.popBlendMode()
+        renderer.drawRect(0f, 0f, 10f, 10f, Color4(1f, 0f, 0f, 0.5f))
+        renderer.end()
+
+        assertEquals(1, renderer.commands.size)
+        assertEquals(com.reco1l.verktex.graphics.BlendMode.Alpha, renderer.commands[0].blendMode)
+    }
+
+    @Test
+    fun coloursArePremultipliedAndHaveNoAlphaWhenAdditive() {
+        val renderer = RecordingRenderer()
+        val color = Color4(1f, 0.5f, 0f, 0.5f)
+
+        // Red 128, green 64, blue 0, alpha 128, red in the lowest byte.
+        assertEquals(128 or (64 shl 8) or (128 shl 24), renderer.transformColorPacked(color))
+
+        renderer.pushBlendMode(com.reco1l.verktex.graphics.BlendMode.Additive)
+        assertEquals(128 or (64 shl 8), renderer.transformColorPacked(color))
+        val uniform = FloatArray(4)
+        renderer.transformColorInto(1f, 0.5f, 0f, 0.5f, uniform)
+        assertEquals(listOf(0.5f, 0.25f, 0f, 0f), uniform.toList())
+        renderer.popBlendMode()
+
+        assertEquals(128 or (64 shl 8) or (128 shl 24), renderer.transformColorPacked(color))
+    }
+
+    @Test
     fun clearDepthWithNoDrawsStillRecords() {
         val renderer = RecordingRenderer()
 

@@ -131,6 +131,7 @@ abstract class Renderer {
     ) {
         // A pushed shader replaces the one the draw call asked for, see pushShader.
         val usedShader = shaderStack.lastOrNull() ?: shader
+        val blendMode = recordedBlendMode(blendMode)
 
         val lastCommand = commandBatch.lastOrNull()
         if (lastCommand != null &&
@@ -203,7 +204,7 @@ abstract class Renderer {
             shader = shaderStack.lastOrNull() ?: shader,
             texture = texture,
             scissor = scissorStack.lastOrNull(),
-            blendMode = blendModeStack.lastOrNull() ?: BlendMode.Alpha,
+            blendMode = recordedBlendMode(blendModeStack.lastOrNull() ?: BlendMode.Alpha),
             depthState = depthStateStack.lastOrNull() ?: DepthState.Default,
             uniformSet = uniformSet,
             vertexLayout = vertexLayout,
@@ -247,7 +248,7 @@ abstract class Renderer {
             shader = shaderStack.lastOrNull() ?: shader,
             texture = texture,
             scissor = scissorStack.lastOrNull(),
-            blendMode = blendModeStack.lastOrNull() ?: BlendMode.Alpha,
+            blendMode = recordedBlendMode(blendModeStack.lastOrNull() ?: BlendMode.Alpha),
             depthState = depthStateStack.lastOrNull() ?: DepthState.Default,
             uniformSet = uniformSet,
             vertexLayout = vertexLayout,
@@ -392,13 +393,16 @@ abstract class Renderer {
      */
     fun pushBlendMode(blendMode: BlendMode) {
         blendModeStack.addLast(blendMode)
+        isAdditive = blendMode == BlendMode.Additive
     }
 
     /**
      * Pops a blend mode from the blend mode stack and returns it.
      */
     fun popBlendMode(): BlendMode? {
-        return blendModeStack.removeLastOrNull()
+        val popped = blendModeStack.removeLastOrNull()
+        isAdditive = blendModeStack.lastOrNull() == BlendMode.Additive
+        return popped
     }
 
     /**
@@ -520,11 +524,12 @@ abstract class Renderer {
     }
 
     /**
-     * Transforms the given color by multiplying its alpha value with the alpha of the last color in
-     * the color stack. If any tint is pushed ([pushTint]), the RGB is also multiplied by the product of
-     * those tints.
+     * Transforms the given color as the components above it do: its alpha multiplied by the pushed alphas
+     * ([pushAlpha]), its RGB by the pushed tints ([pushTint]), straight.
      *
-     * If the color stack is empty, the original color is returned.
+     * Shaders get it premultiplied, through [transformColorInto] and [transformColorPacked]. Under
+     * [BlendMode.Additive] its alpha is 0 there once premultiplied: the draw adds light without covering what's
+     * behind, and blends as [BlendMode.Alpha] does, so additive and alpha draws share commands.
      */
     fun transformColor(color: Color4): Color4 {
         return Color4(
@@ -536,30 +541,28 @@ abstract class Renderer {
     }
 
     /**
-     * Writes the channels of [transformColor] of the color ([red], [green], [blue], [alpha]) into [out], from
-     * [offset], without allocating a color: for uniforms, as a vec4.
+     * Writes [transformColor] of the color ([red], [green], [blue], [alpha]) into [out], from [offset], premultiplied
+     * as shaders take it, without allocating a color: for uniforms, as a vec4.
      */
     fun transformColorInto(red: Float, green: Float, blue: Float, alpha: Float, out: FloatArray, offset: Int = 0) {
-        out[offset] = red * tintRed
-        out[offset + 1] = green * tintGreen
-        out[offset + 2] = blue * tintBlue
-        out[offset + 3] = alpha * currentAlpha
+        val transformedAlpha = alpha * currentAlpha
+        out[offset] = red * tintRed * transformedAlpha
+        out[offset + 1] = green * tintGreen * transformedAlpha
+        out[offset + 2] = blue * tintBlue * transformedAlpha
+        out[offset + 3] = if (isAdditive) 0f else transformedAlpha
     }
 
     /**
-     * [transformColor] packed as [Color4.packedRGBA], without allocating a color. Without a tint or
-     * an alpha to apply it's the color's own cached packing.
+     * [transformColor] premultiplied, as shaders take it, and packed as [Color4.packedRGBA], without allocating a
+     * color. Without a tint or an alpha to apply it's the color's own cached packing.
      */
     fun transformColorPacked(color: Color4): Int {
         val alpha = currentAlpha
-        if (tintDepth == 0 && alpha == 1f) {
-            return color.packedRGBA
+        if (tintDepth == 0 && alpha == 1f && !isAdditive) {
+            return color.packedPremultipliedRGBA
         }
 
-        return channel8(color.red * tintRed) or
-            (channel8(color.green * tintGreen) shl 8) or
-            (channel8(color.blue * tintBlue) shl 16) or
-            (channel8(color.alpha * alpha) shl 24)
+        return packPremultiplied(color.red * tintRed, color.green * tintGreen, color.blue * tintBlue, color.alpha * alpha)
     }
 
     /**
@@ -568,29 +571,41 @@ abstract class Renderer {
      */
     fun transformColorPacked(color: Color3): Int {
         val alpha = currentAlpha
-        if (tintDepth == 0 && alpha == 1f) {
+        if (tintDepth == 0 && alpha == 1f && !isAdditive) {
             return color.packedRGBA
         }
 
-        return channel8(color.red * tintRed) or
-            (channel8(color.green * tintGreen) shl 8) or
-            (channel8(color.blue * tintBlue) shl 16) or
-            (channel8(alpha) shl 24)
+        return packPremultiplied(color.red * tintRed, color.green * tintGreen, color.blue * tintBlue, alpha)
     }
 
     /**
      * [transformColorPacked] of the color [fraction] of the way from [from] to [to], clamped to
-     * them, without allocating a color.
+     * them, without allocating a color. The straight colours are interpolated, as before premultiplying.
      */
     fun transformColorPackedLerp(from: Color4, to: Color4, fraction: Float): Int {
         val t = fraction.coerceIn(0f, 1f)
-        val alpha = currentAlpha
 
-        return channel8((from.red + (to.red - from.red) * t) * tintRed) or
-            (channel8((from.green + (to.green - from.green) * t) * tintGreen) shl 8) or
-            (channel8((from.blue + (to.blue - from.blue) * t) * tintBlue) shl 16) or
-            (channel8((from.alpha + (to.alpha - from.alpha) * t) * alpha) shl 24)
+        return packPremultiplied(
+            (from.red + (to.red - from.red) * t) * tintRed,
+            (from.green + (to.green - from.green) * t) * tintGreen,
+            (from.blue + (to.blue - from.blue) * t) * tintBlue,
+            (from.alpha + (to.alpha - from.alpha) * t) * currentAlpha
+        )
     }
+
+    // A straight colour premultiplied and packed, with an alpha of 0 under Additive, see transformColor.
+    private fun packPremultiplied(red: Float, green: Float, blue: Float, alpha: Float): Int {
+        return channel8(red * alpha) or
+            (channel8(green * alpha) shl 8) or
+            (channel8(blue * alpha) shl 16) or
+            ((if (isAdditive) 0 else channel8(alpha)) shl 24)
+    }
+
+    // Whether the blend mode pushed last is Additive, which colours are transformed for, see transformColor.
+    private var isAdditive = false
+
+    // What a command blends with: additive draws give colours with an alpha of 0, blended as alpha ones.
+    private fun recordedBlendMode(blendMode: BlendMode) = if (blendMode == BlendMode.Additive) BlendMode.Alpha else blendMode
 
     // A channel in 8 bits, as Color4's red8 and the others.
     private fun channel8(value: Float) = (value * 255f).roundToInt().coerceIn(0, 255)
@@ -679,8 +694,9 @@ abstract class Renderer {
 
     //region Shape
 
+    // The color premultiplied, as shaders take colours, but not transformed: see transformColorPacked for that.
     fun Buffer.addVertex(x: Float, y: Float, u: Float, v: Float, color: Color4) {
-        putVertex(x, y, u, v, color.packedRGBA)
+        putVertex(x, y, u, v, color.packedPremultipliedRGBA)
     }
 
     fun Buffer.addVertex(x: Float, y: Float, u: Float, v: Float, packedColor: Int) {
@@ -721,7 +737,7 @@ abstract class Renderer {
             last.uniformSet === EMPTY_UNIFORMS &&
             last.scissor == scissorStack.lastOrNull() &&
             last.clip === currentClip &&
-            last.blendMode == (blendModeStack.lastOrNull() ?: BlendMode.Alpha) &&
+            last.blendMode == recordedBlendMode(blendModeStack.lastOrNull() ?: BlendMode.Alpha) &&
             last.depthState == (depthStateStack.lastOrNull() ?: DepthState.Default)
         ) {
             if (texture == null || last.texture === texture) {

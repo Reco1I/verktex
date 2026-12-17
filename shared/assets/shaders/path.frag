@@ -18,7 +18,6 @@ uniform float uBorderEnd;
 
 out vec4 fragColor;
 
-#import "lib/color.glsl"
 #import "lib/clip.glsl"
 
 void main() {
@@ -43,8 +42,8 @@ void main() {
         color = uBorderColor;
     } else {
         float progress = clamp((distance - uBorderEnd) / max(1.0 - uBorderEnd, 0.0001), 0.0, 1.0);
-        color = vec4(uShadowColor.rgb, uShadowColor.a * (1.0 - progress));
+        color = uShadowColor * (1.0 - progress);
     }
 
-    fragColor = premultiply(color) * clipCoverage();
+    fragColor = color * clipCoverage();
 }

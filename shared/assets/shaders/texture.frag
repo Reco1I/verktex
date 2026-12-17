@@ -18,14 +18,13 @@ uniform vec4 uUVRect;
 
 out vec4 fragColor;
 
-#import "lib/color.glsl"
 #import "lib/sdf.glsl"
 #import "lib/clip.glsl"
 
 void main() {
     float clip = clipCoverage();
 
-    vec4 color = texture(uTexture, vUV) * premultiply(vColor);
+    vec4 color = texture(uTexture, vUV) * vColor;
 
     if (uMask.z > 0.0) {
         vec2 local = uQuad.xy + (vUV - uUVRect.xy) / (uUVRect.zw - uUVRect.xy) * uQuad.zw;

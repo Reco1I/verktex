@@ -12,7 +12,6 @@ uniform vec2 uSize;
 
 out vec4 fragColor;
 
-#import "lib/color.glsl"
 #import "lib/sdf.glsl"
 #import "lib/clip.glsl"
 
@@ -29,6 +28,5 @@ void main() {
     float border = uBorderWidth > 0.0 ? clamp(0.5 + (dist + uBorderWidth) / aa, 0.0, 1.0) : 0.0;
 
     vec4 finalColor = mix(uColor * vColor, uBorderColor, border);
-    finalColor.a *= alpha;
-    fragColor = premultiply(finalColor) * clip;
+    fragColor = finalColor * alpha * clip;
 }

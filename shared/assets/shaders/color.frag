@@ -11,9 +11,8 @@ uniform vec4 uColor;
 
 out vec4 fragColor;
 
-#import "lib/color.glsl"
 #import "lib/clip.glsl"
 
 void main() {
-    fragColor = premultiply(uColor * vColor) * clipCoverage();
+    fragColor = uColor * vColor * clipCoverage();
 }

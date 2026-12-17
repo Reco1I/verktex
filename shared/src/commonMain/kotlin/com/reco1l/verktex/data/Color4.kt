@@ -132,6 +132,24 @@ open class Color4 @JvmOverloads constructor(
             return packedCache
         }
 
+    private var premultipliedCache = 0
+    private var isPremultipliedPacked = false
+
+    /**
+     * [packedRGBA] with the red, green and blue multiplied by the alpha, the way shaders take vertex colours.
+     */
+    val packedPremultipliedRGBA: Int
+        get() {
+            if (!isPremultipliedPacked) {
+                premultipliedCache = channel8(red * alpha) or (channel8(green * alpha) shl 8) or
+                    (channel8(blue * alpha) shl 16) or (alpha8 shl 24)
+                isPremultipliedPacked = true
+            }
+            return premultipliedCache
+        }
+
+    private fun channel8(value: Float) = (value * 255f).roundToInt().coerceIn(0, 255)
+
     /**
      * Returns the red channel in 8 bits representation (0..255)
      */
