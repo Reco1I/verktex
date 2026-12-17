@@ -67,6 +67,12 @@ class Dropdown(var trigger: Component) : ScrollableContainer() {
     var placement = Placement.Vertical
 
     /**
+     * Whether a menu opened below or above its [trigger] is at least as wide as it. Otherwise it's as wide as its rows,
+     * for a trigger much wider than the menu, such as a list item.
+     */
+    var matchesTriggerWidth = true
+
+    /**
      * The menu this one is a submenu of, see [addSubmenu].
      */
     var parentMenu: Dropdown? = null
@@ -239,7 +245,9 @@ class Dropdown(var trigger: Component) : ScrollableContainer() {
             }
 
             // The menu is at least as wide as the trigger, so it reads as coming out of it.
-            minWidth = (triggerBottomRightX - triggerTopLeftX).px
+            if (matchesTriggerWidth) {
+                minWidth = (triggerBottomRightX - triggerTopLeftX).px
+            }
 
             val spaceBelow = host.bounds.height - triggerBottomRightY
             val expandUpwards = triggerTopLeftY > spaceBelow && spaceBelow < optionsContainer.measuredSize.y
