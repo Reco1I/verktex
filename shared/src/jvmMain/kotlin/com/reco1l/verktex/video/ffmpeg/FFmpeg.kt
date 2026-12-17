@@ -1,4 +1,4 @@
-package com.reco1l.verktex.desktop.video
+package com.reco1l.verktex.video.ffmpeg
 
 import com.reco1l.verktex.Logger
 import com.sun.jna.Library
@@ -12,10 +12,11 @@ import java.io.File
 /**
  * JNA bindings to the parts of FFmpeg that [FFmpegVideoDecoder] uses.
  *
- * The libraries are loaded from `<verktex.ffmpeg.path>/<platform>` when that system property is set
- * (the build downloads them there, see `prepareFFmpeg` in shared/build.gradle.kts), from the
- * system otherwise. Structs are read at the offsets of [AVUTIL_MAJOR], [AVCODEC_MAJOR] and
- * [AVFORMAT_MAJOR], so other versions are refused.
+ * On desktop the libraries are loaded from `<verktex.ffmpeg.path>/<platform>` when that system property
+ * is set (the build downloads them there, see `prepareFFmpeg` in shared/build.gradle.kts), from the
+ * system otherwise. On Android they're the application's own, from natives/android/ffmpeg. Structs
+ * are read at the offsets of [AVUTIL_MAJOR], [AVCODEC_MAJOR] and [AVFORMAT_MAJOR], so other versions
+ * are refused.
  */
 internal object FFmpeg {
 
@@ -25,21 +26,29 @@ internal object FFmpeg {
     const val AVCODEC_MAJOR = 62
     const val AVFORMAT_MAJOR = 62
 
-    // Offsets in the structs of these versions, found with offsetof on their headers.
-    const val FORMAT_STREAMS = 48L
-    const val STREAM_CODECPAR = 16L
-    const val STREAM_TIME_BASE = 32L
-    const val PARAMETERS_WIDTH = 72L
-    const val PARAMETERS_HEIGHT = 76L
-    const val FRAME_DATA = 0L
-    const val FRAME_LINESIZE = 64L
-    const val FRAME_WIDTH = 104L
-    const val FRAME_HEIGHT = 108L
-    const val FRAME_FORMAT = 116L
-    const val FRAME_PTS = 136L
-    const val FRAME_BEST_EFFORT_TIMESTAMP = 304L
-    const val PACKET_STREAM_INDEX = 36L
-    const val CODEC_CONTEXT_THREAD_COUNT = 656L
+    // Offsets in the structs of these versions, found with offsetof on their headers for each ABI
+    // (natives/android/ffmpeg/offsets.c): 64-bit, 32-bit ARM, and 32-bit x86, which aligns 64-bit
+    // integers to 4 bytes inside structs.
+    private val offsets: LongArray = when {
+        Native.POINTER_SIZE == 8 -> longArrayOf(48, 16, 32, 72, 76, 0, 64, 104, 108, 116, 136, 304, 36, 656)
+        Platform.isIntel() -> longArrayOf(28, 12, 20, 56, 60, 0, 32, 68, 72, 80, 96, 208, 28, 568)
+        else -> longArrayOf(28, 12, 20, 56, 60, 0, 32, 68, 72, 80, 96, 208, 32, 584)
+    }
+
+    val FORMAT_STREAMS = offsets[0]
+    val STREAM_CODECPAR = offsets[1]
+    val STREAM_TIME_BASE = offsets[2]
+    val PARAMETERS_WIDTH = offsets[3]
+    val PARAMETERS_HEIGHT = offsets[4]
+    val FRAME_DATA = offsets[5]
+    val FRAME_LINESIZE = offsets[6]
+    val FRAME_WIDTH = offsets[7]
+    val FRAME_HEIGHT = offsets[8]
+    val FRAME_FORMAT = offsets[9]
+    val FRAME_PTS = offsets[10]
+    val FRAME_BEST_EFFORT_TIMESTAMP = offsets[11]
+    val PACKET_STREAM_INDEX = offsets[12]
+    val CODEC_CONTEXT_THREAD_COUNT = offsets[13]
 
     const val AVMEDIA_TYPE_VIDEO = 0
     const val AV_PIX_FMT_RGBA = 26
@@ -47,7 +56,7 @@ internal object FFmpeg {
     const val SWS_BILINEAR = 2
     const val AV_NOPTS_VALUE = Long.MIN_VALUE
 
-    // AVERROR(EAGAIN) is -EAGAIN, 11 on Windows and Linux, 35 on macOS.
+    // AVERROR(EAGAIN) is -EAGAIN, 11 on Windows, Linux and Android, 35 on macOS.
     val AVERROR_EAGAIN = if (Platform.isMac()) -35 else -11
     const val AVERROR_EOF = -541478725
 
@@ -117,13 +126,15 @@ internal object FFmpeg {
     }
 
     private fun load(): Libraries? {
-        val directory = System.getProperty("verktex.ffmpeg.path")
+        val directory = if (Platform.isAndroid()) null else System.getProperty("verktex.ffmpeg.path")
             ?.let { File(it, Platform.RESOURCE_PREFIX) }
             ?.takeIf { it.isDirectory }
 
         // A library by its full path when bundled, by its versioned name from the system otherwise.
         fun name(library: String, major: Int): String {
             val file = when {
+                // The application's libraries, unversioned, which JNA finds by their bare name.
+                Platform.isAndroid() -> library
                 Platform.isWindows() -> "$library-$major.dll"
                 Platform.isMac() -> "lib$library.$major.dylib"
                 else -> "lib$library.so.$major"
@@ -151,7 +162,7 @@ internal object FFmpeg {
             }
         }
 
-        Logger.i("FFmpeg", "Loaded FFmpeg from ${directory ?: "the system"}")
+        Logger.i("FFmpeg", "Loaded FFmpeg from ${directory ?: if (Platform.isAndroid()) "the application" else "the system"}")
         return Libraries(avutil, swscale, avcodec, avformat)
     }
 }

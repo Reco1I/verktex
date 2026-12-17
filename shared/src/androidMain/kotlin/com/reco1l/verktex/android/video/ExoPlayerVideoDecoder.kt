@@ -5,18 +5,15 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.decoder.ffmpeg.ExperimentalFfmpegVideoRenderer
-import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.Renderer
-import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
-import androidx.media3.exoplayer.video.VideoRendererEventListener
 import com.reco1l.verktex.Logger
 import com.reco1l.verktex.Verktex
 import com.reco1l.verktex.android.AndroidExternalTexture
@@ -27,11 +24,18 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * A [VideoDecoder] over ExoPlayer, which decodes in hardware straight into an external texture, with
- * Media3's FFmpeg extension for the codecs the device lacks.
+ * A [VideoDecoder] over ExoPlayer, which decodes in hardware straight into an external texture.
+ *
+ * [onUnsupported] is called once, on the main thread, with the position in milliseconds, when ExoPlayer
+ * can't play the video: it failed, or none of the device's decoders can decode its video track.
+ * [FallbackVideoDecoder] plays it with FFmpeg then.
  */
 @OptIn(UnstableApi::class)
-class ExoPlayerVideoDecoder(context: Context, path: String) : VideoDecoder {
+class ExoPlayerVideoDecoder(
+    context: Context,
+    path: String,
+    private val onUnsupported: ((positionMilliseconds: Long) -> Unit)? = null
+) : VideoDecoder {
 
     @Volatile
     override var width = 0
@@ -51,6 +55,7 @@ class ExoPlayerVideoDecoder(context: Context, path: String) : VideoDecoder {
     private val player: ExoPlayer
     private val onSizeKnown = AtomicReference<(() -> Unit)?>()
     private val isReleased = AtomicBoolean(false)
+    private var isUnsupported = false
 
 
     init {
@@ -71,8 +76,16 @@ class ExoPlayerVideoDecoder(context: Context, path: String) : VideoDecoder {
                     onSizeKnown.getAndSet(null)?.invoke()
                 }
 
+                override fun onTracksChanged(tracks: Tracks) {
+                    // ExoPlayer goes on without a track no renderer supports, so it doesn't fail on one.
+                    if (tracks.containsType(C.TRACK_TYPE_VIDEO) && !tracks.isTypeSupported(C.TRACK_TYPE_VIDEO)) {
+                        reportUnsupported("No decoder of the device supports the video track of $path")
+                    }
+                }
+
                 override fun onPlayerError(error: PlaybackException) {
-                    Logger.e("ExoPlayerVideoDecoder", "Failed to play the video", error)
+                    Logger.e("ExoPlayerVideoDecoder", "Failed to play $path", error)
+                    reportUnsupported(null)
                 }
             })
             player.setMediaItem(MediaItem.fromUri(Uri.fromFile(File(path))))
@@ -94,6 +107,19 @@ class ExoPlayerVideoDecoder(context: Context, path: String) : VideoDecoder {
         Verktex.scheduleOnDraw { texture.load() }
     }
 
+
+    // On the main thread.
+    private fun reportUnsupported(reason: String?) {
+        if (isUnsupported || isReleased.get()) {
+            return
+        }
+        isUnsupported = true
+
+        if (reason != null) {
+            Logger.w("ExoPlayerVideoDecoder", reason)
+        }
+        onUnsupported?.invoke(player.currentPosition)
+    }
 
     override fun setOnSizeKnown(callback: () -> Unit) {
         onSizeKnown.set(callback)
@@ -149,35 +175,7 @@ class ExoPlayerVideoDecoder(context: Context, path: String) : VideoDecoder {
         val mainHandler = Handler(Looper.getMainLooper())
 
         fun createPlayer(context: Context): ExoPlayer {
-            // The extension mode finds the FFmpeg audio renderer by itself, but the video one has to be added
-            // by hand as the default factory looks for it under its former name.
-            val renderersFactory = object : DefaultRenderersFactory(context) {
-                override fun buildVideoRenderers(
-                    context: Context,
-                    extensionRendererMode: Int,
-                    mediaCodecSelector: MediaCodecSelector,
-                    enableDecoderFallback: Boolean,
-                    eventHandler: Handler,
-                    eventListener: VideoRendererEventListener,
-                    allowedVideoJoiningTimeMs: Long,
-                    out: ArrayList<Renderer>
-                ) {
-                    super.buildVideoRenderers(
-                        context,
-                        extensionRendererMode,
-                        mediaCodecSelector,
-                        enableDecoderFallback,
-                        eventHandler,
-                        eventListener,
-                        allowedVideoJoiningTimeMs,
-                        out
-                    )
-
-                    out.add(ExperimentalFfmpegVideoRenderer(allowedVideoJoiningTimeMs, eventHandler, eventListener, 50))
-                }
-            }.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
-
-            return ExoPlayer.Builder(context, renderersFactory)
+            return ExoPlayer.Builder(context)
                 .setLooper(Looper.getMainLooper())
                 .build()
         }

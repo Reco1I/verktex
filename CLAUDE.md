@@ -38,13 +38,15 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
     components (`Component`, `Container`, `Scene`, `Sprite`…), settings, localization and
     networking.
   - `jvmMain`: what Android and desktop share because both run on a JVM (`ThreadLoopWorker`, the
-    actual `PixelBuffer`, the HTTP engine, the Vulkan backend's Kotlin side in `vulkan/`).
+    actual `PixelBuffer`, the HTTP engine, the Vulkan backend's Kotlin side in `vulkan/`, and
+    `FFmpegVideoDecoder`, over FFmpeg's libraries through JNA, in `video/ffmpeg/`).
   - `androidMain`: the Android platform (`com/reco1l/verktex/android/`): the graphics backends
     (OpenGL ES 2 and 3, Vulkan), the audio backends: BASS (`com.un4seen.bass`, in Java, and its
-    natives in `jniLibs/`) and Oboe (`android/oboe/`, see `docs/plans/audio-backends.md`), and ExoPlayer
-    video.
+    natives in `jniLibs/`) and Oboe (`android/oboe/`, see `docs/plans/audio-backends.md`), and video:
+    ExoPlayer, in hardware, falling back to FFmpeg for what it can't play (`FallbackVideoDecoder`), with
+    FFmpeg's libraries prebuilt in `natives/android/ffmpeg/`.
   - `desktopMain`: the desktop platform: OpenGL 3.3 through LWJGL (or the experimental Vulkan
-    backend, `desktop/vulkan/`), BASS through JNA and FFmpeg video, see `docs/desktop-platform.md`.
+    backend, `desktop/vulkan/`), BASS through JNA and FFmpeg video (its libraries downloaded by `prepareFFmpeg`), see `docs/desktop-platform.md`.
   - `wasmJsMain`: the web platform (`com/reco1l/verktex/web/`): WebGL 2, Web Audio, the browser's
     single thread, assets fetched when the page starts and files in memory, see `docs/web-platform.md`.
   - `desktopTest` (the common and desktop tests) and `androidHostTest` (Robolectric).
@@ -56,7 +58,8 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   Android plugin can't build: the native library of the Vulkan backend (its sources are shared with
   desktop in `natives/vulkan/`, see `docs/plans/vulkan-backend.md`), the one of the Oboe audio backend
   (the native audio core of `natives/audio/` and Oboe, built from source), and the Vulkan validation
-  layer of debug builds.
+  layer of debug builds. FFmpeg's libraries are prebuilt and committed in `natives/android/ffmpeg/`
+  (rebuilt with its `build.sh`, see its README).
 - `:natives:desktop` (`natives/desktop/`): its desktop counterpart, a plain JVM module whose resources are the Vulkan
   backend's library, built from `natives/vulkan/` with CMake (Linux x64 so far, skipped without the
   tools).

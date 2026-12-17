@@ -2,7 +2,7 @@ import java.util.Properties
 
 // What the Android platform needs from the NDK, which the Kotlin Multiplatform Android plugin of
 // :shared can't build: the native library of the Vulkan backend (see docs/vulkan-backend.md), the one
-// of the Oboe audio backend (see docs/audio-backends.md), and the Vulkan validation layer of debug
+// of the Oboe audio backend (see docs/audio-backends.md), FFmpeg's prebuilt libraries (ffmpeg/), and the Vulkan validation layer of debug
 // builds. The Vulkan library compiles the shaders to SPIR-V at runtime, with glslang. It has no code of its own, the androidMain of :shared depends on it.
 plugins {
     alias(libs.plugins.android.library)
@@ -36,6 +36,9 @@ android {
             version = "3.22.1"
         }
     }
+
+    // FFmpeg's libraries, prebuilt for each ABI (see ffmpeg/README.md), for the videos ExoPlayer can't play.
+    sourceSets.getByName("main").jniLibs.srcDir("ffmpeg")
 }
 
 

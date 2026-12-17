@@ -17,8 +17,6 @@ plugins {
 
 dependencyResolutionManagement {
     repositories {
-        // Libraries the Android platform uses that are published nowhere, see maven/README.md.
-        maven { url = uri(rootDir.resolve("maven")) }
         google()
         mavenCentral()
     }

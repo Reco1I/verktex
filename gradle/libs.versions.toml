@@ -26,7 +26,6 @@ kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serializa
 androidx-appcompat = "androidx.appcompat:appcompat:1.7.1"
 androidx-core-ktx = "androidx.core:core-ktx:1.13.1"
 media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
-media3-decoder-ffmpeg = { module = "androidx.media3:media3-decoder-ffmpeg", version.ref = "media3" }
 lwjgl-bom = { module = "org.lwjgl:lwjgl-bom", version.ref = "lwjgl" }
 jna = "net.java.dev.jna:jna:5.19.1"
 junit = "junit:junit:4.13.2"

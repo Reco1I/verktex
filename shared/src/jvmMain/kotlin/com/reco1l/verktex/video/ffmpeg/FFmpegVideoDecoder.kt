@@ -1,4 +1,4 @@
-package com.reco1l.verktex.desktop.video
+package com.reco1l.verktex.video.ffmpeg
 
 import com.reco1l.verktex.Logger
 import com.reco1l.verktex.Verktex

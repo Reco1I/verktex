@@ -21,11 +21,13 @@ import com.reco1l.verktex.android.AndroidHaptics
 import com.reco1l.verktex.android.AndroidProvider
 import com.reco1l.verktex.android.WebPageActivity
 import com.reco1l.verktex.android.isVulkanAvailable
-import com.reco1l.verktex.android.video.ExoPlayerVideoDecoder
+import com.reco1l.verktex.android.video.FallbackVideoDecoder
 import com.reco1l.verktex.audio.AudioBackend
 import com.reco1l.verktex.graphics.GPUBackend
 import com.reco1l.verktex.io.systemFileSystem
 import com.reco1l.verktex.video.VideoDecoder
+import com.reco1l.verktex.video.ffmpeg.FFmpeg
+import com.reco1l.verktex.video.ffmpeg.FFmpegVideoDecoder
 import com.reco1l.verktex.worker.LoopWorker
 import com.reco1l.verktex.worker.ThreadLoopWorker
 import java.io.File
@@ -145,12 +147,16 @@ actual object Platform {
         handler?.uncaughtException(thread, throwable) ?: throw throwable
     }
 
-    // External textures are what the decoder draws into, some backends can't show them (e.g. Vulkan before Android 10).
+    // ExoPlayer draws into external textures, which some backends can't show (e.g. Vulkan before Android 10):
+    // FFmpeg plays the videos there, and those ExoPlayer can't play.
     actual val canPlayVideos: Boolean
         get() {
             context
-            return Verktex.graphics.device.capabilities.supportsExternalTextures
+            return supportsExternalTextures || FFmpeg.libraries != null
         }
+
+    private val supportsExternalTextures: Boolean
+        get() = Verktex.graphics.device.capabilities.supportsExternalTextures
 
 
     actual fun openWebPage(url: String, userAgent: String?) {
@@ -237,7 +243,11 @@ actual object Platform {
     }
 
     actual fun createVideoDecoder(path: String): VideoDecoder? {
-        return if (canPlayVideos) ExoPlayerVideoDecoder(context, path) else null
+        return when {
+            supportsExternalTextures -> FallbackVideoDecoder(context, path)
+            FFmpeg.libraries != null -> FFmpegVideoDecoder(path)
+            else -> null
+        }
     }
 
 

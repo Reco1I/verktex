@@ -104,15 +104,19 @@ kotlin {
         getByName("jvmMain").dependencies {
             // The HTTP engine of Network.
             implementation(libs.ktor.client.okhttp)
+
+            // FFmpeg's bindings (video/ffmpeg/), whose JNA each platform brings: the JAR on desktop,
+            // the AAR, with JNA's Android natives, on Android.
+            compileOnly(libs.jna)
         }
 
         androidMain.dependencies {
             implementation(libs.androidx.appcompat)
             implementation(libs.androidx.core.ktx)
 
-            // Video playback, with FFmpeg for the codecs the device lacks (see maven/README.md).
+            // Video playback in hardware, with FFmpeg (natives/android/ffmpeg) for what ExoPlayer can't play.
             implementation(libs.media3.exoplayer)
-            implementation(libs.media3.decoder.ffmpeg)
+            implementation("${libs.jna.get()}@aar")
 
             // The native library of the Vulkan backend, which compiles the shaders to SPIR-V.
             implementation(project(":natives:android"))

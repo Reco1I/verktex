@@ -3,8 +3,8 @@ package com.reco1l.verktex
 import com.reco1l.verktex.audio.AudioBackend
 import com.reco1l.verktex.desktop.DesktopFilePicker
 import com.reco1l.verktex.desktop.DesktopProvider
-import com.reco1l.verktex.desktop.video.FFmpeg
-import com.reco1l.verktex.desktop.video.FFmpegVideoDecoder
+import com.reco1l.verktex.video.ffmpeg.FFmpeg
+import com.reco1l.verktex.video.ffmpeg.FFmpegVideoDecoder
 import com.reco1l.verktex.desktop.vulkan.DesktopVKContext
 import com.reco1l.verktex.graphics.GPUBackend
 import com.reco1l.verktex.io.systemFileSystem
