@@ -3,6 +3,7 @@ package com.reco1l.verktex.web
 import com.reco1l.verktex.Logger
 import com.reco1l.verktex.graphics.JsPixelBuffer
 import com.reco1l.verktex.graphics.Texture
+import com.reco1l.verktex.graphics.scaledImageSize
 import org.khronos.webgl.Uint8Array
 
 /**
@@ -49,10 +50,12 @@ class WebImageSource private constructor(
     companion object {
 
         /**
-         * A source over the encoded image [bytes], or null when its format isn't known.
+         * A source over the encoded image [bytes], or null when its format isn't known. It's scaled down to fit
+         * [maxWidth] x [maxHeight] (0 for no limit) as it's decoded.
          */
-        fun create(bytes: ByteArray, name: String): WebImageSource? {
-            val (width, height) = readImageSize(bytes) ?: return null
+        fun create(bytes: ByteArray, name: String, maxWidth: Int = 0, maxHeight: Int = 0): WebImageSource? {
+            val (imageWidth, imageHeight) = readImageSize(bytes) ?: return null
+            val (width, height) = scaledImageSize(imageWidth, imageHeight, maxWidth, maxHeight)
             return WebImageSource(width, height, bytes.toUint8Array(), name)
         }
     }

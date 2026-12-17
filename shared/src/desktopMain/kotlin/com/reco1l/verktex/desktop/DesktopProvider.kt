@@ -94,10 +94,23 @@ class DesktopProvider : Provider {
         }
     }
 
-    override fun createTextureSource(path: String, isExternal: Boolean): Texture.Source? {
+    override fun createTextureSource(path: String, isExternal: Boolean, maxWidth: Int, maxHeight: Int): Texture.Source? {
         val data = read(path, isExternal) ?: return null
-        return PixelsTextureSource.decode(data).also {
+        return PixelsTextureSource.decode(data, maxWidth, maxHeight).also {
             if (it == null) Logger.w("DesktopProvider", "Couldn't decode the image $path")
+        }
+    }
+
+    override fun writeImage(source: Texture.Source, path: String, quality: Int): Boolean {
+        if (source !is PixelsTextureSource) {
+            return false
+        }
+        return try {
+            File(path).parentFile?.mkdirs()
+            PixelsTextureSource.writeJpeg(source, path, quality)
+        } catch (e: Exception) {
+            Logger.e("DesktopProvider", "Couldn't write the image $path", e)
+            false
         }
     }
 

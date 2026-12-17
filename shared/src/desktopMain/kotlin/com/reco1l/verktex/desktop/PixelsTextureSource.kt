@@ -3,7 +3,10 @@ package com.reco1l.verktex.desktop
 import com.reco1l.verktex.graphics.Texture
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import com.reco1l.verktex.graphics.scaledImageSize
 import org.lwjgl.stb.STBImage
+import org.lwjgl.stb.STBImageResize
+import org.lwjgl.stb.STBImageWrite
 import org.lwjgl.system.MemoryStack
 
 /**
@@ -31,9 +34,10 @@ class PixelsTextureSource(
     companion object {
 
         /**
-         * Decodes an image file (PNG, JPEG, BMP, TGA…) with stb_image, or null when it can't be decoded.
+         * Decodes an image file (PNG, JPEG, BMP, TGA…) with stb_image, or null when it can't be decoded. It's scaled down
+         * to fit [maxWidth] x [maxHeight] (0 for no limit) with stb_image_resize, keeping only the scaled pixels.
          */
-        fun decode(encoded: ByteArray): PixelsTextureSource? = MemoryStack.stackPush().use { stack ->
+        fun decode(encoded: ByteArray, maxWidth: Int = 0, maxHeight: Int = 0): PixelsTextureSource? = MemoryStack.stackPush().use { stack ->
             val input = ByteBuffer.allocateDirect(encoded.size).put(encoded).flip()
             val width = stack.mallocInt(1)
             val height = stack.mallocInt(1)
@@ -41,15 +45,39 @@ class PixelsTextureSource(
 
             // stb_image gives straight alpha, the pixels are premultiplied below as textures expect.
             val decoded = STBImage.stbi_load_from_memory(input, width, height, channels, 4) ?: return null
+            val (scaledWidth, scaledHeight) = scaledImageSize(width[0], height[0], maxWidth, maxHeight)
 
             // Copied to memory the garbage collector owns, so the source needs no explicit release. The copy
             // reads a duplicate: LWJGL frees the buffer's current position, which reading moves to its end.
-            val pixels = ByteBuffer.allocateDirect(decoded.remaining()).order(ByteOrder.nativeOrder())
-            pixels.put(decoded.duplicate()).flip()
-            STBImage.stbi_image_free(decoded)
+            val pixels = ByteBuffer.allocateDirect(scaledWidth * scaledHeight * 4).order(ByteOrder.nativeOrder())
+
+            try {
+                if (scaledWidth == width[0] && scaledHeight == height[0]) {
+                    pixels.put(decoded.duplicate()).flip()
+                } else {
+                    // STBIR_RGBA weighs the colors by their straight alpha as it filters them.
+                    STBImageResize.stbir_resize_uint8_linear(
+                        decoded.duplicate(), width[0], height[0], width[0] * 4,
+                        pixels, scaledWidth, scaledHeight, scaledWidth * 4,
+                        STBImageResize.STBIR_RGBA
+                    ) ?: return null
+                    pixels.clear()
+                }
+            } finally {
+                STBImage.stbi_image_free(decoded)
+            }
             premultiply(pixels)
 
-            PixelsTextureSource(width[0], height[0], pixels)
+            PixelsTextureSource(scaledWidth, scaledHeight, pixels)
+        }
+
+        /**
+         * Encodes [source] as a JPEG file at [path] with stb_image_write. The pixels are written as they are:
+         * premultiplied, the same as straight ones for an opaque image, which is all JPEG keeps.
+         */
+        fun writeJpeg(source: PixelsTextureSource, path: String, quality: Int): Boolean {
+            val pixels = source.pixels.duplicate().order(ByteOrder.nativeOrder())
+            return STBImageWrite.stbi_write_jpg(path, source.pixelWidth, source.pixelHeight, 4, pixels, quality.coerceIn(1, 100))
         }
 
         /**

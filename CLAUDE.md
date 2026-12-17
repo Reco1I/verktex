@@ -177,6 +177,9 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   (`Region.isReleased`, never drawn). Whatever outlives a texture refers to it through a
   `TextureReference.Lookup` (e.g. `storedTexture(key, store)`), which `Sprite`, `AnimatedSprite`,
   `TextureText` and `ParticleSystem` follow.
+- `Provider.createTextureSource` decodes an image scaled down to fit a `maxWidth` x `maxHeight`, keeping only its scaled
+  pixels (Android samples it as it decodes, desktop resizes with stb_image_resize, the web decodes to a canvas of that
+  size), and `Provider.writeImage` writes a source it decoded as a JPEG, for a cache of thumbnails (false on the web).
 - A sound effect is a `Sample` over a stored `AudioSample`. Each play is a `SampleChannel` of its
   own (`play()`, or `getChannel()` to set it up first), with up to `concurrency` plays overlapping
   (2 by default; one more stops the oldest) on playbacks it keeps and reuses, since backends only

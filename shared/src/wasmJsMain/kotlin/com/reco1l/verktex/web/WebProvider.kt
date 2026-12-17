@@ -50,9 +50,9 @@ class WebProvider : Provider {
 
     override fun createSystemFontFamilySource(family: String?): FontFamily.Source = WebFontSource.system(family)
 
-    override fun createTextureSource(path: String, isExternal: Boolean): Texture.Source? {
+    override fun createTextureSource(path: String, isExternal: Boolean, maxWidth: Int, maxHeight: Int): Texture.Source? {
         val data = read(path, isExternal) ?: return null
-        return WebImageSource.create(data, path).also {
+        return WebImageSource.create(data, path, maxWidth, maxHeight).also {
             if (it == null) Logger.w("WebProvider", "Couldn't decode the image $path")
         }
     }

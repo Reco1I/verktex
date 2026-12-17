@@ -1,12 +1,15 @@
 package com.reco1l.verktex.android
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Typeface
+import com.reco1l.verktex.Logger
 import com.reco1l.verktex.Provider
 import com.reco1l.verktex.fonts.FontFamily
 import com.reco1l.verktex.graphics.Shader
 import com.reco1l.verktex.graphics.readShaderSource
 import com.reco1l.verktex.graphics.Texture
+import com.reco1l.verktex.graphics.scaledImageSize
 
 class AndroidProvider(private val context: android.content.Context) : Provider {
 
@@ -92,25 +95,72 @@ class AndroidProvider(private val context: android.content.Context) : Provider {
         return AndroidFontSource(typeface)
     }
 
-    override fun createTextureSource(path: String, isExternal: Boolean): Texture.Source? {
+    override fun createTextureSource(path: String, isExternal: Boolean, maxWidth: Int, maxHeight: Int): Texture.Source? {
         return try {
-            if (isExternal) {
-                val file = java.io.File(path)
-                if (!file.exists()) {
-                    return null
-                }
-                return BitmapFactory.decodeFile(path)?.let { bitmap ->
-                    AndroidTextureSource(bitmap)
-                }
+            if (isExternal && !java.io.File(path).exists()) {
+                return null
             }
-            return context.assets.open(path).use { inputStream ->
-                BitmapFactory.decodeStream(inputStream)?.let { bitmap ->
-                    AndroidTextureSource(bitmap)
-                }
+            val bitmap = if (maxWidth > 0 || maxHeight > 0) {
+                decodeScaledBitmap(path, isExternal, maxWidth, maxHeight)
+            } else {
+                decodeBitmap(path, isExternal, null)
             }
+            bitmap?.let { AndroidTextureSource(it) }
         } catch (e: Exception) {
             e.printStackTrace()
             null
+        }
+    }
+
+    private fun decodeBitmap(path: String, isExternal: Boolean, options: BitmapFactory.Options?): Bitmap? {
+        if (isExternal) {
+            return BitmapFactory.decodeFile(path, options)
+        }
+        return context.assets.open(path).use { BitmapFactory.decodeStream(it, null, options) }
+    }
+
+    // Decoded at the power of two of its size that's still at least as large as the size it fits, which decoders such as
+    // libjpeg's scale while decoding, then scaled to that size.
+    private fun decodeScaledBitmap(path: String, isExternal: Boolean, maxWidth: Int, maxHeight: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        decodeBitmap(path, isExternal, bounds)
+
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            return null
+        }
+        val (width, height) = scaledImageSize(bounds.outWidth, bounds.outHeight, maxWidth, maxHeight)
+
+        var sampleSize = 1
+        while (bounds.outWidth / (sampleSize * 2) >= width && bounds.outHeight / (sampleSize * 2) >= height) {
+            sampleSize *= 2
+        }
+
+        val sampled = decodeBitmap(path, isExternal, BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }) ?: return null
+
+        if (sampled.width == width && sampled.height == height) {
+            return sampled
+        }
+        val scaled = Bitmap.createScaledBitmap(sampled, width, height, true)
+        if (scaled !== sampled) {
+            sampled.recycle()
+        }
+        return scaled
+    }
+
+    override fun writeImage(source: Texture.Source, path: String, quality: Int): Boolean {
+        if (source !is AndroidTextureSource) {
+            return false
+        }
+        return try {
+            val file = java.io.File(path)
+            file.parentFile?.mkdirs()
+            file.outputStream().use { source.bitmap.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(1, 100), it) }
+        } catch (e: Exception) {
+            Logger.e("AndroidProvider", "Couldn't write the image $path", e)
+            false
         }
     }
 

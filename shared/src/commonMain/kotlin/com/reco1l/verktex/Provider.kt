@@ -63,8 +63,22 @@ interface Provider {
      * @param path The path to the texture source.
      * @param isExternal Whether the path is external or internal, in some platforms this may affect
      * how the path is resolved. As specified in the [exists] method.
+     * @param maxWidth The width the image is scaled down to fit, keeping its aspect ratio, or 0 for any width. An image is
+     * never scaled up. Platforms decode a scaled image faster and keep only its scaled pixels (e.g. thumbnails).
+     * @param maxHeight The height the image is scaled down to fit, as [maxWidth], or 0 for any height.
      */
-    fun createTextureSource(path: String, isExternal: Boolean): Texture.Source?
+    fun createTextureSource(path: String, isExternal: Boolean, maxWidth: Int = 0, maxHeight: Int = 0): Texture.Source?
+
+    /**
+     * Encodes a source this provider decoded ([createTextureSource]) as a JPEG file at [path], an external path, for a
+     * cache of images (e.g. thumbnails) loaded again with [createTextureSource]. JPEG has no alpha: the source should be
+     * opaque.
+     *
+     * @param quality The JPEG quality, from 1 to 100.
+     * @return Whether the file was written. False on platforms that don't encode images (the web, whose files are kept
+     * in memory alone) and for sources another provider made.
+     */
+    fun writeImage(source: Texture.Source, path: String, quality: Int): Boolean = false
 
     /**
      * Creates a ShaderSource from the given fragment and vertex shader paths.
