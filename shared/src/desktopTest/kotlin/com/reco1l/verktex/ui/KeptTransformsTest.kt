@@ -335,4 +335,27 @@ class KeptTransformsTest {
         seek(5.5f)
         assertEquals(125f, component.translationX.resolve(0f), 1e-4f)
     }
+
+    @Test
+    fun `Interleaved loops apply the iteration that started last`() {
+        // Out and back, every 2 seconds from 1: osu! storyboards loop several commands of a property together.
+        component.transformsAt(1f) { moveToX(100f, 1f).from(0f).loop(3, 2f) }
+        component.transformsAt(2f) { moveToX(0f, 1f).from(100f).loop(3, 2f) }
+
+        seek(1.5f)
+        assertEquals(50f, component.translationX.resolve(0f), 1e-3f)
+
+        seek(2.5f)
+        assertEquals(50f, component.translationX.resolve(0f), 1e-3f)
+
+        // The first one's third iteration started after the second one's second.
+        seek(5.25f)
+        assertEquals(25f, component.translationX.resolve(0f), 1e-3f)
+
+        seek(6.5f)
+        assertEquals(50f, component.translationX.resolve(0f), 1e-3f)
+
+        seek(3.25f)
+        assertEquals(25f, component.translationX.resolve(0f), 1e-3f)
+    }
 }

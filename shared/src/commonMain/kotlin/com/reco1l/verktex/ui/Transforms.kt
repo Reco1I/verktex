@@ -126,6 +126,19 @@ class Transform internal constructor(internal val target: Component) {
     internal val endTime
         get() = startTime + (iterations - 1) * period + duration
 
+    internal val isLooped
+        get() = iterations > 1 && period > 0f
+
+    /**
+     * When the iteration playing at [time] started, its start before the second iteration.
+     */
+    internal fun iterationStartAt(time: Float): Float {
+        if (!isLooped || time <= startTime) {
+            return startTime
+        }
+        return startTime + min(floor((time - startTime) / period), (iterations - 1).toFloat()) * period
+    }
+
     internal val customProperty: Any?
         get() = floatProperty ?: colorProperty
 
@@ -265,11 +278,7 @@ class Transform internal constructor(internal val target: Component) {
         val hasEnded = time >= endTime
 
         // The time within the iteration playing, the last one once they all started.
-        val localTime = if (iterations > 1 && period > 0f) {
-            time - min(floor((time - startTime) / period), (iterations - 1).toFloat()) * period
-        } else {
-            time
-        }
+        val localTime = time - (iterationStartAt(time) - startTime)
 
         val progress = if (duration <= 0f || localTime >= startTime + duration) {
             1f
@@ -407,6 +416,12 @@ internal class TransformTracker {
     private val dueCallbacks = ArrayList<OnTransformFinished>()
 
     private val appliedCustom = ArrayList<Any>()
+
+    // The transform applying each property, and when its iteration playing started, see applyLatestStarted.
+    private val winnerIndex = IntArray(PROPERTY_COUNT)
+    private val winnerStart = FloatArray(PROPERTY_COUNT)
+    private val customWinnerIndex = ArrayList<Int>()
+    private val customWinnerStart = ArrayList<Float>()
 
     // The transforms added while recording, see recordAdded.
     private var recording: ArrayList<Transform>? = null
@@ -657,10 +672,35 @@ internal class TransformTracker {
     }
 
     private fun applyKept(time: Float) {
-        var applied = 0
         appliedCustom.clear()
 
-        // Only the latest added that already started matters on each property.
+        var applied = if (kept.any { it.isLooped }) applyLatestStarted(time) else applyLatestAdded(time)
+
+        // Properties whose first transform didn't start yet are held at the value it starts from.
+        for (i in kept.indices) {
+            val transform = kept[i]
+
+            val custom = transform.customProperty
+            if (custom != null) {
+                if (appliedCustom.none { it === custom }) {
+                    appliedCustom.add(custom)
+                    transform.applyProgress(0f)
+                }
+                continue
+            }
+
+            val properties = transform.kind.properties and applied.inv()
+            if (properties != 0) {
+                applied = applied or properties
+                transform.applyProgress(0f, properties)
+            }
+        }
+    }
+
+    // On each property, the latest added that already started applies. Returns the properties applied.
+    private fun applyLatestAdded(time: Float): Int {
+        var applied = 0
+
         for (i in kept.indices.reversed()) {
             val transform = kept[i]
             if (transform.startTime > time) {
@@ -682,26 +722,61 @@ internal class TransformTracker {
                 transform.apply(time, properties)
             }
         }
+        return applied
+    }
 
-        // Properties whose first transform didn't start yet are held at the value it starts from.
+    // With looped transforms, as osu!framework: on each property, the one whose iteration playing started last
+    // applies, the latest added among those starting together. Returns the properties applied.
+    private fun applyLatestStarted(time: Float): Int {
+        winnerIndex.fill(-1)
+        customWinnerIndex.clear()
+        customWinnerStart.clear()
+
         for (i in kept.indices) {
             val transform = kept[i]
+            if (transform.startTime > time) {
+                continue
+            }
+            val start = transform.iterationStartAt(time)
 
             val custom = transform.customProperty
             if (custom != null) {
-                if (appliedCustom.none { it === custom }) {
+                val index = appliedCustom.indexOfFirst { it === custom }
+                if (index < 0) {
                     appliedCustom.add(custom)
-                    transform.applyProgress(0f)
+                    customWinnerIndex.add(i)
+                    customWinnerStart.add(start)
+                } else if (start >= customWinnerStart[index]) {
+                    customWinnerIndex[index] = i
+                    customWinnerStart[index] = start
                 }
                 continue
             }
 
-            val properties = transform.kind.properties and applied.inv()
-            if (properties != 0) {
-                applied = applied or properties
-                transform.applyProgress(0f, properties)
+            var properties = transform.kind.properties
+            while (properties != 0) {
+                val property = properties.takeLowestOneBit()
+                val bit = property.countTrailingZeroBits()
+                if (winnerIndex[bit] < 0 || start >= winnerStart[bit]) {
+                    winnerIndex[bit] = i
+                    winnerStart[bit] = start
+                }
+                properties = properties and property.inv()
             }
         }
+
+        var applied = 0
+        for (bit in 0 until PROPERTY_COUNT) {
+            val index = winnerIndex[bit]
+            if (index >= 0) {
+                kept[index].apply(time, 1 shl bit)
+                applied = applied or (1 shl bit)
+            }
+        }
+        for (i in customWinnerIndex.indices) {
+            kept[customWinnerIndex[i]].apply(time)
+        }
+        return applied
     }
 
     private fun callKeptCallbacks(target: Component, time: Float) {
@@ -802,6 +877,9 @@ internal class TransformTracker {
 
     private companion object {
         const val MAX_PASSES = 4
+
+        // The properties of the component transforms change, the color included.
+        const val PROPERTY_COUNT = Transform.FLOAT_PROPERTY_COUNT + 1
     }
 }
 

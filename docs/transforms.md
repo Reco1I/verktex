@@ -196,6 +196,10 @@ Two modifiers of a sequence change the transform added last, kept or running:
   holds its end value, and it ends once the last iteration does: `then()`, `after { }`,
   `transformsEndTime()` and `isAnimating` follow that end. A loop is a single transform whatever the
   number of iterations, and seeking into any of them works.
+- While a component has a looped kept transform, which transform sets a property is the one whose
+  iteration playing started last (the latest added among those starting together), as osu!framework
+  decides, rather than the latest added: loops of several transforms on a property (out, then back)
+  take turns. Without loops the rule above stays.
 
 ```kotlin
 // Pulses three times, at 10, 14 and 18 seconds, from half its size each time.
