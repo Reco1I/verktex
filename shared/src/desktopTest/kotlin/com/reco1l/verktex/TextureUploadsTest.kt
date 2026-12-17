@@ -78,6 +78,41 @@ class TextureUploadsTest {
     }
 
     @Test
+    fun extrusionCanPadEachSideDifferently() {
+        // 1 2 / 3 4, padded by one pixel on the left and the bottom only.
+        val pixels = java.nio.ByteBuffer.allocateDirect(16).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        pixels.asIntBuffer().put(intArrayOf(1, 2, 3, 4))
+
+        val extruded = com.reco1l.verktex.graphics.extrudePixels(pixels, 2, 2, 1, 0, 0, 1).order(java.nio.ByteOrder.LITTLE_ENDIAN).asIntBuffer()
+        val result = IntArray(9).also { extruded.get(it) }
+
+        assertEquals(listOf(1, 1, 2, 3, 3, 4, 3, 3, 4), result.toList())
+    }
+
+    @Test
+    fun aSourceWrittenInPartsGetsAWholeGutter() {
+        val texture = RecordingTexture()
+
+        // Two 8 x 4 halves, one over the other.
+        val halves = object : Texture.Source {
+            override val width = 8f
+            override val height = 8f
+            override fun writePixels(target: Texture.PixelTarget, x: Int, y: Int) {
+                target.write(x, y, 8, 4, java.nio.ByteBuffer.allocateDirect(8 * 4 * 4))
+                target.write(x, y + 4, 8, 4, java.nio.ByteBuffer.allocateDirect(8 * 4 * 4))
+            }
+        }
+        val region = texture.addSource(halves)!!
+        texture.flushUploads()
+
+        val x = region.x.toInt()
+        val y = region.y.toInt()
+
+        // Each half fills the gutter on its sides of the region: the top one above, the bottom one below.
+        assertEquals(listOf(listOf(x - 1, y - 1, 10, 5, 10 * 5 * 4), listOf(x - 1, y + 4, 10, 5, 10 * 5 * 4)), texture.writes)
+    }
+
+    @Test
     fun sourcesAreWrittenOnce() {
         val texture = RecordingTexture()
         texture.addSource(SolidSource(8))

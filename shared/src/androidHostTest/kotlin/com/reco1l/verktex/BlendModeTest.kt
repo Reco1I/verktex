@@ -34,7 +34,7 @@ class BlendModeTest {
     fun modesBlendPremultipliedColours() {
         assertFactors(BlendMode.Opaque, BlendFactor.One, BlendFactor.Zero)
         assertFactors(BlendMode.Alpha, BlendFactor.One, BlendFactor.OneMinusSrcAlpha)
-        assertFactors(BlendMode.Additive, BlendFactor.One, BlendFactor.One, BlendFactor.SrcAlpha, BlendFactor.One)
+        assertFactors(BlendMode.Additive, BlendFactor.One, BlendFactor.One, BlendFactor.Zero, BlendFactor.One)
         assertFactors(BlendMode.Multiply, BlendFactor.DstColor, BlendFactor.OneMinusSrcAlpha)
     }
 

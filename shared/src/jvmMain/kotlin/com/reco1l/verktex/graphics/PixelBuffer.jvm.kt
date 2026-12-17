@@ -12,9 +12,9 @@ actual fun pixelBufferOf(bytes: ByteArray): PixelBuffer {
     return buffer
 }
 
-internal actual fun extrudePixels(pixels: PixelBuffer, width: Int, height: Int, padding: Int): PixelBuffer {
-    val paddedWidth = width + 2 * padding
-    val paddedHeight = height + 2 * padding
+internal actual fun extrudePixels(pixels: PixelBuffer, width: Int, height: Int, left: Int, top: Int, right: Int, bottom: Int): PixelBuffer {
+    val paddedWidth = left + width + right
+    val paddedHeight = top + height + bottom
 
     // Whole pixels are copied as ints, their byte order doesn't matter as long as both sides share it.
     val source = pixels.duplicate().order(ByteOrder.LITTLE_ENDIAN).asIntBuffer()
@@ -23,15 +23,17 @@ internal actual fun extrudePixels(pixels: PixelBuffer, width: Int, height: Int, 
     val row = IntArray(width)
 
     for (paddedY in 0 until paddedHeight) {
-        source.position((paddedY - padding).coerceIn(0, height - 1) * width)
+        source.position((paddedY - top).coerceIn(0, height - 1) * width)
         source.get(row)
 
         val start = paddedY * paddedWidth
-        for (i in 0 until padding) {
+        for (i in 0 until left) {
             target.put(start + i, row[0])
-            target.put(start + padding + width + i, row[width - 1])
         }
-        target.position(start + padding)
+        for (i in 0 until right) {
+            target.put(start + left + width + i, row[width - 1])
+        }
+        target.position(start + left)
         target.put(row)
     }
 

@@ -22,61 +22,52 @@ premultiplied alpha below fixed.
   |------------|------------------------------|-------------------------------|
   | `Opaque`   | `One, Zero`                  | `One, Zero`                   |
   | `Alpha`    | `One, OneMinusSrcAlpha`      | `One, OneMinusSrcAlpha`       |
-  | `Additive` | `One, One`                   | `SrcAlpha, One`               |
+  | `Additive` | `One, One`                   | `Zero, One`                   |
   | `Multiply` | `DstColor, OneMinusSrcAlpha` | `DstColor, OneMinusSrcAlpha`  |
 
-  A `Custom` mode ported from straight alpha uses `One` where it had `SrcAlpha` as the RGB source
-  factor (see the hit lighting in `GameplayEffects`).
+  `Additive` keeps the destination's alpha: light covers nothing, so a framebuffer drawn into
+  additively and composited later with `Alpha` adds the same light as drawing straight onto what's
+  behind it. A `Custom` mode ported from straight alpha uses `One` where it had `SrcAlpha` as the RGB
+  source factor (see the game's `HitLightingPiece`).
 - **Atlas gutter.** Every atlas region keeps `Texture.regionPadding` (1) pixels free around it,
   filled with copies of its edge pixels when it's uploaded (`extrudePixels`), so filtering at the edge
-  of a sprite never reads its neighbour or uninitialized memory. Standalone textures (one region the
-  size of the texture) have no gutter, clamping to the edge does the same.
+  of a sprite never reads its neighbour or uninitialized memory (texture storage isn't cleared when
+  it's created). A source written in parts (`Texture.Source.writePixels` allows it) gets a whole
+  gutter too: each part fills it on the sides where it touches the region's edge. Standalone
+  textures (one region the size of the texture) have no gutter, clamping to the edge does the same.
+- **Compositing in shaders** is done in premultiplied space: `ui.frag` puts a box's border over its
+  fill as `border + fill * (1 - border.a)`.
+- **Desktop screenshots** are saved opaque, whatever alpha the frame left in the back buffer.
+- **Tests:** the gutter and its extrusion (`TextureUploadsTest`), decoded images and glyphs being
+  premultiplied (`PixelsTextureSourceTest`), the blend factors (`BlendModeTest`).
 
 ## Pending
 
 1. **Checking the rest on Android.** The border is gone on the Adreno 610 phone. What the desktop UI
    tests didn't cover still needs a look there, on each backend (OpenGL ES 3, OpenGL ES 2, Vulkan):
    - hit lighting (custom blend), the snow effect and the health bar (`Additive`),
+   - box borders over a translucent fill (`ui.frag`),
    - blurred backdrops (`Background.Blur`, `blur.frag`),
    - videos (`video.frag`) and particles,
    - anything drawn with `Multiply` (nothing uses it at the moment).
 
    A mistake shows as translucent things too bright or too dark, or with a dark or light halo.
-2. **Uninitialized texture storage.** `ESTexture`/`GLTexture` create textures with `glTexImage2D(...,
-   null)` and Vulkan images start in `VK_IMAGE_LAYOUT_UNDEFINED`, so free space holds whatever the
-   driver left. The gutter makes this harmless for sources written in one piece, but a source written
-   in several parts (`Texture.Source.writePixels` allows it) gets no extruded gutter, so its
-   edges can still read garbage. Clear textures to transparent when they're created, or extrude the
-   bounding box of the parts.
-3. **Merging additive and alpha batches.** With premultiplied colours, additive is `Alpha` with a
-   source alpha of 0: `One, OneMinusSrcAlpha` then adds the colour. Drawing additive sprites that way
-   lets them share batches with alpha ones instead of splitting on every blend change (the health bar,
-   effects and particles alternate). It needs a way to tell the shader to zero the alpha (a vertex
-   attribute or a flag in the colour), and changes the destination alpha, which only matters when
-   drawing into a framebuffer that is composited later.
-4. **`Additive`'s alpha factors.** They stayed `SrcAlpha, One` so the destination alpha is what it was
-   with straight alpha (`a²` added). `One, One` would be the consistent premultiplied choice. It only
-   matters for framebuffers whose alpha is used afterwards.
-5. **Simpler border compositing in `ui.frag`.** It still composites the border over the fill in
-   straight alpha (with a division by the resulting alpha) and premultiplies at the end. In premultiplied
-   space it's `border + fill * (1 - border.a)`, without the division.
-6. **Tests.**
-   - `PixelsTextureSource.premultiply` and the premultiplied glyphs of `DesktopFontSource` have no tests.
+2. **Merging additive and alpha batches.** With premultiplied colours, additive is `Alpha` with a
+   source alpha of 0: `One, OneMinusSrcAlpha` then adds the colour and keeps the destination's alpha,
+   as `Additive` does. Drawing additive sprites that way lets them share batches with alpha ones
+   instead of splitting on every blend change (the health bar, effects and particles alternate). It
+   needs a way to tell the shaders to zero the alpha (a vertex attribute or a flag in the colour) in
+   every built-in shader that draws sprites, and is worth doing once a profile shows the batch splits.
+3. **More tests.**
    - `AndroidTextureSourceTest` can't check the channel order, Robolectric copies ARGB ints instead of
      RGBA bytes.
    - A test drawing a translucent sprite through a real backend (the desktop one) and reading the
      pixels back would catch a shader that forgets to premultiply.
-7. **Desktop screenshots keep the framebuffer's alpha.** `DesktopGameHost` saves 4 channels from
-   `glReadPixels`. The window is opaque so it looks right, but anything that leaves an alpha below 1 in
-   the back buffer makes those pixels translucent in the PNG. Save 3 channels, or force alpha to 255.
-8. **Mipmaps, if they're ever added.** A 1 pixel gutter is enough for bilinear filtering without
+4. **Mipmaps, if they're ever added.** A 1 pixel gutter is enough for bilinear filtering without
    mipmaps. Mipmapped atlases need gutters of `2^levels` pixels, and the mip levels must be generated
    from the premultiplied pixels (which `glGenerateMipmap` does, as it averages what's stored).
-9. **Rules for new code.**
-    - A new shader must output premultiplied colours and premultiply the straight colours it's given.
-    - A new texture source must write premultiplied pixels (`Texture.PixelTarget` says so).
-10. **Unrelated failing tests.** `ColorInheritanceTest`, `PointerEventTest` and `ThemedValuesTest` in
-    `:verktex:core:jvmTest` failed before any of this (`PointerEventTest` with "Platform implementation
-    not initialized").
-11. **History.** `6ca611ee0` (colour bleeding) and its revert `aed09b787` cancel out and aren't pushed,
-    so they can be dropped before pushing.
+
+## Rules for new code
+
+- A new shader must output premultiplied colours and premultiply the straight colours it's given.
+- A new texture source must write premultiplied pixels (`Texture.PixelTarget` says so).

@@ -379,6 +379,11 @@ abstract class DesktopGameHost(
                 return@callback
             }
 
+            // The window is opaque whatever alpha the frame left in the back buffer, the image is too.
+            for (i in 3 until width * height * 4 step 4) {
+                pixels.put(i, 0xFF.toByte())
+            }
+
             file.absoluteFile.parentFile?.mkdirs()
             if (STBImageWrite.stbi_write_png(file.absolutePath, width, height, 4, pixels, width * 4)) {
                 Logger.i("DesktopGameHost", "Saved a screenshot to ${file.absolutePath}")

@@ -117,24 +117,16 @@ void main() {
         alpha = (1.0 - smoothstep(0.0, softness, dist)) * clamp(0.5 + dist / aa, 0.0, 1.0);
     }
 
-    vec4 fill = uColor * vColor;
+    vec4 fill = premultiply(uColor * vColor);
 
     if (borderWidth > 0.0 && !isSoft) {
         float borderMask = clamp(0.5 + (dist + borderWidth) / aa, 0.0, 1.0);
 
-        vec4 border = borderColor(vUV * vBox.xy, vBox.xy, flags);
-        border.a *= borderMask;
-
         // The border goes over the fill, so a translucent border tints it instead of showing
         // what is behind the box.
-        float outAlpha = border.a + fill.a * (1.0 - border.a);
-        vec3 outColor = outAlpha > 0.0
-            ? (border.rgb * border.a + fill.rgb * fill.a * (1.0 - border.a)) / outAlpha
-            : fill.rgb;
-
-        fill = vec4(outColor, outAlpha);
+        vec4 border = premultiply(borderColor(vUV * vBox.xy, vBox.xy, flags)) * borderMask;
+        fill = border + fill * (1.0 - border.a);
     }
 
-    fill.a *= alpha;
-    fragColor = premultiply(fill) * clip;
+    fragColor = fill * alpha * clip;
 }

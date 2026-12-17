@@ -14,8 +14,14 @@ expect abstract class PixelBuffer
 expect fun pixelBufferOf(bytes: ByteArray): PixelBuffer
 
 /**
- * Returns the [width] x [height] RGBA8 [pixels], tightly packed, surrounded by [padding] pixels on
- * every side that repeat the closest edge pixel, as a new buffer of (width + 2 padding) x
- * (height + 2 padding) pixels. [pixels] is left as it was.
+ * Returns the [width] x [height] RGBA8 [pixels], tightly packed, surrounded by [left], [top], [right]
+ * and [bottom] pixels that repeat the closest edge pixel, as a new buffer of (left + width + right) x
+ * (top + height + bottom) pixels. [pixels] is left as it was.
  */
-internal expect fun extrudePixels(pixels: PixelBuffer, width: Int, height: Int, padding: Int): PixelBuffer
+internal expect fun extrudePixels(pixels: PixelBuffer, width: Int, height: Int, left: Int, top: Int, right: Int, bottom: Int): PixelBuffer
+
+/**
+ * [extrudePixels] with [padding] pixels on every side.
+ */
+internal fun extrudePixels(pixels: PixelBuffer, width: Int, height: Int, padding: Int): PixelBuffer =
+    extrudePixels(pixels, width, height, padding, padding, padding, padding)

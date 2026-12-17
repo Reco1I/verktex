@@ -8,6 +8,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.nio.ByteBuffer
+import com.reco1l.verktex.graphics.Texture
 
 class PixelsTextureSourceTest {
 
@@ -54,6 +56,41 @@ class PixelsTextureSourceTest {
         assertEquals(32f, decoded.height)
     }
 
+
+    @Test
+    fun `Decoded pixels are premultiplied`() {
+        val image = BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB)
+        image.setRGB(0, 0, 0x80FF4020.toInt())
+        val source = PixelsTextureSource.decode(ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray())!!
+
+        // 0xFF, 0x40 and 0x20 times 128 / 255, rounded.
+        assertEquals(listOf(128, 32, 16, 128), pixelsOf(source))
+    }
+
+    @Test
+    fun `Glyphs are white with their coverage as alpha, premultiplied, inside a transparent border`() {
+        val coverage = ByteBuffer.wrap(byteArrayOf(0x80.toByte(), 0xFF.toByte()))
+        val source = glyphTextureSource(coverage, 2, 1)
+
+        assertEquals(4f, source.width)
+        assertEquals(3f, source.height)
+
+        val pixels = pixelsOf(source).chunked(4)
+        val transparent = listOf(0, 0, 0, 0)
+        assertEquals(listOf(transparent, transparent, transparent, transparent), pixels.subList(0, 4))
+        assertEquals(listOf(transparent, listOf(128, 128, 128, 128), listOf(255, 255, 255, 255), transparent), pixels.subList(4, 8))
+        assertEquals(listOf(transparent, transparent, transparent, transparent), pixels.subList(8, 12))
+    }
+
+
+    // The bytes the source writes, as unsigned values.
+    private fun pixelsOf(source: Texture.Source): List<Int> {
+        var bytes = listOf<Int>()
+        source.writePixels({ _, _, _, _, pixels ->
+            bytes = List(pixels.remaining()) { pixels.get(pixels.position() + it).toInt() and 0xFF }
+        }, 0, 0)
+        return bytes
+    }
 
     private fun png(width: Int, height: Int, opaque: Boolean = false): ByteArray {
         val image = BufferedImage(width, height, if (opaque) BufferedImage.TYPE_INT_RGB else BufferedImage.TYPE_INT_ARGB)

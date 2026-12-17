@@ -266,11 +266,16 @@ abstract class Texture : GPUResource() {
             val padding = regionPadding
 
             region.source.writePixels({ x, y, width, height, pixels ->
-                // The pixels covering the whole region also fill its gutter. Parts of a source written
-                // separately can't, a part's edge isn't necessarily the region's.
-                if (padding > 0 && width > 0 && height > 0 && x == regionX && y == regionY && width == regionWidth && height == regionHeight) {
-                    val extruded = extrudePixels(pixels, width, height, padding)
-                    onWritePixels(x - padding, y - padding, width + 2 * padding, height + 2 * padding, extruded)
+                // Pixels on an edge of the region also fill its gutter on that side, so a source written
+                // in parts gets a whole gutter as well: the texture's free space isn't initialized.
+                val left = if (x == regionX) padding else 0
+                val top = if (y == regionY) padding else 0
+                val right = if (x + width == regionX + regionWidth) padding else 0
+                val bottom = if (y + height == regionY + regionHeight) padding else 0
+
+                if (width > 0 && height > 0 && (left or top or right or bottom) > 0) {
+                    val extruded = extrudePixels(pixels, width, height, left, top, right, bottom)
+                    onWritePixels(x - left, y - top, left + width + right, top + height + bottom, extruded)
                 } else {
                     onWritePixels(x, y, width, height, pixels)
                 }

@@ -22,22 +22,22 @@ class JsPixelBuffer(override val array: Uint8Array) : PixelBuffer()
 
 actual fun pixelBufferOf(bytes: ByteArray): PixelBuffer = JsPixelBuffer(bytes.toUint8Array())
 
-internal actual fun extrudePixels(pixels: PixelBuffer, width: Int, height: Int, padding: Int): PixelBuffer =
-    JsPixelBuffer(extrude(pixels.array, width, height, padding))
+internal actual fun extrudePixels(pixels: PixelBuffer, width: Int, height: Int, left: Int, top: Int, right: Int, bottom: Int): PixelBuffer =
+    JsPixelBuffer(extrude(pixels.array, width, height, left, top, right, bottom))
 
 // Whole pixels copied as 32-bit words, in JavaScript where typed arrays are fast.
-private fun extrude(pixels: Uint8Array, width: Int, height: Int, padding: Int): Uint8Array = js("""{
-    const paddedWidth = width + 2 * padding;
-    const paddedHeight = height + 2 * padding;
+private fun extrude(pixels: Uint8Array, width: Int, height: Int, left: Int, top: Int, right: Int, bottom: Int): Uint8Array = js("""{
+    const paddedWidth = left + width + right;
+    const paddedHeight = top + height + bottom;
     const source = new Uint32Array(pixels.buffer, pixels.byteOffset, width * height);
     const target = new Uint32Array(paddedWidth * paddedHeight);
     for (let paddedY = 0; paddedY < paddedHeight; paddedY++) {
-        const y = Math.min(Math.max(paddedY - padding, 0), height - 1);
+        const y = Math.min(Math.max(paddedY - top, 0), height - 1);
         const row = source.subarray(y * width, y * width + width);
         const start = paddedY * paddedWidth;
-        target.fill(row[0], start, start + padding);
-        target.set(row, start + padding);
-        target.fill(row[width - 1], start + padding + width, start + paddedWidth);
+        target.fill(row[0], start, start + left);
+        target.set(row, start + left);
+        target.fill(row[width - 1], start + left + width, start + paddedWidth);
     }
     return new Uint8Array(target.buffer);
 }""")

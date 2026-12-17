@@ -295,26 +295,7 @@ class DesktopFont(
 
     private class GlyphBitmap(val coverage: ByteBuffer, val width: Int, val height: Int, val left: Int, val top: Int) {
 
-        // White with the coverage as alpha, premultiplied as textures are, inside a transparent border
-        // of BORDER pixels.
-        fun toTextureSource(): PixelsTextureSource {
-            val outerWidth = width + 2 * BORDER
-            val outerHeight = height + 2 * BORDER
-
-            // Zeroed: the border is transparent.
-            val pixels = ByteBuffer.allocateDirect(outerWidth * outerHeight * 4).order(ByteOrder.nativeOrder())
-            for (y in 0 until height) {
-                for (x in 0 until width) {
-                    val offset = ((y + BORDER) * outerWidth + x + BORDER) * 4
-                    val alpha = coverage.get(y * width + x)
-                    pixels.put(offset, alpha)
-                    pixels.put(offset + 1, alpha)
-                    pixels.put(offset + 2, alpha)
-                    pixels.put(offset + 3, alpha)
-                }
-            }
-            return PixelsTextureSource(outerWidth, outerHeight, pixels)
-        }
+        fun toTextureSource(): PixelsTextureSource = glyphTextureSource(coverage, width, height)
     }
 
     // Shears the bitmap as Paint.textSkewX does, x' = x + skew * y with y relative to the baseline
@@ -359,8 +340,32 @@ class DesktopFont(
 
         // Skia's SK_OUTLINE_EMBOLDEN_DIVISOR: a synthesised bold widens outlines by the em over it.
         const val EMBOLDEN_DIVISOR = 24f
-
-        // The transparent pixels around every glyph, see onCreateGlyph.
-        const val BORDER = 1
     }
+}
+
+
+// The transparent pixels around every glyph, see DesktopFont.onCreateGlyph.
+private const val BORDER = 1
+
+/**
+ * The glyph of [coverage] ([width] x [height] bytes) as a texture source: white with the coverage as alpha,
+ * premultiplied as textures are, inside a transparent border of [BORDER] pixels.
+ */
+internal fun glyphTextureSource(coverage: ByteBuffer, width: Int, height: Int): PixelsTextureSource {
+    val outerWidth = width + 2 * BORDER
+    val outerHeight = height + 2 * BORDER
+
+    // Zeroed: the border is transparent.
+    val pixels = ByteBuffer.allocateDirect(outerWidth * outerHeight * 4).order(ByteOrder.nativeOrder())
+    for (y in 0 until height) {
+        for (x in 0 until width) {
+            val offset = ((y + BORDER) * outerWidth + x + BORDER) * 4
+            val alpha = coverage.get(y * width + x)
+            pixels.put(offset, alpha)
+            pixels.put(offset + 1, alpha)
+            pixels.put(offset + 2, alpha)
+            pixels.put(offset + 3, alpha)
+        }
+    }
+    return PixelsTextureSource(outerWidth, outerHeight, pixels)
 }

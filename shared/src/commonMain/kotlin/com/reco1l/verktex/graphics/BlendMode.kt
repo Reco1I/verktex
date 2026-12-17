@@ -3,7 +3,6 @@ package com.reco1l.verktex.graphics
 import com.reco1l.verktex.graphics.BlendFactor.DstColor
 import com.reco1l.verktex.graphics.BlendFactor.One
 import com.reco1l.verktex.graphics.BlendFactor.OneMinusSrcAlpha
-import com.reco1l.verktex.graphics.BlendFactor.SrcAlpha
 import com.reco1l.verktex.graphics.BlendFactor.Zero
 
 /**
@@ -33,9 +32,10 @@ sealed class BlendMode(
 
     /**
      * Represents an additive blending mode where colors are added together, resulting in a brighter effect.
-     * The alpha channel adds the source's alpha weighted by itself, as it did with straight alpha.
+     * Light covers nothing, so the destination's alpha is kept: a framebuffer drawn into this way and
+     * composited later with [Alpha] adds the same light as drawing straight onto what's behind it.
      */
-    object Additive : BlendMode(One, One, SrcAlpha, One)
+    object Additive : BlendMode(One, One, Zero, One)
 
     /**
      * Represents a multiplicative blending mode where colors are multiplied together, resulting in a darker effect.
