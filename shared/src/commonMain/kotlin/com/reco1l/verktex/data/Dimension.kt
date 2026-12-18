@@ -143,8 +143,8 @@ val Float.pct: Dimension.AvailableSizeFraction
 
 
 /**
- * Indicates that this float value represents a percentage of the content size of the corresponding
- * dimension (width or height).
+ * A fraction of the available size of the corresponding dimension (width or height), all of it by
+ * default.
  */
 fun fill(percentage: Float = 1f): Dimension.AvailableSizeFraction {
     if (percentage == 1f) return FillAvailable
@@ -152,8 +152,8 @@ fun fill(percentage: Float = 1f): Dimension.AvailableSizeFraction {
 }
 
 /**
- * Indicates that this float value represents a percentage of the content size of the corresponding
- * dimension (width or height).
+ * A fraction of the content size of the corresponding dimension (width or height), all of it by
+ * default.
  */
 fun wrap(percentage: Float = 1f): Dimension.ContentSizeFraction {
     if (percentage == 1f) return WrapContent
