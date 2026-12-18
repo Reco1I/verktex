@@ -7,6 +7,7 @@ import com.reco1l.verktex.ui.container.LinearContainer
 import com.reco1l.verktex.ui.control.ColorPicker
 import com.reco1l.verktex.ui.control.Control
 import com.reco1l.verktex.ui.control.Select
+import com.reco1l.verktex.ui.themed
 
 /**
  * A container that collects the values of every control with a [Control.key] inside of it.
@@ -17,6 +18,12 @@ open class FormContainer : LinearContainer() {
      * Called when [submit] is called and the data has been encoded.
      */
     var onSubmit: ((data: Map<String, Any?>) -> Unit)? = null
+
+
+    init {
+        // Form controls have no padding of their own, the form keeps them apart.
+        spacing = themed { gap.md }
+    }
 
 
     /**

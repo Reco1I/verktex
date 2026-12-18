@@ -113,6 +113,7 @@ open class Card : LinearContainer() {
         clipping = ClipMode.Bounds
 
         padding = themed { Padding(gap.md) }
+        spacing = themed { gap.md }
         orientation = Orientation.Vertical
     }
 
