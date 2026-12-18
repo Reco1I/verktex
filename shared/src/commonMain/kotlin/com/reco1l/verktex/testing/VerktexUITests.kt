@@ -399,6 +399,8 @@ object VerktexUITests : UITestSuite("Verktex") {
 
         addTransformTests()
 
+        addScene3DTests()
+
         test("Proxies") {
             // Each card owns a dot overlapping the next card, which draws over it unless the dot is proxied into
             // the layer above every card.

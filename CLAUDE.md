@@ -188,6 +188,8 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   own (`play()`, or `getChannel()` to set it up first), with up to `concurrency` plays overlapping
   (2 by default; one more stops the oldest) on playbacks it keeps and reuses, since backends only
   release a playback with its sample. `Sounds.sampleVolume` scales every channel.
+- 3D is drawn inside a component, a `Viewport3D` (`ui/scene3d/`: `Camera`, `Mesh`, `Model3D`, over `Vec3` and `Mat4`), laid out and
+  hit tested in 2D as any other: it's hit where its models are, picked by a ray. See `docs/3d.md`.
 - Shaders are GLSL ES 3.00 in `shared/assets/shaders/`, sharing code from `lib/*.glsl` with
   `#import "lib/x.glsl"`, expanded before any translation (`ShaderImports`). Built-in fragment
   shaders multiply their output by `clipCoverage()` (`lib/clip.glsl`), which clips to rounded and

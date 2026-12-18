@@ -55,6 +55,11 @@ object BuiltIn {
          */
         lateinit var Path: Shader
 
+        /**
+         * A shader for 3D meshes, see [com.reco1l.verktex.ui.scene3d.Viewport3D].
+         */
+        lateinit var Mesh: Shader
+
 
         /**
          * The sources of a built-in shader in the assets and the property it's stored in once created.
@@ -77,6 +82,7 @@ object BuiltIn {
             Program("shaders/main.vert", "shaders/blur.frag") { Blur = it },
             Program("shaders/particle.vert", "shaders/particle.frag") { Particle = it },
             Program("shaders/path.vert", "shaders/path.frag") { Path = it },
+            Program("shaders/mesh.vert", "shaders/mesh.frag") { Mesh = it },
         )
     }
 
