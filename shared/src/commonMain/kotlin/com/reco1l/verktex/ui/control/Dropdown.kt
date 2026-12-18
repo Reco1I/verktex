@@ -4,7 +4,6 @@ import kotlin.concurrent.Volatile
 import com.reco1l.verktex.data.Background
 import com.reco1l.verktex.data.CornerRadius
 import com.reco1l.verktex.*
-import com.reco1l.verktex.data.Dimension
 import com.reco1l.verktex.ui.Component
 import com.reco1l.verktex.ui.TextButton
 import com.reco1l.verktex.ui.container.Container
@@ -348,7 +347,7 @@ class Dropdown(var trigger: Component) : ScrollableContainer() {
 
     fun addButton(block: TextButton.() -> Unit): TextButton {
         val button = TextButton().apply {
-            width = Dimension.FillAvailable
+            width = fill()
             variant = Button.Variant.Ghost
             alignment = Anchor.CenterLeft
             block()
@@ -371,7 +370,7 @@ class Dropdown(var trigger: Component) : ScrollableContainer() {
      */
     fun addSeparator(): Box {
         val separator = Box().apply {
-            width = Dimension.FillAvailable
+            width = fill()
             height = 1f.dip
             color = themed { palette.border }
         }

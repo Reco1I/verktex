@@ -16,12 +16,12 @@ data class Shadow(
     /**
      * How far the shadow is moved down from the component.
      */
-    val offsetY: Dimension.Fixed = Dimension.Zero,
+    val offsetY: Dimension.Fixed = 0f.px,
 
     /**
      * How far the shadow fades past the component's edges.
      */
-    val blur: Dimension.Fixed = Dimension.Zero,
+    val blur: Dimension.Fixed = 0f.px,
 
     /**
      * Whether the shadow is only drawn outside of the component, starting at full strength from

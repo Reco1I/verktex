@@ -1,5 +1,7 @@
 package com.reco1l.verktex.ui.container
 
+import com.reco1l.verktex.data.fill
+import com.reco1l.verktex.data.px
 import com.reco1l.verktex.data.Axis
 import com.reco1l.verktex.data.Dimension
 import com.reco1l.verktex.data.LayoutConstraints
@@ -75,7 +77,7 @@ open class RecyclerContainer<T : Any, C : RecyclableComponent<T>>(private val in
     /**
      * The spacing between items, or between rows when there are several columns.
      */
-    var spacing: Dimension.Fixed by themeable(Dimension.Zero) { componentWrapper.invalidateMeasure() }
+    var spacing: Dimension.Fixed by themeable(0f.px) { componentWrapper.invalidateMeasure() }
 
     /**
      * The number of columns of a vertical container, used while [minColumnWidth] isn't given.
@@ -101,7 +103,7 @@ open class RecyclerContainer<T : Any, C : RecyclableComponent<T>>(private val in
     /**
      * The spacing between columns.
      */
-    var columnSpacing: Dimension.Fixed by themeable(Dimension.Zero) { componentWrapper.invalidateMeasure() }
+    var columnSpacing: Dimension.Fixed by themeable(0f.px) { componentWrapper.invalidateMeasure() }
 
     /**
      * The number of columns of the last measure pass, always one for a horizontal container.
@@ -315,7 +317,7 @@ open class RecyclerContainer<T : Any, C : RecyclableComponent<T>>(private val in
     inner class RecyclerComponentWrapper : Container() {
 
         init {
-            width = Dimension.FillAvailable
+            width = fill()
         }
 
         override fun onMeasure(parentConstraints: LayoutConstraints, contentConstraints: LayoutConstraints): Vec2 {

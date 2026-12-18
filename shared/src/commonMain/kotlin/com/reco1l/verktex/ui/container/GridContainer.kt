@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui.container
 
+import com.reco1l.verktex.data.px
 import com.reco1l.verktex.data.Dimension
 import com.reco1l.verktex.data.LayoutConstraints
 import com.reco1l.verktex.data.Vec2
@@ -62,12 +63,12 @@ open class GridContainer : Container() {
     /**
      * The spacing between columns.
      */
-    var columnSpacing: Dimension.Fixed by themeable(Dimension.Zero) { invalidateMeasure() }
+    var columnSpacing: Dimension.Fixed by themeable(0f.px) { invalidateMeasure() }
 
     /**
      * The spacing between rows.
      */
-    var rowSpacing: Dimension.Fixed by themeable(Dimension.Zero) { invalidateMeasure() }
+    var rowSpacing: Dimension.Fixed by themeable(0f.px) { invalidateMeasure() }
 
     /**
      * The number of columns of the last measure pass.

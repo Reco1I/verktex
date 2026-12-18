@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui
 
+import com.reco1l.verktex.data.wrap
 import com.reco1l.verktex.bindables.ComponentBindings
 import com.reco1l.verktex.PerformanceStats
 import com.reco1l.verktex.graphics.Renderer
@@ -63,7 +64,7 @@ abstract class Component {
      *
      * @see Dimension
      */
-    var width: Dimension by themeable(Dimension.WrapContent) { invalidateMeasure() }
+    var width: Dimension by themeable(wrap()) { invalidateMeasure() }
 
     /**
      * The height specification of the component.
@@ -73,7 +74,7 @@ abstract class Component {
      *
      * @see Dimension
      */
-    var height: Dimension by themeable(Dimension.WrapContent) { invalidateMeasure() }
+    var height: Dimension by themeable(wrap()) { invalidateMeasure() }
 
     /**
      * The minimum width of the component, either fixed or relative to the available width. It wins over [maxWidth].
@@ -140,7 +141,7 @@ abstract class Component {
      *
      * @see Dimension.ConstraintDriven
      */
-    var x: Dimension.ConstraintDriven = Dimension.Zero
+    var x: Dimension.ConstraintDriven = 0f.px
         set(value) {
             if (field == value) return
             field = value
@@ -155,7 +156,7 @@ abstract class Component {
      *
      * @see Dimension.ConstraintDriven
      */
-    var y: Dimension.ConstraintDriven = Dimension.Zero
+    var y: Dimension.ConstraintDriven = 0f.px
         set(value) {
             if (field == value) return
             field = value
@@ -270,7 +271,7 @@ abstract class Component {
      *
      * Translations does not affect the layout system. Similarly to how CSS translate() works.
      */
-    var translationX: Dimension.ConstraintDriven = Dimension.Zero
+    var translationX: Dimension.ConstraintDriven = 0f.px
         set(value) {
             if (field == value) return
             field = value
@@ -282,7 +283,7 @@ abstract class Component {
      *
      * Translations does not affect the layout system. Similarly to how CSS translate() works.
      */
-    var translationY: Dimension.ConstraintDriven = Dimension.Zero
+    var translationY: Dimension.ConstraintDriven = 0f.px
         set(value) {
             if (field == value) return
             field = value

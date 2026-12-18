@@ -58,7 +58,6 @@ import com.reco1l.verktex.ui.control.ColorSwatch
 import com.reco1l.verktex.ui.control.Dropdown
 import com.reco1l.verktex.ui.shape.Box
 import com.reco1l.verktex.ui.shape.box
-import com.reco1l.verktex.data.Dimension
 import com.reco1l.verktex.data.pct
 import com.reco1l.verktex.ui.control.Select
 import com.reco1l.verktex.ui.control.seekBar
@@ -993,7 +992,7 @@ class UITestScene(
         currentStage?.input?.cancel()
         sequence.current?.let {
             stepButtons[it]?.isSelected = false
-            progressBars[it]?.width = Dimension.Zero
+            progressBars[it]?.width = 0f.px
         }
         updateRunButton()
     }
@@ -1054,7 +1053,7 @@ class UITestScene(
 
         sequence.current?.let {
             stepButtons[it]?.isSelected = false
-            progressBars[it]?.width = Dimension.Zero
+            progressBars[it]?.width = 0f.px
         }
 
         if (sequence.index >= sequence.steps.size) {
@@ -1194,7 +1193,7 @@ class UITestScene(
 
         // Over the button, translucent: boxes let presses through.
         progressBars[step] = box {
-            width = Dimension.Zero
+            width = 0f.px
             height = fill()
             color = themed { palette.accent }
             alpha = 0.3f

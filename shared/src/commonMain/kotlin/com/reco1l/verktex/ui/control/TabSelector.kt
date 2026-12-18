@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui.control
 
+import com.reco1l.verktex.data.fill
 import com.reco1l.verktex.data.Anchor
 import com.reco1l.verktex.data.Background
 import com.reco1l.verktex.data.CornerRadius
@@ -71,12 +72,12 @@ class TabSelector : Container() {
             // Before the alpha, which a color replaces. As solid as a selected control, to be told apart at a glance.
             color = themed { palette.buttonBackgroundSolid }
             alpha = 0f
-            height = Dimension.FillAvailable
+            height = fill()
             radius = themed { CornerRadius(radius.lg) }
         }
 
         buttonsContainer = linearContainer {
-            width = Dimension.FillAvailable
+            width = fill()
             spacing = themed { gap.xs }
         }
     }
@@ -87,7 +88,7 @@ class TabSelector : Container() {
      */
     fun addButton(name: String, onSelect: () -> Unit): TextButton {
         val button: TextButton = TextButton().apply {
-            width = Dimension.FillAvailable
+            width = fill()
             text = name
             alignment = Anchor.Center
             density = Button.Density.Small

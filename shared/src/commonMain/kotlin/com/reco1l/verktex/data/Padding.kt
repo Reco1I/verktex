@@ -17,10 +17,10 @@ import com.reco1l.verktex.ui.ThemeDependent
  * value components share.
  */
 open class Padding(
-    val left: Dimension.Fixed = Dimension.Zero,
-    val top: Dimension.Fixed = Dimension.Zero,
-    val right: Dimension.Fixed = Dimension.Zero,
-    val bottom: Dimension.Fixed = Dimension.Zero,
+    val left: Dimension.Fixed = 0f.px,
+    val top: Dimension.Fixed = 0f.px,
+    val right: Dimension.Fixed = 0f.px,
+    val bottom: Dimension.Fixed = 0f.px,
 ) : ThemeDependent<Padding> {
 
     constructor(all: Dimension.Fixed) : this(all, all, all, all)
@@ -176,9 +176,9 @@ fun extendIntoSafeArea(): Padding {
 }
 
 fun horizontalPadding(horizontal: Dimension.Fixed): Padding {
-    return Padding(horizontal, Dimension.Zero)
+    return Padding(horizontal, 0f.px)
 }
 
 fun verticalPadding(vertical: Dimension.Fixed): Padding {
-    return Padding(Dimension.Zero, vertical)
+    return Padding(0f.px, vertical)
 }

@@ -135,7 +135,7 @@ open class Border(
      * A border taken from the theme, see [themed]. Themeable properties resolve it with the theme of
      * their component, elsewhere its values are the ones in [Verktex.theme].
      */
-    class Themed(val block: Theme.() -> Border) : Border(Dimension.Zero) {
+    class Themed(val block: Theme.() -> Border) : Border(0f.px) {
 
         override val width get() = Verktex.theme.block().width
         override val top get() = Verktex.theme.block().top
@@ -161,6 +161,6 @@ open class Border(
 
 
     companion object {
-        val None = Border(Dimension.Zero, Color4.Transparent)
+        val None = Border(0f.px, Color4.Transparent)
     }
 }

@@ -13,10 +13,10 @@ import com.reco1l.verktex.ui.themed
  * `themed { CornerRadius(radius.md) }`, see [Themed].
  */
 open class CornerRadius(
-    open val topLeft: Dimension.Fixed = Dimension.Zero,
-    open val topRight: Dimension.Fixed = Dimension.Zero,
-    open val bottomRight: Dimension.Fixed = Dimension.Zero,
-    open val bottomLeft: Dimension.Fixed = Dimension.Zero,
+    open val topLeft: Dimension.Fixed = 0f.px,
+    open val topRight: Dimension.Fixed = 0f.px,
+    open val bottomRight: Dimension.Fixed = 0f.px,
+    open val bottomLeft: Dimension.Fixed = 0f.px,
 ) : ThemeDependent<CornerRadius> {
 
     /**
@@ -65,7 +65,7 @@ open class CornerRadius(
      * A corner radius taken from the theme, see [themed]. Themeable properties resolve it with the
      * theme of their component, elsewhere its corners are the ones in [Verktex.theme].
      */
-    class Themed(val block: Theme.() -> CornerRadius) : CornerRadius(Dimension.Zero) {
+    class Themed(val block: Theme.() -> CornerRadius) : CornerRadius(0f.px) {
 
         override val topLeft get() = Verktex.theme.block().topLeft
         override val topRight get() = Verktex.theme.block().topRight
@@ -89,26 +89,26 @@ open class CornerRadius(
         /**
          * No rounded corner.
          */
-        val Zero = CornerRadius(Dimension.Zero)
+        val Zero = CornerRadius(0f.px)
 
         /**
          * Rounds the top corners only.
          */
-        fun top(radius: Dimension.Fixed) = CornerRadius(radius, radius, Dimension.Zero, Dimension.Zero)
+        fun top(radius: Dimension.Fixed) = CornerRadius(radius, radius, 0f.px, 0f.px)
 
         /**
          * Rounds the bottom corners only.
          */
-        fun bottom(radius: Dimension.Fixed) = CornerRadius(Dimension.Zero, Dimension.Zero, radius, radius)
+        fun bottom(radius: Dimension.Fixed) = CornerRadius(0f.px, 0f.px, radius, radius)
 
         /**
          * Rounds the left corners only.
          */
-        fun left(radius: Dimension.Fixed) = CornerRadius(radius, Dimension.Zero, Dimension.Zero, radius)
+        fun left(radius: Dimension.Fixed) = CornerRadius(radius, 0f.px, 0f.px, radius)
 
         /**
          * Rounds the right corners only.
          */
-        fun right(radius: Dimension.Fixed) = CornerRadius(Dimension.Zero, radius, radius, Dimension.Zero)
+        fun right(radius: Dimension.Fixed) = CornerRadius(0f.px, radius, radius, 0f.px)
     }
 }

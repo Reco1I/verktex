@@ -2,7 +2,6 @@
 
 package com.reco1l.verktex.data
 
-import kotlin.jvm.JvmField
 import com.reco1l.verktex.Platform
 import com.reco1l.verktex.Verktex
 import com.reco1l.verktex.ui.Theme
@@ -107,19 +106,13 @@ sealed class Dimension {
      * @param factor The percentage of the content size (0.0 to 1.0).
      */
     data class ContentSizeFraction(val factor: Float) : Dimension()
-
-
-    companion object {
-        @JvmField
-        val Zero = Fixed.Pixels(0f)
-
-        @JvmField
-        val FillAvailable = AvailableSizeFraction(1f)
-
-        @JvmField
-        val WrapContent = ContentSizeFraction(1f)
-    }
 }
+
+private val ZeroPixels = Dimension.Fixed.Pixels(0f)
+
+private val FillAvailable = Dimension.AvailableSizeFraction(1f)
+
+private val WrapContent = Dimension.ContentSizeFraction(1f)
 
 /**
  * Indicates that this float value is in pixels (px).
@@ -127,7 +120,7 @@ sealed class Dimension {
  */
 val Float.px: Dimension.Fixed
     get() {
-        if (this == 0f) return Dimension.Zero
+        if (this == 0f) return ZeroPixels
         return Dimension.Fixed.Pixels(this)
     }
 
@@ -137,7 +130,7 @@ val Float.px: Dimension.Fixed
  */
 val Float.dip: Dimension.Fixed
     get() {
-        if (this == 0f) return Dimension.Zero
+        if (this == 0f) return ZeroPixels
         return Dimension.Fixed.DensityIndependentPixels(this)
     }
 
@@ -154,7 +147,7 @@ val Float.pct: Dimension.AvailableSizeFraction
  * dimension (width or height).
  */
 fun fill(percentage: Float = 1f): Dimension.AvailableSizeFraction {
-    if (percentage == 1f) return Dimension.FillAvailable
+    if (percentage == 1f) return FillAvailable
     return Dimension.AvailableSizeFraction(percentage)
 }
 
@@ -163,6 +156,6 @@ fun fill(percentage: Float = 1f): Dimension.AvailableSizeFraction {
  * dimension (width or height).
  */
 fun wrap(percentage: Float = 1f): Dimension.ContentSizeFraction {
-    if (percentage == 1f) return Dimension.WrapContent
+    if (percentage == 1f) return WrapContent
     return Dimension.ContentSizeFraction(percentage)
 }

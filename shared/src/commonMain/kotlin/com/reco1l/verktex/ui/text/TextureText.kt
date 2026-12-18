@@ -1,6 +1,6 @@
 package com.reco1l.verktex.ui.text
 
-import com.reco1l.verktex.data.Dimension
+import com.reco1l.verktex.data.wrap
 import com.reco1l.verktex.data.LayoutConstraints
 import com.reco1l.verktex.data.Vec2
 import com.reco1l.verktex.graphics.Renderer
@@ -116,8 +116,8 @@ open class TextureText(private val references: Map<Char, TextureReference?>) : C
 
 
     init {
-        width = Dimension.WrapContent
-        height = Dimension.WrapContent
+        width = wrap()
+        height = wrap()
     }
 
 

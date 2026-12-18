@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui.container
 
+import com.reco1l.verktex.data.px
 import com.reco1l.verktex.data.Vec2
 import com.reco1l.verktex.data.Vec4
 import com.reco1l.verktex.data.Dimension
@@ -26,7 +27,7 @@ open class LinearContainer : Container() {
     /**
      * The spacing between children.
      */
-    var spacing: Dimension.Fixed by themeable(Dimension.Zero) { invalidateMeasure() }
+    var spacing: Dimension.Fixed by themeable(0f.px) { invalidateMeasure() }
 
 
     override fun onMeasure(

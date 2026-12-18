@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui
 
+import com.reco1l.verktex.data.fill
 import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.data.Color4
 import com.reco1l.verktex.data.Vec2
@@ -170,8 +171,8 @@ class ProxyTest {
     fun sceneIsLaidOutBeforeItsComponentBackgroundIsDrawn() {
         val moved = Probe(log, "moved")
         val tree = Container().apply {
-            width = com.reco1l.verktex.data.Dimension.FillAvailable
-            height = com.reco1l.verktex.data.Dimension.FillAvailable
+            width = fill()
+            height = fill()
             this += moved
         }
         val scene = object : Scene() {

@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui.container
 
+import com.reco1l.verktex.data.wrap
 import com.reco1l.verktex.input.InputEvent
 import com.reco1l.verktex.input.PointerEvent
 import com.reco1l.verktex.input.HoverEvent
@@ -42,8 +43,8 @@ open class Container : Component(), MutableIterable<Component> {
 
 
     init {
-        width = Dimension.WrapContent
-        height = Dimension.WrapContent
+        width = wrap()
+        height = wrap()
     }
 
 
