@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui.control
 
+import com.reco1l.verktex.data.Dimension
 import com.reco1l.verktex.ui.InteractionState
 import com.reco1l.verktex.ui.StateHighlight
 import com.reco1l.verktex.graphics.Renderer
@@ -96,6 +97,19 @@ open class TextInput(initialValue: String = "") : Control<String>(initialValue),
      * The placeholder text displayed while the field is empty.
      */
     var placeholder by placeholderText::text
+
+    /**
+     * The size of the text, the placeholder's and the icons', the body's of the theme by default. A compact field
+     * makes it smaller along with its height, e.g. to match small buttons.
+     */
+    var fontSize: Dimension.Fixed
+        get() = textComponent.fontSize
+        set(value) {
+            textComponent.fontSize = value
+            placeholderText.fontSize = value
+            leadingIconComponent.iconSize = value
+            trailingIconComponent.iconSize = value
+        }
 
     /**
      * The icon displayed before the text. If set to null, no leading icon is displayed.

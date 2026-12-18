@@ -15,6 +15,8 @@ import com.reco1l.verktex.ui.container.LinearContainer.Orientation
 import com.reco1l.verktex.ui.container.linearContainer
 import com.reco1l.verktex.ui.debug.ComponentTreeTab
 import com.reco1l.verktex.ui.debug.DebugTools
+import com.reco1l.verktex.ui.debug.DragArea
+import com.reco1l.verktex.data.Vec2
 import com.reco1l.verktex.ui.shape.Box
 import com.reco1l.verktex.ui.shape.box
 import com.reco1l.verktex.ui.text.Text
@@ -61,6 +63,14 @@ internal fun UITestSuite.addDebugToolsTests() {
         +tools
         tools.open()
 
+        // The card floats: moved by its title bar and sized by its corner, so what's under it can be seen.
+        waitStep("Let the card show", 0.5f)
+        step("Move the card by its title bar") {
+            input.drag(findComponent<DragArea>(tools)!!, Vec2(0.5f, 0.5f), Vec2(0.5f, 4f))
+        }
+        step("Size the card by its corner") {
+            input.drag(findComponent<DragArea>(tools) { it.anchor == Anchor.BottomRight }!!, Vec2(0.5f, 0.5f), Vec2(-4f, 8f))
+        }
         step("Pick the rotated box") {
             input.click(findComponent<IconButton>(tools) { it.icon == FAIcon.Crosshairs }!!)
         }

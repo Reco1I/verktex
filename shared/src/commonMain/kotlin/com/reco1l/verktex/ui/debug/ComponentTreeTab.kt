@@ -23,6 +23,7 @@ import com.reco1l.verktex.ui.control.TextInput
 import com.reco1l.verktex.ui.iconButton
 import com.reco1l.verktex.ui.text.Text
 import com.reco1l.verktex.ui.text.spans
+import com.reco1l.verktex.ui.text.faSolidIcon
 import com.reco1l.verktex.ui.themed
 
 /**
@@ -76,6 +77,14 @@ internal class ComponentTreeTab(private val tools: DebugTools) : LinearContainer
             }
 
             iconButton {
+                icon = FAIcon.ArrowUp
+                variant = Button.Variant.Surface
+                density = Button.Density.Small
+                // As osu!framework's "up one parent".
+                onActionUp = { tools.selected?.parent?.let { tools.select(it) } }
+            }
+
+            iconButton {
                 icon = FAIcon.ArrowsRotate
                 variant = Button.Variant.Surface
                 density = Button.Density.Small
@@ -95,6 +104,11 @@ internal class ComponentTreeTab(private val tools: DebugTools) : LinearContainer
 
             +filterInput.apply {
                 width = fill()
+                // As tall as the buttons beside it.
+                height = themed { buttonStyle[Button.Density.Small].height }
+                padding = Padding(8f.dip, 0f.dip)
+                fontSize = debugTheme.typography.smallCaption.size
+                leadingIcon = faSolidIcon(FAIcon.MagnifyingGlass)
                 placeholder = "Filter by type"
                 onValueChange = { refresh() }
             }
@@ -111,6 +125,12 @@ internal class ComponentTreeTab(private val tools: DebugTools) : LinearContainer
         +inspector
     }
 
+
+    /**
+     * The component of the row under the mouse, outlined on the window as the selected one is.
+     */
+    val hoveredComponent: Component?
+        get() = if (isVisible) tree.boundComponents.values.firstOrNull { it.isHovered }?.boundData?.component else null
 
     fun onPickingChanged(isPicking: Boolean) {
         pickButton.isSelected = isPicking
@@ -208,6 +228,9 @@ internal class ComponentTreeTab(private val tools: DebugTools) : LinearContainer
     inner class Row : RecyclableComponent<Node>() {
 
         override val isRecyclable = true
+
+        val isHovered: Boolean
+            get() = isBound && (selectArea.interaction.isHovered || chevron.interaction.isHovered)
 
         private val selectArea = ClickableContainer()
 

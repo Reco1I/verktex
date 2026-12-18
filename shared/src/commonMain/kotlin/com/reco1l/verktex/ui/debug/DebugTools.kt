@@ -3,6 +3,8 @@ package com.reco1l.verktex.ui.debug
 import com.reco1l.verktex.Verktex
 import com.reco1l.verktex.data.Anchor
 import com.reco1l.verktex.data.Background
+import com.reco1l.verktex.data.Border
+import com.reco1l.verktex.data.px
 import com.reco1l.verktex.data.ClipMode
 import com.reco1l.verktex.data.Color4
 import com.reco1l.verktex.data.Padding
@@ -24,6 +26,9 @@ import com.reco1l.verktex.ui.control.TabSelector
 import com.reco1l.verktex.ui.container.Container
 import com.reco1l.verktex.ui.container.LinearContainer
 import com.reco1l.verktex.ui.iconButton
+import com.reco1l.verktex.ui.icon
+import com.reco1l.verktex.ui.text.Text
+import com.reco1l.verktex.ui.text.text
 import com.reco1l.verktex.ui.themed
 import kotlin.math.max
 import kotlin.math.min
@@ -59,7 +64,9 @@ class DebugTools internal constructor(
 
     private val handle: IconButton
 
-    private val card = LinearContainer()
+    private val card = Container()
+
+    private val pickingAlert = Text()
 
     private val tabs = TabSelector()
 
@@ -86,6 +93,7 @@ class DebugTools internal constructor(
             if (field == value) return
             field = value
             if (!value) hovered = null
+            pickingAlert.isVisible = value
             componentsTab.onPickingChanged(value)
         }
 
@@ -97,6 +105,14 @@ class DebugTools internal constructor(
 
     // The component under the mouse while picking.
     internal var hovered: Component? = null
+
+    // The card's size and position, in pixels: the user moves it by its title bar and sizes it by its corner. Until
+    // then it's at the top right corner. It's shown within the window, whatever these are.
+    private var isMoved = false
+    private var cardX = 0f
+    private var cardY = 0f
+    private var cardWidth = CARD_WIDTH.dip.toPixels()
+    private var cardHeight = CARD_HEIGHT.dip.toPixels()
 
 
     init {
@@ -117,48 +133,121 @@ class DebugTools internal constructor(
         }
 
         +card.apply {
-            orientation = LinearContainer.Orientation.Vertical
-            anchor = Anchor.TopRight
-            origin = Anchor.TopRight
-            width = CARD_WIDTH.dip
-            height = fill()
-            padding = Padding(6f.dip).extendIntoSafeArea()
-            spacing = 6f.dip
+            border = Border(1f.px, themed { palette.surfaceHigh.alpha(1f) })
             background = Background.Color(themed { palette.surface.alpha(0.97f) })
             // The presses and scrolls on the card never reach what's below it.
             isInterceptingInput = true
             isVisible = false
 
             +LinearContainer().apply {
-                orientation = LinearContainer.Orientation.Horizontal
-                width = fill()
-                spacing = 4f.dip
-
-                +tabs.apply {
-                    width = fill()
-                    addButton("Components") { showTab(componentsTab) }
-                    addButton("Textures") { showTab(texturesTab) }
-                    selectedTab = 0
-                }
-
-                iconButton {
-                    icon = FAIcon.Xmark
-                    variant = Button.Variant.Ghost
-                    density = Button.Density.Small
-                    anchor = Anchor.CenterLeft
-                    origin = Anchor.CenterLeft
-                    onActionUp = { close() }
-                }
-            }
-
-            +Container().apply {
+                orientation = LinearContainer.Orientation.Vertical
                 width = fill()
                 height = fill()
-                clipping = ClipMode.Bounds
 
-                +componentsTab
-                +texturesTab.apply { isVisible = false }
+                // Dragged to move the card, as osu!framework's tool windows.
+                +DragArea(this@DebugTools) { dx, dy ->
+                    detachFromCorner()
+                    cardX += dx
+                    cardY += dy
+                }.apply {
+                    width = fill()
+                    padding = Padding(8f.dip, 2f.dip, 2f.dip, 2f.dip)
+                    background = Background.Color(themed { palette.inset.alpha(1f) })
+
+                    +LinearContainer().apply {
+                        orientation = LinearContainer.Orientation.Horizontal
+                        width = fill()
+                        spacing = 6f.dip
+
+                        icon {
+                            iconCode = FAIcon.Bug
+                            iconSize = 12f.dip
+                            color = themed { palette.accent }
+                            anchor = Anchor.CenterLeft
+                            origin = Anchor.CenterLeft
+                        }
+                        text {
+                            text = "Debug tools"
+                            fontSettings = debugTheme.typography.smallCaption
+                            color = themed { palette.accent }
+                            anchor = Anchor.CenterLeft
+                            origin = Anchor.CenterLeft
+                        }
+                        text {
+                            text = "F12 to toggle"
+                            width = fill()
+                            fontSettings = debugTheme.typography.smallCaption
+                            color = themed { palette.contentSubtle }
+                            anchor = Anchor.CenterLeft
+                            origin = Anchor.CenterLeft
+                        }
+                        iconButton {
+                            icon = FAIcon.Xmark
+                            variant = Button.Variant.Ghost
+                            density = Button.Density.Small
+                            onActionUp = { close() }
+                        }
+                    }
+                }
+
+                +LinearContainer().apply {
+                    orientation = LinearContainer.Orientation.Vertical
+                    width = fill()
+                    height = fill()
+                    padding = Padding(6f.dip)
+                    spacing = 6f.dip
+
+                    +tabs.apply {
+                        width = fill()
+                        addButton("Components") { showTab(componentsTab) }
+                        addButton("Textures") { showTab(texturesTab) }
+                        selectedTab = 0
+                    }
+
+                    +Container().apply {
+                        width = fill()
+                        height = fill()
+                        clipping = ClipMode.Bounds
+
+                        +componentsTab
+                        +texturesTab.apply { isVisible = false }
+                    }
+                }
             }
+
+            // Dragged to size the card.
+            +DragArea(this@DebugTools) { dx, dy ->
+                detachFromCorner()
+                cardWidth += dx
+                cardHeight += dy
+            }.apply {
+                width = 16f.dip
+                height = 16f.dip
+                anchor = Anchor.BottomRight
+                origin = Anchor.BottomRight
+
+                icon {
+                    iconCode = FAIcon.UpRightAndDownLeftFromCenter
+                    iconSize = 9f.dip
+                    color = themed { palette.contentSubtle }
+                    anchor = Anchor.Center
+                    origin = Anchor.Center
+                    rotationZ = 90f
+                }
+            }
+        }
+
+        // As osu!framework's "Waiting for target selection...".
+        +pickingAlert.apply {
+            text = "Press a component to pick it, Escape cancels"
+            anchor = Anchor.TopCenter
+            origin = Anchor.TopCenter
+            y = 8f.dip
+            padding = Padding(10f.dip, 4f.dip)
+            fontSettings = debugTheme.typography.smallCaption
+            color = themed { palette.accent }
+            background = Background.Color(themed { palette.surface.alpha(0.97f) })
+            isVisible = false
         }
     }
 
@@ -211,7 +300,52 @@ class DebugTools internal constructor(
         if (componentsTab.isVisible) componentsTab.refresh() else texturesTab.refresh()
     }
 
+    // Places the card where it's shown now, to be moved or sized from there.
+    private fun detachFromCorner() {
+        if (isMoved) return
+        val scene = card.toSceneSpace(0f, 0f)
+        val position = toLocalSpaceFromScene(scene.x, scene.y)
+        cardX = position.x
+        cardY = position.y
+        cardWidth = card.bounds.width
+        cardHeight = card.bounds.height
+        isMoved = true
+    }
+
+    // Keeps the card in the window, at its top right corner until it's moved or sized.
+    private fun placeCard() {
+        val areaWidth = bounds.width
+        val areaHeight = bounds.height
+        if (areaWidth <= 0f || areaHeight <= 0f) return
+
+        val margin = if (isMoved) 0f else CARD_MARGIN.dip.toPixels()
+        val minWidth = min(MIN_CARD_WIDTH.dip.toPixels(), areaWidth)
+        val minHeight = min(MIN_CARD_HEIGHT.dip.toPixels(), areaHeight)
+        val width = cardWidth.coerceIn(minWidth, max(minWidth, areaWidth - margin * 2f))
+        val height = cardHeight.coerceIn(minHeight, max(minHeight, areaHeight - margin * 2f))
+
+        card.width = width.px
+        card.height = height.px
+
+        if (isMoved) {
+            cardX = cardX.coerceIn(0f, max(0f, areaWidth - width))
+            cardY = cardY.coerceIn(0f, max(0f, areaHeight - height))
+            cardWidth = width
+            cardHeight = height
+            card.anchor = Anchor.TopLeft
+            card.origin = Anchor.TopLeft
+            card.x = cardX.px
+            card.y = cardY.px
+        } else {
+            card.anchor = Anchor.TopRight
+            card.origin = Anchor.TopRight
+            card.x = (-margin).px
+            card.y = margin.px
+        }
+    }
+
     override fun onUpdate(clock: FrameClock) {
+        placeCard()
         super.onUpdate(clock)
 
         if (isOpen) {
@@ -333,7 +467,7 @@ class DebugTools internal constructor(
             if (!isOpen) return
             val accent = Verktex.theme.palette.accent
 
-            hovered?.let { outline(renderer, it, accent.alpha(0.15f), Color4(1f, 0.8f, 0.2f, 1f)) }
+            (hovered ?: componentsTab.hoveredComponent)?.let { outline(renderer, it, accent.alpha(0.15f), Color4(1f, 0.8f, 0.2f, 1f)) }
             selected?.let { outline(renderer, it, accent.alpha(0.2f), accent.alpha(1f)) }
         }
 
@@ -367,8 +501,62 @@ class DebugTools internal constructor(
 
     private companion object {
         const val CARD_WIDTH = 380f
+        const val CARD_HEIGHT = 620f
+        const val MIN_CARD_WIDTH = 300f
+        const val MIN_CARD_HEIGHT = 240f
+
+        // Between the card and the window's edges where it first shows.
+        const val CARD_MARGIN = 16f
 
         // How often what the card shows is read again, in seconds.
         const val REFRESH_INTERVAL = 0.25f
+    }
+}
+
+
+/**
+ * Calls [onDrag] with how far a pointer pressed on it moved since the last call as long as it's held:
+ * what moves and sizes the debug tools' card, in the space of [space]. Its children (a close button) get the presses first.
+ */
+internal class DragArea(
+
+    // The component whose space the distances are in, the pointer's positions being in the window's.
+    private val space: Component,
+
+    private val onDrag: (dx: Float, dy: Float) -> Unit,
+
+) : Container() {
+
+    private var pointer = -1
+    private var lastX = 0f
+    private var lastY = 0f
+
+    override fun onInputEvent(event: InputEvent): Boolean {
+        if (dispatchToChildren(event)) return true
+        if (event !is PointerEvent) return false
+
+        when (event.action) {
+            PointerEvent.Action.Down -> if (pointer == -1) {
+                val position = space.toLocalSpaceFromScene(event.x, event.y)
+                pointer = event.pointerId
+                lastX = position.x
+                lastY = position.y
+                return true
+            }
+
+            PointerEvent.Action.Move -> if (event.pointerId == pointer) {
+                val position = space.toLocalSpaceFromScene(event.x, event.y)
+                onDrag(position.x - lastX, position.y - lastY)
+                lastX = position.x
+                lastY = position.y
+                return true
+            }
+
+            else -> if (event.pointerId == pointer) {
+                pointer = -1
+                return true
+            }
+        }
+        return false
     }
 }

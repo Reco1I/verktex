@@ -1,8 +1,9 @@
 # Debug tools
 
-`DebugTools` (`ui/debug/`) looks inside the running application. It's a card drawn above everything, in the
-engine's diagnostics layer with the performance overlay. It's flat and compact, like the UI test browser
-(`Theme.flat`).
+`DebugTools` (`ui/debug/`) looks inside the running application. It's a floating card drawn above everything, in
+the engine's diagnostics layer with the performance overlay. It's flat and compact, like the UI test browser
+(`Theme.flat`), and modelled on osu!framework's tool windows: drag its title bar to move it and its bottom right
+corner to size it. It first shows at the top right corner, and stays inside the window.
 
 ## Enabling
 
@@ -32,8 +33,10 @@ children. Rows show the type, the size, the child count and whether the componen
 every component whose type name matches it, wherever it is in the tree.
 
 - **Picking** (crosshair button): the next press on the window selects the component under it, and the press
-  doesn't reach anything else. The picked component is the deepest visible one containing the point, topmost
+  doesn't reach anything else. A message at the top of the window says so while it waits. The picked component is the deepest visible one containing the point, topmost
   first, the way a press finds it. With a mouse, the candidate is outlined while hovering. Escape cancels.
+- **Hover**: hovering a row outlines its component on the window, as osu!framework's draw visualiser does.
+- **Up one parent** (arrow button): selects the parent of the selected component.
 - **Selection**: the selected component is outlined on the window. Its ancestors are expanded so its row is
   shown. The inspector shows its properties by section.
 
