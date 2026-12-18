@@ -3,7 +3,6 @@ package com.reco1l.verktex.ui.form
 import com.reco1l.verktex.ui.Interactive
 import com.reco1l.verktex.ui.InteractionController
 import com.reco1l.verktex.data.Anchor
-import com.reco1l.verktex.data.Padding
 import com.reco1l.verktex.data.dip
 import com.reco1l.verktex.data.fill
 import com.reco1l.verktex.input.InputEvent
@@ -153,8 +152,8 @@ abstract class FormControl<V : Any, C : Control<V>>(initialValue: V) : LinearCon
 
 
     init {
+        // No padding of its own: what holds forms decides how far apart they are.
         width = fill()
-        padding = themed { Padding(gap.sm) }
         spacing = themed { gap.sm }
     }
 
