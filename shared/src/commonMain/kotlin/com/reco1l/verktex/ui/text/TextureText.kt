@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui.text
 
+import com.reco1l.verktex.ui.debug.DebugProperties
 import com.reco1l.verktex.data.wrap
 import com.reco1l.verktex.data.LayoutConstraints
 import com.reco1l.verktex.data.Vec2
@@ -204,6 +205,24 @@ open class TextureText(private val references: Map<Char, TextureReference?>) : C
             )
 
             offsetX += cellWidth + spacing
+        }
+    }
+
+    override fun describe(properties: DebugProperties) {
+        super.describe(properties)
+        properties.section("Text") {
+            text("Text", text)
+            add("Characters", characters.size)
+            add("Texture scale", com.reco1l.verktex.data.Vec2(textureScaleX, textureScaleY))
+            add("Spacing", spacing)
+            add("Align", textAlign)
+        }
+    }
+
+    override fun collectDrawnTextures(out: MutableCollection<Texture>) {
+        super.collectDrawnTextures(out)
+        for (region in characters.values) {
+            if (region != null) out += region.texture
         }
     }
 }

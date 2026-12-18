@@ -1,5 +1,7 @@
 package com.reco1l.verktex.ui.text
 
+import com.reco1l.verktex.graphics.Texture
+import com.reco1l.verktex.ui.debug.DebugProperties
 import com.reco1l.verktex.*
 import com.reco1l.verktex.fonts.Font
 import com.reco1l.verktex.fonts.FontFamily
@@ -751,6 +753,34 @@ open class Text : Canvas() {
 
         fun getGlyph(size: Dimension.Fixed, weight: Font.Weight, style: Font.Style): Font.Glyph {
             return family[size, weight, style][code]
+        }
+    }
+
+    override fun describe(properties: DebugProperties) {
+        super.describe(properties)
+        properties.section("Text") {
+            text("Text", text)
+            add("Font family", fontFamily.name)
+            add("Font size", fontSize)
+            add("Font weight", fontWeight)
+            add("Font style", fontStyle)
+            anchor("Alignment", alignment)
+            add("Wrap", wrapText)
+            if (maxLines != Int.MAX_VALUE) add("Max lines", maxLines)
+            add("Lines", lines.size)
+            if (effects.isNotEmpty()) add("Effects", effects.size)
+        }
+    }
+
+    override fun collectDrawnTextures(out: MutableCollection<Texture>) {
+        super.collectDrawnTextures(out)
+        for (line in lines) {
+            for (fragment in line.fragments) {
+                out += fragment.font.pages
+                if (effects.isNotEmpty()) {
+                    for (effectFont in fragment.font.effectFonts()) out += effectFont.pages
+                }
+            }
         }
     }
 }

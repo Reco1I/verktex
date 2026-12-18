@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui.container
 
+import com.reco1l.verktex.ui.debug.DebugProperties
 import com.reco1l.verktex.data.px
 import com.reco1l.verktex.data.Vec2
 import com.reco1l.verktex.data.Vec4
@@ -201,6 +202,14 @@ open class LinearContainer : Container() {
     enum class Orientation {
         Horizontal,
         Vertical
+    }
+
+    override fun describe(properties: DebugProperties) {
+        super.describe(properties)
+        properties.section("Container") {
+            add("Orientation", orientation)
+            add("Spacing", spacing)
+        }
     }
 }
 

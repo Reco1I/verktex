@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui.container
 
+import com.reco1l.verktex.ui.debug.DebugProperties
 import com.reco1l.verktex.*
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.ui.Component
@@ -718,6 +719,18 @@ open class ScrollableContainer : Container() {
         private val INDICATOR_THICKNESS = 3f.dip
         private val MINIMUM_FLING_VELOCITY = 10f.dip
 
+    }
+
+    override fun describe(properties: DebugProperties) {
+        super.describe(properties)
+        properties.section("Scroll") {
+            add("Axes", scrollAxes)
+            add("Scroll", com.reco1l.verktex.data.Vec2(scrollX, scrollY))
+            add("Max scroll", com.reco1l.verktex.data.Vec2(maxScrollX, maxScrollY))
+            add("Velocity", com.reco1l.verktex.data.Vec2(velocityX, velocityY))
+            add("Content size", contentSize)
+            add("User scrolling", isUserScrolling)
+        }
     }
 }
 

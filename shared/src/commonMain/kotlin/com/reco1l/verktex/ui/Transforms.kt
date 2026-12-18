@@ -529,6 +529,18 @@ internal class TransformTracker {
         get() = transforms.isNotEmpty() || kept.isNotEmpty()
 
     /**
+     * How many running transforms there are.
+     */
+    val runningCount: Int
+        get() = transforms.size
+
+    /**
+     * How many kept transforms there are, ended or not.
+     */
+    val keptCount: Int
+        get() = kept.size
+
+    /**
      * Whether a transform is still running: a running one, or a kept one not ended yet.
      */
     fun isAnimating(target: Component): Boolean {

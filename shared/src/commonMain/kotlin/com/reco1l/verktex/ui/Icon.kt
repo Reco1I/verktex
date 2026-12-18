@@ -1,5 +1,7 @@
 package com.reco1l.verktex.ui
 
+import com.reco1l.verktex.ui.debug.DebugProperties
+import com.reco1l.verktex.graphics.Texture
 import com.reco1l.verktex.ui.text.codePointToString
 import com.reco1l.verktex.*
 import com.reco1l.verktex.data.Axis
@@ -105,4 +107,18 @@ open class Icon(iconCode: Int = FAIcon.Question) : Canvas() {
     }
 
 
+
+    override fun describe(properties: DebugProperties) {
+        super.describe(properties)
+        properties.section("Icon") {
+            add("Code", "0x" + iconCode.toString(16))
+            add("Family", iconFamily.name)
+            add("Size", iconSize)
+        }
+    }
+
+    override fun collectDrawnTextures(out: MutableCollection<Texture>) {
+        super.collectDrawnTextures(out)
+        out += font.pages
+    }
 }

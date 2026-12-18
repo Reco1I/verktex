@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui
 
+import com.reco1l.verktex.ui.debug.DebugProperties
 import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.ui.container.ClickableContainer
@@ -180,6 +181,17 @@ open class Button : ClickableContainer() {
         Small,
         Medium,
         Large
+    }
+
+    override fun describe(properties: DebugProperties) {
+        super.describe(properties)
+        properties.section("Button") {
+            add("Variant", variant)
+            add("Density", density)
+            add("Enabled", isEnabled)
+            add("Selected", isSelected)
+            add("Pressed", isPressed)
+        }
     }
 }
 

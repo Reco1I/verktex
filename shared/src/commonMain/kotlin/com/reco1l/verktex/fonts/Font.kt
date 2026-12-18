@@ -86,6 +86,11 @@ abstract class Font {
     }
 
     /**
+     * The fonts [withEffect] made of this one, for the debug tools.
+     */
+    internal fun effectFonts(): List<Font> = effectFonts.values.toList()
+
+    /**
      * The coverage of the glyph of [codePoint], which [withEffect] changes. Null when it has no
      * visible representation, or when the font can't give it.
      */

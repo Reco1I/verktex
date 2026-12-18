@@ -95,6 +95,11 @@ object Fonts {
     }
 
 
+    /**
+     * The font families loaded, by key, for the debug tools.
+     */
+    internal fun families(): Map<String, FontFamily> = fontFamilies.toMap()
+
     operator fun contains(key: String): Boolean {
         return fontFamilies.containsKey(key)
     }

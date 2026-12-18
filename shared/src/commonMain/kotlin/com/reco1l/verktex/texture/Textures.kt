@@ -50,6 +50,12 @@ object Textures {
      * Forgets every texture of every store without releasing it, for when the graphics context they belong to
      * was destroyed along with them.
      */
+    /**
+     * Every store: the default one, then the named ones by name, for the debug tools.
+     */
+    internal fun allStores(): List<TextureStore> =
+        listOf(default) + synchronized(lock) { stores.values.sortedBy { it.name } }
+
     internal fun clear() {
         default.forget()
         synchronized(lock) { stores.values.toList() }.forEach { it.forget() }

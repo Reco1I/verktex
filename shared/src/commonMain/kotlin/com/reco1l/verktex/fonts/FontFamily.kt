@@ -52,6 +52,11 @@ class FontFamily(
 
 
     /**
+     * The fonts of the family made so far, for the debug tools.
+     */
+    internal fun loadedFonts(): List<Font> = fonts.values.toList()
+
+    /**
      * Disposes of all [Font] instances managed by this [FontFamily], releasing their associated
      * resources, such as textures.
      *

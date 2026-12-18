@@ -208,6 +208,19 @@ class TextureStore internal constructor(
 
     //region Operators
 
+    /**
+     * What the store holds now, for the debug tools.
+     */
+    internal fun snapshot(): Snapshot = synchronized(lock) {
+        Snapshot(atlases.toList(), standaloneTextures.toList(), textureRegions.entries.associate { it.value to it.key })
+    }
+
+    /**
+     * What a store held when [snapshot] was called: its atlases, its standalone textures, and the key of each
+     * of their regions.
+     */
+    internal class Snapshot(val atlases: List<Texture>, val standaloneTextures: List<Texture>, val keys: Map<Texture.Region, String>)
+
     operator fun contains(key: String): Boolean = synchronized(lock) {
         textureRegions.containsKey(key)
     }

@@ -29,4 +29,11 @@ data class VerktexOptions(
      * as the engine allows in the UI test browsers. Null follows the setting.
      */
     val frameSync: FrameSync? = null,
+
+    /**
+     * Whether the debug tools can be opened over the application ([com.reco1l.verktex.ui.debug.DebugTools]): F12
+     * or the handle at the left edge of the window toggles them. Null enables them in debug builds alone
+     * ([Platform.application]'s `isDebug`).
+     */
+    val debugTools: Boolean? = null,
 )

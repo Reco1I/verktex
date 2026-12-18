@@ -30,6 +30,7 @@ import com.reco1l.verktex.time.SystemBasedFrameClock
 import com.reco1l.verktex.ui.Theme
 import com.reco1l.verktex.ui.*
 import com.reco1l.verktex.ui.container.Container
+import com.reco1l.verktex.ui.debug.DebugTools
 import com.reco1l.verktex.worker.LoopWorker
 import com.reco1l.verktex.worker.RunOnDrawWorker
 import com.reco1l.verktex.worker.RunOnUpdateWorker
@@ -367,6 +368,11 @@ object Verktex {
                 if (showPerformanceOverlay) diagnosticsContainer += performanceOverlay else diagnosticsContainer -= performanceOverlay
             }
 
+            // Over the performance overlay, the card covers the side of the window it's in.
+            if (isDebugToolsEnabled && diagnosticsContainer.lastOrNull() !== debugTools) {
+                if (debugTools.parent == null) diagnosticsContainer += debugTools else with(diagnosticsContainer) { debugTools.moveToFront() }
+            }
+
             updateImeShift()
 
             // A focused component removed or hidden since loses the focus (e.g. the keyboard closes with its dialog).
@@ -421,6 +427,30 @@ object Verktex {
 
     private val showPerformanceOverlay by VerktexSettings.ShowPerformanceOverlay
     private val performanceOverlay by lazy { PerformanceOverlay() }
+
+    /**
+     * Whether the debug tools are enabled, see [VerktexOptions.debugTools].
+     */
+    @JvmStatic
+    val isDebugToolsEnabled: Boolean
+        get() = options.debugTools ?: Platform.application.isDebug
+
+    private val debugTools by lazy { DebugTools() }
+
+    /**
+     * The roots of the component tree the debug tools show, by name, in the order input goes to them: the
+     * diagnostics, the overlays, the scenes from the topmost down (only the topmost one is shown) and the
+     * background.
+     */
+    internal fun debugRoots(): List<Pair<String, Component>> = buildList {
+        add("Diagnostics" to diagnosticsContainer)
+        add("Overlays" to overlayContainer)
+        for ((index, scene) in sceneStack.asReversed().withIndex()) {
+            if (scene === Scene.EmptyScene) continue
+            add((if (index == 0) "Scene" else "Scene (behind)") to scene)
+        }
+        add("Background" to backgroundContainer)
+    }
 
     /**
      * Guards the component tree, which is traversed by the draw and update workers and modified by
@@ -919,6 +949,11 @@ object Verktex {
         // Containers dispatch events to their children themselves (with hit testing), so only the
         // roots receive them here.
         treeLock.withLock {
+            if (isDebugToolsEnabled && event is KeyboardEvent && event.key == KeyboardEvent.Key.F12) {
+                if (event.action == KeyboardEvent.Action.Down) debugTools.toggle()
+                return true
+            }
+
             if (event is KeyboardEvent && focusManager.dispatchKey(event)) {
                 return true
             }

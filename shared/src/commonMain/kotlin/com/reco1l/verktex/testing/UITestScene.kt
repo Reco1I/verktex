@@ -11,7 +11,6 @@ import com.reco1l.verktex.ui.fadeTo
 import com.reco1l.verktex.data.CornerRadius
 import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.data.Colors
-import com.reco1l.verktex.BuiltIn
 import com.reco1l.verktex.data.Background
 import com.reco1l.verktex.Logger
 import com.reco1l.verktex.PlatformTarget
@@ -190,19 +189,7 @@ class UITestScene(
 
     // The browser is drawn flat, with square corners, filled buttons and the system font, so it can
     // be told apart from the components under test, which use the global theme.
-    private val flatTheme = Theme(
-        palette = Verktex.theme.palette,
-        radius = Theme.FixedSizeBreakpoints(0f.dip, 0f.dip, 0f.dip, 0f.dip, 0f.dip),
-    ).let { theme ->
-        // Without the bezel and shadow of buttons and cards.
-        Theme(
-            palette = theme.palette,
-            radius = theme.radius,
-            typography = theme.typography.withFamily(BuiltIn.Fonts.System.name),
-            buttonStyle = theme.buttonStyle.withoutElevation(),
-            cardStyle = theme.cardStyle.withoutElevation(),
-        )
-    }
+    private val flatTheme = Theme.flat(Verktex.theme.palette)
 
     private var currentSuite: UITestSuite? = null
 
@@ -1473,18 +1460,6 @@ class UITestScene(
         private fun formatRate(rate: Float) = "${rate.toString().removeSuffix(".0")}x"
 
         fun idOf(suite: UITestSuite, test: UITest) = "${suite.name}/${test.name}"
-        private fun Theme.Typography.withFamily(family: String): Theme.Typography {
-            fun Theme.FontSettings.withFamily() = Theme.FontSettings(size, family, weight, style)
-            return Theme.Typography(
-                h1 = h1.withFamily(),
-                h2 = h2.withFamily(),
-                h3 = h3.withFamily(),
-                body = body.withFamily(),
-                smallBody = smallBody.withFamily(),
-                caption = caption.withFamily(),
-                smallCaption = smallCaption.withFamily(),
-            )
-        }
     }
 }
 

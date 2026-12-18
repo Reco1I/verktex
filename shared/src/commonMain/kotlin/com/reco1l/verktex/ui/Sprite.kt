@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui
 
+import com.reco1l.verktex.ui.debug.DebugProperties
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.data.Vec2
 import com.reco1l.verktex.data.Vec4
@@ -125,5 +126,26 @@ open class Sprite(texture: TextureReference? = null) : Canvas() {
         renderer.drawTexture(region.texture, region, p[0], p[1], p[2], p[3], color = color, uv = Vec4(p[4], p[5], p[6], p[7]))
     }
 
+
+    override fun describe(properties: DebugProperties) {
+        super.describe(properties)
+        properties.section("Sprite") {
+            add("Texture", texture)
+            val region = resolvedRegion
+            if (region != null) {
+                add("Region", "${region.x.toInt()}, ${region.y.toInt()}  ${region.width.toInt()}x${region.height.toInt()}")
+                add("Density", region.density)
+                add("Atlas", "${region.texture.width.toInt()}x${region.texture.height.toInt()}")
+                add("Released", region.isReleased)
+            }
+            add("Scale type", scaleType)
+            anchor("Gravity", gravity)
+        }
+    }
+
+    override fun collectDrawnTextures(out: MutableCollection<Texture>) {
+        super.collectDrawnTextures(out)
+        resolvedRegion?.let { out += it.texture }
+    }
 }
 

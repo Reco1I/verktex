@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui
 
+import com.reco1l.verktex.BuiltIn
 import com.reco1l.verktex.data.Border
 import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.data.Color4
@@ -452,5 +453,34 @@ open class Theme(
          * The default accent color used in the theme.
          */
         val DEFAULT_ACCENT_COLOR = Color3(0xC2CAFF)
+
+        /**
+         * The theme of the engine's own tools (the UI test browser, the debug tools), drawn flat so they can be
+         * told apart from the components of the application, which use its theme: square corners, the system
+         * font, and buttons and cards without their bezel and shadow, in the colors of [palette].
+         */
+        fun flat(palette: ColorPalette): Theme {
+            val square = Theme(palette = palette, radius = FixedSizeBreakpoints(0f.dip, 0f.dip, 0f.dip, 0f.dip, 0f.dip))
+            return Theme(
+                palette = square.palette,
+                radius = square.radius,
+                typography = square.typography.withFamily(BuiltIn.Fonts.System.name),
+                buttonStyle = square.buttonStyle.withoutElevation(),
+                cardStyle = square.cardStyle.withoutElevation(),
+            )
+        }
+
+        private fun Typography.withFamily(family: String): Typography {
+            fun FontSettings.withFamily() = FontSettings(size, family, weight, style)
+            return Typography(
+                h1 = h1.withFamily(),
+                h2 = h2.withFamily(),
+                h3 = h3.withFamily(),
+                body = body.withFamily(),
+                smallBody = smallBody.withFamily(),
+                caption = caption.withFamily(),
+                smallCaption = smallCaption.withFamily(),
+            )
+        }
     }
 }

@@ -4,6 +4,8 @@ import com.reco1l.verktex.data.wrap
 import com.reco1l.verktex.bindables.ComponentBindings
 import com.reco1l.verktex.PerformanceStats
 import com.reco1l.verktex.graphics.Renderer
+import com.reco1l.verktex.graphics.Texture
+import com.reco1l.verktex.ui.debug.DebugProperties
 import com.reco1l.verktex.ui.container.Container
 import com.reco1l.verktex.input.HoverEvent
 import com.reco1l.verktex.input.InputEvent
@@ -1210,6 +1212,80 @@ abstract class Component {
      */
     open fun containsLocalPoint(x: Float, y: Float): Boolean {
         return x >= 0f && y >= 0f && x <= bounds.width && y <= bounds.height
+    }
+
+    //endregion
+
+    //region Debugging
+
+    /**
+     * Adds the properties of this component the debug tools' inspector shows, see
+     * [com.reco1l.verktex.ui.debug.DebugTools]. A subclass adds its own after calling this, in a section named
+     * after it or in one of these.
+     */
+    open fun describe(properties: DebugProperties) = with(properties) {
+        add("Type", this@Component::class.simpleName ?: "anonymous")
+        add("Visible", isVisible)
+        add("Parent", parent?.let { it::class.simpleName ?: "anonymous" })
+
+        section("Layout") {
+            add("Width", width)
+            add("Height", height)
+            minWidth?.let { add("Min width", it) }
+            maxWidth?.let { add("Max width", it) }
+            minHeight?.let { add("Min height", it) }
+            maxHeight?.let { add("Max height", it) }
+            add("Padding", padding)
+            add("Measured size", measuredSize)
+            add("Bounds", bounds)
+            add("Measure invalid", measureInvalid)
+        }
+
+        section("Position") {
+            add("X", x)
+            add("Y", y)
+            anchor("Anchor", anchor)
+            anchor("Origin", origin)
+            add("Translation X", translationX)
+            add("Translation Y", translationY)
+            add("Scene position", toSceneSpace(0f, 0f))
+        }
+
+        section("Transform") {
+            add("Scale", Vec2(scaleX, scaleY))
+            anchor("Scale origin", scaleOrigin)
+            add("Rotation", rotationZ)
+            if (rotationX != 0f || rotationY != 0f) add("Rotation X, Y", Vec2(rotationX, rotationY))
+            anchor("Rotation origin", rotationOrigin)
+            add("Skew", Vec2(skewX, skewY))
+            anchor("Skew origin", skewOrigin)
+        }
+
+        section("Appearance") {
+            add("Color", color)
+            add("Alpha", alpha)
+            add("Background", background)
+            add("Border", border)
+            add("Radius", radius)
+            add("Shadow", shadow)
+            add("Clipping", clipping)
+        }
+
+        section("State") {
+            add("Animating", isAnimating)
+            add("Running transforms", transforms?.runningCount ?: 0)
+            add("Kept transforms", transforms?.keptCount ?: 0)
+            add("Ignores updates", ignoreUpdate)
+            add("Theme override", theme.override != null)
+        }
+    }
+
+    /**
+     * Adds the textures this component draws from, its children's aside, to [out]: what the debug tools count as
+     * the users of a texture. A component drawing a texture itself (through [Renderer.drawTexture]) adds it.
+     */
+    open fun collectDrawnTextures(out: MutableCollection<Texture>) {
+        (background as? Background.Texture)?.let { out += it.region.texture }
     }
 
     //endregion

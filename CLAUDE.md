@@ -131,6 +131,11 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   made often are pooled (`ComponentPool` of `PoolableContainer`s: `get`, then `free`), and a
   `PoolableContainerWithLifetime` is applied to an entry (`onApply`, `onFree`), which keeps what must outlive a
   use; `PooledContainerWithLifetime` shows its entries' components while they live.
+- The debug tools (`ui/debug/DebugTools`, `docs/debug-tools.md`) open with F12 or the handle at the left edge when
+  `VerktexOptions.debugTools` enables them (debug builds by default): a component tree with a picker and an
+  inspector, and the texture atlases with their regions and users. Kotlin's common code has no reflection, so a
+  component lists what the inspector shows in `describe(DebugProperties)` (calling `super` first), and a component
+  drawing a texture itself adds it in `collectDrawnTextures`.
 - Dependency and plugin versions go in `gradle/libs.versions.toml`.
 - UI is a tree of `Component`s measured and laid out through `LayoutConstraints`, animated with
   transforms (`docs/transforms.md`): running ones, relative to now, for UI, and kept ones, placed at

@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui
 
+import com.reco1l.verktex.ui.debug.DebugProperties
 import com.reco1l.verktex.data.Colors
 import com.reco1l.verktex.ui.text.buildSpannedText
 import com.reco1l.verktex.ui.text.SpannedTextBuilder
@@ -62,4 +63,11 @@ open class TextButton : Button() {
         +textComponent
     }
 
+
+    override fun describe(properties: DebugProperties) {
+        super.describe(properties)
+        properties.section("Button") {
+            text("Text", text)
+        }
+    }
 }

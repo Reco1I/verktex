@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui.container
 
+import com.reco1l.verktex.ui.debug.DebugProperties
 import com.reco1l.verktex.data.wrap
 import com.reco1l.verktex.input.InputEvent
 import com.reco1l.verktex.input.PointerEvent
@@ -453,6 +454,14 @@ open class Container : Component(), MutableIterable<Component> {
 
     //endregion
 
+
+    override fun describe(properties: DebugProperties) {
+        super.describe(properties)
+        properties.section("Container") {
+            add("Children", childCount)
+            add("Intercepts input", isInterceptingInput)
+        }
+    }
 }
 
 

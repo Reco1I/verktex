@@ -194,6 +194,11 @@ abstract class Texture : GPUResource() {
     }
 
     /**
+     * A copy of the regions of the texture, for the debug tools.
+     */
+    internal fun regionSnapshot(): List<Region> = synchronized(lock) { regions.toList() }
+
+    /**
      * Removes and releases every region of the texture, for when it's disposed along with them.
      */
     fun removeAllRegions() = synchronized(lock) {

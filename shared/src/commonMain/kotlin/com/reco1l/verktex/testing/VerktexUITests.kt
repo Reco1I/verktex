@@ -536,6 +536,7 @@ object VerktexUITests : UITestSuite("Verktex") {
         }
 
         addLayoutTests()
+        addDebugToolsTests()
     }
 
     private val BACKGROUND_COLORS = arrayOf(
