@@ -412,6 +412,9 @@ abstract class Component {
      * [x], [y], [scaleX], [scaleY], [skewX], [skewY], [rotationX], [rotationY], [rotationZ]
      */
     open fun calculateTransformations() {
+        // Up to date until something invalidates them again, also when a parent's recalculation reached it.
+        transformationsInvalid = false
+
         // Mat2 operations are applied after the existing ones, so the order here is the order in
         // which they affect a local point: scale, skew, rotate and finally move to the layout position.
         localToParentMatrix.apply {
@@ -454,8 +457,8 @@ abstract class Component {
             translate(bounds.x + translationX.resolve(bounds.width), bounds.y + translationY.resolve(bounds.height))
         }
 
-        parentToLocalMatrix.set(localToParentMatrix)
-        parentToLocalMatrix.invertOrNaN()
+        // Only hit tests and conversions to local space read the inverses, they're inverted when first read.
+        inversesInvalid = true
 
         val parent = parent
 
@@ -467,16 +470,30 @@ abstract class Component {
             localToSceneMatrix.set(localToParentMatrix)
         }
 
+        background.calculateTransformations()
+    }
+
+    // Whether parentToLocalMatrix and sceneToLocalMatrix are behind the matrices they invert.
+    private var inversesInvalid = true
+
+    private fun validateInverses() {
+        if (!inversesInvalid) {
+            return
+        }
+        inversesInvalid = false
+
+        parentToLocalMatrix.set(localToParentMatrix)
+        parentToLocalMatrix.invertOrNaN()
+
         sceneToLocalMatrix.set(localToSceneMatrix)
         sceneToLocalMatrix.invertOrNaN()
-
-        background.calculateTransformations()
     }
 
     /**
      * Converts a pair of coordinates to scene space.
      */
     fun toSceneSpace(x: Float, y: Float): Vec2 {
+        validateTransformationChain()
         return localToSceneMatrix.transform(x, y)
     }
 
@@ -484,6 +501,7 @@ abstract class Component {
      * Converts a pair of coordinates to parent's local space.
      */
     fun toParentSpace(x: Float, y: Float): Vec2 {
+        validateTransformations()
         return localToParentMatrix.transform(x, y)
     }
 
@@ -491,6 +509,8 @@ abstract class Component {
      * Converts a pair of coordinates to local space from a parent space.
      */
     fun toLocalSpaceFromParent(x: Float, y: Float): Vec2 {
+        validateTransformations()
+        validateInverses()
         return parentToLocalMatrix.transform(x, y)
     }
 
@@ -498,6 +518,10 @@ abstract class Component {
      * Converts a pair of coordinates to local space from a scene space.
      */
     fun toLocalSpaceFromScene(x: Float, y: Float): Vec2 {
+        // Transformations are calculated as components are drawn, a conversion before that (input, layout) brings
+        // the ones it depends on up to date.
+        validateTransformationChain()
+        validateInverses()
         return sceneToLocalMatrix.transform(x, y)
     }
 
@@ -861,7 +885,9 @@ abstract class Component {
         background.layout(this)
 
         if (oldBounds != bounds) {
-            calculateTransformations()
+            // Calculated when it's next drawn, once, with its parent's: its children laid out above would otherwise
+            // be calculated before their parent and again by it.
+            invalidateTransformations()
 
             if (oldBounds.x != bounds.x || oldBounds.y != bounds.y) {
                 onPositionChanged()
