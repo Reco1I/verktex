@@ -231,18 +231,14 @@ abstract class ESCommandExecutor {
     // program, so a value left by a previous draw would otherwise apply.
     private fun applyUniforms(shader: Shader, uniformSet: Shader.UniformSet, defaults: Shader.UniformSet, clip: ShaderClip?) {
         val shader = shader as ESShader
-        val values = uniformSet.entries
+        val values = uniformSet.entries.takeIf { it.isNotEmpty() }
+        val defaultValues = defaults.entries
 
-        for ((name, default) in defaults.entries) {
-            shader.applyUniform(name, values[name] ?: clip?.uniform(name) ?: default)
-        }
-
-        if (values.isNotEmpty()) {
-            for ((name, value) in values) {
-                if (name !in defaults.entries) {
-                    shader.applyUniform(name, value)
-                }
-            }
+        // Over the uniforms the program uses alone, most draws set a few of the defaults' names.
+        for (index in 0 until shader.activeUniformCount) {
+            val name = shader.activeUniformName(index)
+            val value = values?.get(name) ?: clip?.uniform(name) ?: defaultValues[name] ?: continue
+            shader.applyUniformAt(index, value)
         }
     }
 
