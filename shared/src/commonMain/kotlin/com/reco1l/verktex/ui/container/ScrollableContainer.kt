@@ -60,6 +60,7 @@ open class ScrollableContainer : Container() {
             field = value
             isAtEndX = true
             isAtEndY = true
+            invalidateLayout()
         }
 
     /**
@@ -353,6 +354,8 @@ open class ScrollableContainer : Container() {
             indicatorXAlpha = 0.5f
         }
 
+        // The children are placed at the scroll position.
+        invalidateLayout()
         invalidateTransformations()
     }
 
