@@ -78,11 +78,9 @@ class VirtualAudioStream(
             return
         }
 
-        if (restart || !paused && !playing) {
-            basePosition = 0.0
-        } else {
-            basePosition = currentPosition()
-        }
+        // From where it was seeked to, as a stream plays, or from the start when asked or once it ended.
+        val position = currentPosition()
+        basePosition = if (restart || length > 0 && position >= length) 0.0 else position
 
         baseMark = timeSource.markNow()
         playing = true

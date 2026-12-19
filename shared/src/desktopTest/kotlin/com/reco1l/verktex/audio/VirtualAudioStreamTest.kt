@@ -107,4 +107,21 @@ class VirtualAudioStreamTest {
         stream.play()
         assertEquals(0.0, stream.position, 1e-9)
     }
+
+    @Test
+    fun `It plays from where it was seeked to before playing, and from the start once it ended`() {
+        stream.position = 4.0
+        stream.play()
+        time += 1.seconds
+        assertEquals(5.0, stream.position, 1e-9)
+
+        // Past its end, it ended.
+        time += 6.seconds
+        assertEquals(10.0, stream.position, 1e-9)
+        assertFalse(stream.isPlaying)
+
+        stream.play()
+        time += 1.seconds
+        assertEquals(1.0, stream.position, 1e-9)
+    }
 }
