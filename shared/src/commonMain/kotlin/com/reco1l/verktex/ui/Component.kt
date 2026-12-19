@@ -147,7 +147,7 @@ abstract class Component {
         set(value) {
             if (field == value) return
             field = value
-            invalidateMeasure()
+            onPositionSpecChanged(horizontal = true)
         }
 
     /**
@@ -162,7 +162,7 @@ abstract class Component {
         set(value) {
             if (field == value) return
             field = value
-            invalidateMeasure()
+            onPositionSpecChanged(horizontal = false)
         }
 
     /**
@@ -188,6 +188,17 @@ abstract class Component {
             field = value
             invalidateLayout()
         }
+
+    // A position only places the component in its parent, the parent's size depends on it only when it wraps its
+    // content around its children's positions: moving a component doesn't measure every ancestor again.
+    private fun onPositionSpecChanged(horizontal: Boolean) {
+        invalidateLayout()
+
+        val parent = parent
+        if (parent != null && parent.measuresChildPositions(horizontal)) {
+            parent.invalidateMeasure()
+        }
+    }
 
     /**
      * Sets the position to the given amount of pixels.
