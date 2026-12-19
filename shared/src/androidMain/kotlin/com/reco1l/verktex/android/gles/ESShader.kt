@@ -16,7 +16,25 @@ abstract class ESShader(
 
 
     private var programId: Int = 0
-    private var uniformLocations = HashMap<String, Int>()
+    // The index of each active uniform, by name.
+    private val uniformIndices = HashMap<String, Int>()
+
+    // The active uniforms of the program, by index: their names, locations and the values the program holds, which
+    // keep them between draws (arrays may be changed in place, so they're always applied).
+    private var activeNames = emptyArray<String>()
+    private var activeLocations = IntArray(0)
+    private var activeValues = arrayOfNulls<Any>(0)
+
+    /**
+     * How many uniforms the program uses, see [activeUniformName] and [applyUniformAt].
+     */
+    val activeUniformCount: Int
+        get() = activeNames.size
+
+    /**
+     * The name of the active uniform at [index].
+     */
+    fun activeUniformName(index: Int): String = activeNames[index]
 
 
     override fun onBind() {
@@ -69,8 +87,7 @@ abstract class ESShader(
         GLES20.glDeleteShader(vertexId)
         GLES20.glDeleteShader(fragmentId)
 
-        uniformLocations.clear()
-        appliedUniforms.clear()
+        val uniformLocations = HashMap<String, Int>()
 
         val uniformCount = GLESHelper.glGetProgramiv(programId, GLES20.GL_ACTIVE_UNIFORMS)
 
@@ -78,6 +95,13 @@ abstract class ESShader(
             val uniformInfo = GLESHelper.glGetActiveUniform(programId, i)
             uniformLocations[uniformInfo.name] = GLES20.glGetUniformLocation(programId, uniformInfo.name)
         }
+
+        activeNames = uniformLocations.keys.toTypedArray()
+        activeLocations = IntArray(activeNames.size) { uniformLocations.getValue(activeNames[it]) }
+        activeValues = arrayOfNulls(activeNames.size)
+
+        uniformIndices.clear()
+        activeNames.forEachIndexed { index, name -> uniformIndices[name] = index }
     }
 
     /**
@@ -101,14 +125,12 @@ abstract class ESShader(
             programId = 0
         }
 
-        uniformLocations.clear()
-        appliedUniforms.clear()
+        uniformIndices.clear()
+        activeNames = emptyArray()
+        activeLocations = IntArray(0)
+        activeValues = arrayOfNulls(0)
     }
 
-
-    // The values the program holds, uniforms keep them between draws. Arrays may be changed in
-    // place, so they're always applied.
-    private val appliedUniforms = HashMap<String, Any>()
 
     override fun applyUniforms(uniformSet: UniformSet) {
         for ((name, value) in uniformSet.entries) {
@@ -120,13 +142,24 @@ abstract class ESShader(
      * Sets a uniform of the program, unless it already holds the value.
      */
     fun applyUniform(name: String, value: Any) {
-        val location = uniformLocations[name] ?: return
+        applyUniformAt(uniformIndices[name] ?: return, value)
+    }
 
+    /**
+     * Sets the active uniform at [index] (see [activeUniformCount]), unless the program already holds the value:
+     * as [applyUniform], without looking its name up.
+     */
+    fun applyUniformAt(index: Int, value: Any) {
         if (value !is FloatArray && value !is IntArray) {
-            if (appliedUniforms[name] == value) return
-            appliedUniforms[name] = value
+            val applied = activeValues[index]
+            if (applied === value || applied == value) return
+            activeValues[index] = value
         }
 
+        setUniform(activeLocations[index], value)
+    }
+
+    private fun setUniform(location: Int, value: Any) {
         when (value) {
                 is Float -> GLES20.glUniform1f(location, value)
                 is Int -> GLES20.glUniform1i(location, value)
