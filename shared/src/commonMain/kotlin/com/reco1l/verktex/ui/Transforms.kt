@@ -212,6 +212,7 @@ class Transform internal constructor(internal val target: Component) {
         require(iterations >= 1) { "A transform plays at least once." }
         this.iterations = iterations
         this.period = period.coerceAtLeast(0f)
+        if (isKept) target.transforms?.onKeptChanged()
         return this
     }
 
@@ -239,6 +240,7 @@ class Transform internal constructor(internal val target: Component) {
      */
     fun eased(easing: Easing): Transform {
         this.easing = easing
+        if (isKept) target.transforms?.onKeptChanged()
         return this
     }
 
@@ -432,6 +434,21 @@ internal class TransformTracker {
     private var chainedRGB = Colors.White
     private var chainedCustom: HashMap<Any, Any>? = null
 
+    // Changes whenever the kept transforms do, see applyKeptIfChanged.
+    private var keptVersion = 0
+
+    // The version, the time and the end of the kept transforms they were last applied with.
+    private var appliedVersion = -1
+    private var appliedTime = Float.NaN
+    private var appliedKeptEnd = Float.NaN
+
+    /**
+     * Called when a kept transform was added, removed or changed, so they're applied again.
+     */
+    fun onKeptChanged() {
+        keptVersion++
+    }
+
 
     /**
      * The current time for the transforms of [target], in seconds.
@@ -448,6 +465,7 @@ internal class TransformTracker {
         if (transform.isKept) {
             chain(transform)
             kept.add(transform)
+            keptVersion++
         } else {
             var index = transforms.size
             while (index > 0 && transforms[index - 1].startTime > transform.startTime) {
@@ -581,6 +599,7 @@ internal class TransformTracker {
         }
         freeKept.addAll(kept)
         kept.clear()
+        keptVersion++
 
         chainedProperties = 0
         chainedCustom?.clear()
@@ -622,6 +641,7 @@ internal class TransformTracker {
         }
 
         if (removedKept) {
+            keptVersion++
             rebuildChain()
         }
     }
@@ -678,9 +698,31 @@ internal class TransformTracker {
 
         // After the running ones: a property with kept transforms is theirs.
         if (kept.isNotEmpty()) {
-            applyKept(time)
+            applyKeptIfChanged(time)
             callKeptCallbacks(target, time)
         }
+    }
+
+    // The kept transforms set the same values as when they were last applied, unchanged since, at the same time
+    // (a paused clock) or after they all ended: they're not applied again. Running transforms may have changed a
+    // property of theirs meanwhile, they're always applied again then.
+    private fun applyKeptIfChanged(time: Float) {
+        if (keptVersion == appliedVersion && transforms.isEmpty() &&
+            (time == appliedTime || time >= appliedKeptEnd && appliedTime >= appliedKeptEnd)
+        ) {
+            return
+        }
+
+        applyKept(time)
+
+        var keptEnd = Float.NEGATIVE_INFINITY
+        for (i in kept.indices) {
+            keptEnd = maxOf(keptEnd, kept[i].endTime)
+        }
+
+        appliedVersion = keptVersion
+        appliedTime = time
+        appliedKeptEnd = keptEnd
     }
 
     private fun applyKept(time: Float) {
