@@ -64,13 +64,21 @@ open class Padding(
      * Converts this [Padding] instance to a [Vec4] representation, where each side is converted to pixels.
      */
     fun toVec4(): Vec4 {
-        return Vec4(
-            x = left.toPixels(),
-            y = top.toPixels(),
-            z = right.toPixels(),
-            w = bottom.toPixels()
-        )
+        val x = left.toPixels()
+        val y = top.toPixels()
+        val z = right.toPixels()
+        val w = bottom.toPixels()
+
+        // Read every measure of every component, the last result is kept while the pixels it resolves to stay the
+        // same (they follow the density and the theme). A Vec4 is immutable, sharing it across threads is safe.
+        val cached = cachedVec4
+        if (cached != null && cached.x == x && cached.y == y && cached.z == z && cached.w == w) {
+            return cached
+        }
+        return Vec4(x, y, z, w).also { cachedVec4 = it }
     }
+
+    private var cachedVec4: Vec4? = null
 
     /**
      * The kind of [PaddingLayout] this padding places its component with: components keep theirs while the

@@ -39,13 +39,22 @@ abstract class Font {
     abstract val isKerningSupported: Boolean
 
 
-    private val glyphs: MutableMap<Int, Glyph> = mutableMapOf()
+    // The glyphs of the Basic Multilingual Plane in pages of 256 made as they're first used, so that drawing text,
+    // which looks every glyph up every frame, never boxes a code point; the rest in a map.
+    private val glyphPages = arrayOfNulls<Array<Glyph?>>(GLYPH_PAGE_COUNT)
+    private val otherGlyphs: MutableMap<Int, Glyph> = mutableMapOf()
 
 
     operator fun get(codePoint: Int): Glyph {
-        return glyphs.getOrPut(codePoint) {
-            onCreateGlyph(codePoint)
+        if (codePoint !in 0 until GLYPH_PAGE_COUNT * GLYPH_PAGE_SIZE) {
+            return otherGlyphs.getOrPut(codePoint) { onCreateGlyph(codePoint) }
         }
+
+        val pageIndex = codePoint shr GLYPH_PAGE_BITS
+        val page = glyphPages[pageIndex] ?: arrayOfNulls<Glyph>(GLYPH_PAGE_SIZE).also { glyphPages[pageIndex] = it }
+        val index = codePoint and (GLYPH_PAGE_SIZE - 1)
+
+        return page[index] ?: onCreateGlyph(codePoint).also { page[index] = it }
     }
 
 
@@ -106,7 +115,8 @@ abstract class Font {
             page.dispose()
         }
         mutablePages.clear()
-        glyphs.clear()
+        glyphPages.fill(null)
+        otherGlyphs.clear()
 
         for (font in effectFonts.values) {
             font.dispose()
@@ -279,5 +289,11 @@ abstract class Font {
 
         val lineGap
             get() = leading
+    }
+
+    private companion object {
+        const val GLYPH_PAGE_BITS = 8
+        const val GLYPH_PAGE_SIZE = 1 shl GLYPH_PAGE_BITS
+        const val GLYPH_PAGE_COUNT = 0x10000 / GLYPH_PAGE_SIZE
     }
 }
