@@ -426,6 +426,12 @@ object Verktex {
     }
 
     private val showPerformanceOverlay by VerktexSettings.ShowPerformanceOverlay
+
+    /**
+     * Whether the performance overlay is shown, for what measures only for it (the GPU's time).
+     */
+    internal val isPerformanceOverlayShown: Boolean
+        get() = showPerformanceOverlay
     private val performanceOverlay by lazy { PerformanceOverlay() }
 
     /**

@@ -1,6 +1,7 @@
 package com.reco1l.verktex.android.gles.es3
 
 import com.reco1l.verktex.PerformanceStats
+import com.reco1l.verktex.Verktex
 import com.reco1l.verktex.android.gles.ESContext
 import com.reco1l.verktex.android.gles.ESRenderer
 import com.reco1l.verktex.android.AndroidWindow
@@ -22,7 +23,11 @@ class ES3Renderer(
 
 
     override fun onFrameBegin() {
-        gpuTimer.begin()
+        // Its queries and the reads of the disjoint flag cost every frame, they're only made while the overlay shows
+        // the GPU's time. The results still pending are read anyway.
+        if (Verktex.isPerformanceOverlayShown) {
+            gpuTimer.begin()
+        }
     }
 
     override fun onFrameExecuted() {

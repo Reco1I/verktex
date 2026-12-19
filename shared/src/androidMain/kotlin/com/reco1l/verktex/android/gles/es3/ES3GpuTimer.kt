@@ -48,8 +48,8 @@ internal class ES3GpuTimer {
             return
         }
 
-        // The queries go away with the context, they're made again for the new one.
-        if (queries[0] == 0 || !GLES30.glIsQuery(queries[0])) {
+        // The queries live as long as the context, which comes with a new renderer and timer.
+        if (queries[0] == 0) {
             GLES30.glGenQueries(QUERY_COUNT, queries, 0)
             pending.clear()
         }

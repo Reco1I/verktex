@@ -78,7 +78,9 @@ class ES3CommandExecutor : ESCommandExecutor() {
     }
 
     private fun bindQuadIndices(quadCount: Int) {
-        if (quadIndexBuffer == 0 || !GLES30.glIsBuffer(quadIndexBuffer)) {
+        // The buffer lives as long as the context: a new context comes with a new renderer and executor. Asking GL
+        // whether it still exists (glIsBuffer) would wait for the driver's thread on every draw.
+        if (quadIndexBuffer == 0) {
             GLES30.glGenBuffers(1, bufferId, 0)
             quadIndexBuffer = bufferId[0]
             quadIndexCapacity = 0
