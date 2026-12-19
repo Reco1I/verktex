@@ -4,6 +4,7 @@ import com.reco1l.verktex.time.FrameClock
 import com.reco1l.verktex.time.FrameStableClock
 import com.reco1l.verktex.time.Stopwatch
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -34,21 +35,29 @@ open class FrameStabilityContainer(val clock: FrameStableClock) : Container() {
     var maxCatchUpTime = 0.01f
 
     /**
-     * How long, in seconds of wall time, an update can spend fast-forwarding, see [fastForward].
+     * How long, in seconds of wall time, an update can spend fast-forwarding or rewinding, see [fastForward] and
+     * [rewind].
      */
     var maxFastForwardTime = 0.03f
 
     private val stopwatch = Stopwatch().also { it.startMeasuring() }
 
-    // Where a fast-forward goes, NaN when none is going on, and what's called once it's there.
-    private var fastForwardTarget = Float.NaN
-    private var onFastForwarded: (() -> Unit)? = null
+    // Where a fast-forward or a rewind goes, NaN when none is going on, which way, and what's called once it's there.
+    private var seekTarget = Float.NaN
+    private var isSeekBackward = false
+    private var onSeekEnd: (() -> Unit)? = null
 
     /**
      * Whether the clock is fast-forwarding, see [fastForward].
      */
     val isFastForwarding: Boolean
-        get() = !fastForwardTarget.isNaN()
+        get() = !seekTarget.isNaN() && !isSeekBackward
+
+    /**
+     * Whether the clock is rewinding, see [rewind].
+     */
+    val isRewinding: Boolean
+        get() = !seekTarget.isNaN() && isSeekBackward
 
 
     init {
@@ -64,46 +73,63 @@ open class FrameStabilityContainer(val clock: FrameStableClock) : Container() {
      * leaves it as it would have been played, as osu!lazer's replays seek.
      */
     fun fastForward(time: Float, onEnd: () -> Unit) {
-        fastForwardTarget = time
-        onFastForwarded = onEnd
+        seekTarget = time
+        isSeekBackward = false
+        onSeekEnd = onEnd
     }
 
     /**
-     * Stops the fast-forward going on, if any, without calling its end.
+     * Moves the clock back to [time], a frame-stable step at a time, as [fastForward] moves it forward: each step is
+     * processed as any frame, the clock's elapsed time negative, so what lives on it plays backwards, as osu!lazer's
+     * replays rewind. Then [onEnd] is called once the clock is there. Calling it again while it rewinds changes where
+     * it goes and what's called.
      */
-    fun cancelFastForward() {
-        fastForwardTarget = Float.NaN
-        onFastForwarded = null
+    fun rewind(time: Float, onEnd: () -> Unit) {
+        seekTarget = time
+        isSeekBackward = true
+        onSeekEnd = onEnd
     }
 
-    // Processes the steps of a fast-forward an update has time for.
-    private fun updateFastForward() {
+    /**
+     * Stops the fast-forward or the rewind going on, if any, without calling its end.
+     */
+    fun cancelFastForward() {
+        seekTarget = Float.NaN
+        onSeekEnd = null
+    }
+
+    // Processes the steps of a fast-forward or a rewind an update has time for.
+    private fun updateSeek() {
         val stableClock = clock
         stopwatch.restart()
 
-        while (stableClock.time < fastForwardTarget && stopwatch.elapsedSeconds < maxFastForwardTime) {
+        fun isThere() = if (isSeekBackward) stableClock.time <= seekTarget else stableClock.time >= seekTarget
+
+        while (!isThere() && stopwatch.elapsedSeconds < maxFastForwardTime) {
             val step = abs(stableClock.rate).coerceAtLeast(0.05f) / 60f
-            stableClock.processFrameAt(min(stableClock.time + step, fastForwardTarget))
+            val time = if (isSeekBackward) max(stableClock.time - step, seekTarget) else min(stableClock.time + step, seekTarget)
+
+            stableClock.processFrameAt(time)
             onFrame?.invoke(stableClock)
             super.onUpdate(stableClock)
             onFrameUpdated?.invoke(stableClock)
 
             // A frame may have ended it (cancelFastForward()).
-            if (!isFastForwarding) {
+            if (seekTarget.isNaN()) {
                 return
             }
         }
 
-        if (stableClock.time >= fastForwardTarget) {
-            val onEnd = onFastForwarded
+        if (isThere()) {
+            val onEnd = onSeekEnd
             cancelFastForward()
             onEnd?.invoke()
         }
     }
 
     override fun onUpdate(clock: FrameClock) {
-        if (isFastForwarding) {
-            updateFastForward()
+        if (!seekTarget.isNaN()) {
+            updateSeek()
             return
         }
 

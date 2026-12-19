@@ -25,7 +25,7 @@ inline fun Container.particleSystem(maxParticles: Int = 256, builder: ParticleSy
  * has to be updated for them after they are emitted.
  *
  * Positions are in the local space of this component. When there are more than [maxParticles] the oldest one
- * gets replaced.
+ * gets replaced. They age with the clock it's updated with, and are all removed when it goes back.
  */
 open class ParticleSystem(val maxParticles: Int = 256) : Canvas() {
 
@@ -116,7 +116,14 @@ open class ParticleSystem(val maxParticles: Int = 256) : Canvas() {
 
 
     override fun onUpdate(clock: FrameClock) {
-        time += clock.elapsedFrameTime
+        val elapsed = clock.elapsedFrameTime
+
+        // A clock going back (a rewind) leaves the particles born since in the future, where they'd never die.
+        if (elapsed < 0f) {
+            clearParticles()
+        }
+
+        time += elapsed
         super.onUpdate(clock)
     }
 

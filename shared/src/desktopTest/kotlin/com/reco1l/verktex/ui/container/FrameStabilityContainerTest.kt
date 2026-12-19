@@ -76,4 +76,37 @@ class FrameStabilityContainerTest {
             assertTrue(child.times[i] - child.times[i - 1] <= 1 / 60f * 1.2f + 1e-4f)
         }
     }
+
+    @Test
+    fun `A fast-forward and a rewind step the clock a frame at a time to their target, then end`() {
+        update()
+        container.maxFastForwardTime = 10f
+
+        var ended = 0
+        container.fastForward(2f) { ended++ }
+        child.times.clear()
+        update()
+
+        assertEquals(1, ended)
+        assertEquals(2f, child.times.last(), 1e-4f)
+        assertTrue(!container.isFastForwarding)
+
+        val elapsed = mutableListOf<Float>()
+        container.onFrame = { elapsed += it.elapsedFrameTime }
+        container.rewind(0.5f) { ended++ }
+        assertTrue(container.isRewinding)
+        child.times.clear()
+        update()
+
+        assertEquals(2, ended)
+        assertTrue(!container.isRewinding)
+        assertEquals(0.5f, child.times.last(), 1e-4f)
+        assertTrue("rewound in several frames: ${child.times}", child.times.size > 10)
+
+        for (i in 1 until child.times.size) {
+            assertTrue(child.times[i] < child.times[i - 1])
+            assertTrue(child.times[i - 1] - child.times[i] <= 1 / 60f + 1e-4f)
+        }
+        assertTrue("the frames go backwards: $elapsed", elapsed.all { it < 0f })
+    }
 }
