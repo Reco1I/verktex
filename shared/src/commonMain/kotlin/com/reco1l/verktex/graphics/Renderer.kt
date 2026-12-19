@@ -777,15 +777,7 @@ abstract class Renderer {
 
     // A vertex of VertexLayout.UI, with the box parameters of its quad.
     private fun Buffer.addUIVertex(x: Float, y: Float, u: Float, v: Float, color: Int, box: FloatArray) {
-        requireCapacity(UI_VERTEX_STRIDE)
-        putFloat(x)
-        putFloat(y)
-        putFloat(u)
-        putFloat(v)
-        putPackedBytes(color)
-        for (i in 0 until UI_BOX_FLOATS) {
-            putFloat(box[i])
-        }
+        putVertex(x, y, u, v, color, box, UI_BOX_FLOATS)
     }
 
     // The box parameters shared by the vertices of a UI quad, see setUIBox.

@@ -127,6 +127,35 @@ abstract class Buffer : GPUResource() {
     }
 
     /**
+     * Puts a vertex of the default layout's attributes followed by the first [extraCount] floats of [extra], e.g. the
+     * box parameters of [VertexLayout.UI], checking the capacity once.
+     */
+    fun putVertex(x: Float, y: Float, u: Float, v: Float, packedRGBA: Int, extra: FloatArray, extraCount: Int) {
+        if (pendingByteCount != 0 || _wordCount + 5 + extraCount > _words.size) {
+            requireCapacity(VERTEX_STRIDE + extraCount * 4)
+        }
+
+        // Bytes pending to make up a word would be interleaved, written one value at a time as before.
+        if (pendingByteCount != 0) {
+            putFloat(x); putFloat(y); putFloat(u); putFloat(v); putPackedBytes(packedRGBA)
+            for (i in 0 until extraCount) putFloat(extra[i])
+            return
+        }
+
+        val words = _words
+        var i = _wordCount
+        words[i++] = x.toRawBits()
+        words[i++] = y.toRawBits()
+        words[i++] = u.toRawBits()
+        words[i++] = v.toRawBits()
+        words[i++] = packedRGBA
+        for (j in 0 until extraCount) {
+            words[i++] = extra[j].toRawBits()
+        }
+        _wordCount = i
+    }
+
+    /**
      * Uploads the [wordCount] words written to the GPU, for the draw being executed. See the
      * lifetime above for how long the uploaded data must stay valid.
      */
