@@ -49,7 +49,9 @@ class ES2CommandExecutor : ESCommandExecutor() {
     }
 
     private fun bindQuadIndices() {
-        if (quadIndexBuffer == 0 || !GLES20.glIsBuffer(quadIndexBuffer)) {
+        // The buffer lives as long as the context: a new context comes with a new renderer and executor. Asking GL
+        // whether it still exists (glIsBuffer) would wait for the driver's thread on every draw.
+        if (quadIndexBuffer == 0) {
             GLES20.glGenBuffers(1, bufferId, 0)
             quadIndexBuffer = bufferId[0]
 
@@ -124,7 +126,8 @@ class ES2CommandExecutor : ESCommandExecutor() {
         expandedUpload.put(words, 0, position)
         expandedUpload.flip()
 
-        if (expandedBuffer == 0 || !GLES20.glIsBuffer(expandedBuffer)) {
+        // As the quad indices, it lives as long as the context.
+        if (expandedBuffer == 0) {
             GLES20.glGenBuffers(1, bufferId, 0)
             expandedBuffer = bufferId[0]
         }
