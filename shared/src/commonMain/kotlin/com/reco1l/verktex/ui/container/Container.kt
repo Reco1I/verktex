@@ -90,6 +90,13 @@ open class Container : Component(), MutableIterable<Component> {
     }
 
     /**
+     * Whether the measured size of this container depends on the position of its children on an axis, so that
+     * moving one measures it again: only while it wraps its content on that axis, as [onMeasure] does.
+     */
+    internal open fun measuresChildPositions(horizontal: Boolean) =
+        (if (horizontal) width else height) is Dimension.ContentSizeFraction
+
+    /**
      * Whether [child] fills the width while this container wraps its own. Such a child would take
      * all the available space, so it is measured by its content first (see [withoutFillLimits]) and
      * stretched to the container afterwards (see [stretchFillingChildren]).
@@ -106,10 +113,20 @@ open class Container : Component(), MutableIterable<Component> {
     /**
      * Removes the limits of the axes [child] fills while this container wraps them.
      */
-    protected fun LayoutConstraints.withoutFillLimits(child: Component) = copy(
-        maxWidth = if (fillsWrappedWidth(child)) Float.POSITIVE_INFINITY else maxWidth,
-        maxHeight = if (fillsWrappedHeight(child)) Float.POSITIVE_INFINITY else maxHeight
-    )
+    protected fun LayoutConstraints.withoutFillLimits(child: Component): LayoutConstraints {
+        val fillsWidth = fillsWrappedWidth(child)
+        val fillsHeight = fillsWrappedHeight(child)
+
+        // Most children fill nothing wrapped, measured with the same constraints without a copy.
+        if (!fillsWidth && !fillsHeight) {
+            return this
+        }
+
+        return copy(
+            maxWidth = if (fillsWidth) Float.POSITIVE_INFINITY else maxWidth,
+            maxHeight = if (fillsHeight) Float.POSITIVE_INFINITY else maxHeight
+        )
+    }
 
     /**
      * Measures again the children filling a wrapped axis, now limited to the content area of the
