@@ -367,7 +367,20 @@ abstract class Renderer {
      * innermost scissor, or the window when nothing is clipped.
      */
     val clipBounds: Vec4
-        get() = scissorStack.lastOrNull() ?: Vec4(0f, 0f, window.windowWidth.toFloat(), window.windowHeight.toFloat())
+        get() = scissorStack.lastOrNull() ?: windowBounds()
+
+    // The window's bounds, read by every container drawn outside a scissor: made again only when its size changes.
+    private var windowBounds = Vec4.Zero
+
+    private fun windowBounds(): Vec4 {
+        val width = window.windowWidth.toFloat()
+        val height = window.windowHeight.toFloat()
+        val bounds = windowBounds
+        if (bounds.z != width || bounds.w != height) {
+            return Vec4(0f, 0f, width, height).also { windowBounds = it }
+        }
+        return bounds
+    }
 
     /**
      * Pushes a shader onto the shader stack. It replaces the shader of subsequent drawing operations,
