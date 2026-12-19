@@ -63,10 +63,8 @@ interface AudioPlayback {
     //region Controls
 
     /**
-     * Plays this playback.
-     */
-    /**
-     * Starts or continues the playback.
+     * Starts or continues the playback, from its position: where it was paused or seeked to, also before it was
+     * ever played.
      *
      * @param restart Whether to start from the beginning even if it's currently playing or paused.
      */
