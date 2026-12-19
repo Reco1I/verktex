@@ -4,6 +4,7 @@ import com.reco1l.verktex.ui.StateHighlight
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.data.Anchor
 import com.reco1l.verktex.data.Background
+import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.data.CornerRadius
 import com.reco1l.verktex.data.dip
 import com.reco1l.verktex.data.fill
@@ -31,7 +32,25 @@ inline fun Container.seekBar(builder: SeekBar.() -> Unit): SeekBar {
 }
 
 /**
+ * A mark on a [SeekBar]'s track: a point when [end] is [start], otherwise the range between them, in the bar's values.
+ *
+ * @param start Where the mark starts.
+ * @param end Where the mark ends, [start] for a point.
+ * @param color The mark's color, the theme's accent when null.
+ * @param alpha The mark's opacity.
+ */
+data class SeekBarMark(
+    val start: Float,
+    val end: Float = start,
+    val color: Color3? = null,
+    val alpha: Float = 0.6f
+)
+
+/**
  * A horizontal slider to pick a value between [min] and [max] by dragging its thumb.
+ *
+ * Behind the progress it can show a [secondaryValue], as a video player shows what's buffered or where a seek is
+ * going, and [marks] on the track, points or ranges, as a player marks the chapters.
  */
 open class SeekBar(initialValue: Float = 0f) : Control<Float>(initialValue) {
 
@@ -85,6 +104,35 @@ open class SeekBar(initialValue: Float = 0f) : Control<Float>(initialValue) {
      */
     var onStopDragging: () -> Unit = {}
 
+
+    /**
+     * A second progress, drawn under the value's from the same start, NaN to hide it: what's buffered, or a seek's
+     * target while the value catches up with it.
+     */
+    var secondaryValue = Float.NaN
+
+    /**
+     * The marks on the track, drawn over the progress and under the thumb.
+     */
+    var marks: List<SeekBarMark> = emptyList()
+        set(value) {
+            if (field == value) return
+            field = value
+            rebuildMarks()
+        }
+
+
+    private val secondaryBar = Box().apply {
+        height = fill()
+        anchor = Anchor.CenterLeft
+        origin = Anchor.CenterLeft
+        isVisible = false
+    }
+
+    private val marksLayer = Container().apply {
+        width = fill()
+        height = fill()
+    }
 
     private val progressBar = Box().apply {
         height = fill()
@@ -151,11 +199,17 @@ open class SeekBar(initialValue: Float = 0f) : Control<Float>(initialValue) {
         progressBar.radius = themed { CornerRadius(radius.lg) }
         progressBar.color = themed { palette.controlActiveBackground }
 
+        secondaryBar.radius = themed { CornerRadius(radius.lg) }
+        secondaryBar.color = themed { palette.controlActiveBackground }
+        secondaryBar.alpha = 0.4f
+
         thumb.width = 16f.dip
         thumb.radius = themed { CornerRadius(radius.lg) }
         thumb.color = themed { palette.accent }
 
+        +secondaryBar
         +progressBar
+        +marksLayer
         +thumb
     }
 
@@ -197,7 +251,56 @@ open class SeekBar(initialValue: Float = 0f) : Control<Float>(initialValue) {
         progressBar.x = minOf(zeroX, thumbX).px
         progressBar.width = abs(thumbX - zeroX).px
 
+        updateSecondaryBar(width, zeroX)
+        updateMarks(width)
+
         super.onUpdate(clock)
+    }
+
+    private fun progressX(value: Float, width: Float) =
+        if (max > min) width * ((value.coerceIn(min, max) - min) / (max - min)) else 0f
+
+    private fun updateSecondaryBar(width: Float, zeroX: Float) {
+        val secondary = secondaryValue
+        secondaryBar.isVisible = !secondary.isNaN()
+
+        if (secondary.isNaN()) {
+            return
+        }
+
+        val secondaryX = progressX(secondary, width)
+        secondaryBar.x = minOf(zeroX, secondaryX).px
+        secondaryBar.width = abs(secondaryX - zeroX).px
+    }
+
+    private fun rebuildMarks() {
+        marksLayer.clearChildren()
+
+        for (mark in marks) {
+            marksLayer += Box().apply {
+                height = fill()
+                anchor = Anchor.CenterLeft
+                origin = Anchor.CenterLeft
+                radius = themed { CornerRadius(radius.lg) }
+                color = mark.color ?: themed { palette.accent }
+                alpha = mark.alpha
+            }
+        }
+    }
+
+    private fun updateMarks(width: Float) {
+        val marks = marks
+        for (i in 0 until minOf(marks.size, marksLayer.childCount)) {
+            val mark = marks[i]
+            val box = marksLayer[i]
+            val startX = progressX(minOf(mark.start, mark.end), width)
+            val endX = progressX(maxOf(mark.start, mark.end), width)
+
+            // A point is a thin line, a range at least as wide.
+            val markWidth = maxOf(endX - startX, MARK_POINT_WIDTH.dip.toPixels())
+            box.x = (startX - if (mark.start == mark.end) markWidth / 2f else 0f).px
+            box.width = markWidth.px
+        }
     }
 
     //endregion
@@ -256,4 +359,9 @@ open class SeekBar(initialValue: Float = 0f) : Control<Float>(initialValue) {
 
     //endregion
 
+
+    private companion object {
+        // How wide a mark of a single point is, in dip.
+        const val MARK_POINT_WIDTH = 2f
+    }
 }
