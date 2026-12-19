@@ -21,7 +21,9 @@ import com.reco1l.verktex.ui.control.ColorPicker
 import com.reco1l.verktex.ui.control.colorPicker
 import com.reco1l.verktex.ui.control.Dropdown
 import com.reco1l.verktex.ui.control.IntegerTextInput
+import com.reco1l.verktex.data.Colors
 import com.reco1l.verktex.ui.control.SeekBar
+import com.reco1l.verktex.ui.control.SeekBarMark
 import com.reco1l.verktex.ui.control.Select
 import com.reco1l.verktex.ui.control.TabSelector
 import com.reco1l.verktex.ui.control.TextInput
@@ -114,6 +116,21 @@ private fun UITestStage.sliders() {
                 max = 10f
                 step = 1f
                 onValueChange = { log("Stepped slider: $it") }
+            }
+        }
+
+        section("A secondary progress and marks, as a player's") {
+            seekBar {
+                width = 300f.dip
+                max = 100f
+                value = 30f
+                secondaryValue = 65f
+                marks = listOf(
+                    SeekBarMark(10f),
+                    SeekBarMark(45f, 55f),
+                    SeekBarMark(80f, color = Colors.Red500, alpha = 1f)
+                )
+                onValueChange = { log("Seek bar: $it") }
             }
         }
     }
