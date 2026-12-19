@@ -174,6 +174,7 @@ abstract class Component {
         set(value) {
             if (field == value) return
             field = value
+            invalidateLayout()
         }
 
     /**
@@ -185,6 +186,7 @@ abstract class Component {
         set(value) {
             if (field == value) return
             field = value
+            invalidateLayout()
         }
 
     /**
@@ -653,6 +655,31 @@ abstract class Component {
         parent?.invalidateMeasure()
     }
 
+    // Whether the component must be laid out again even if its parent gives it the same bounds, see layout.
+    private var layoutInvalid = true
+
+    // Whether a descendant must be laid out again, so a component given the same bounds still lays out its children.
+    internal var descendantLayoutInvalid = false
+
+    // The bounds the parent gave in the last layout pass.
+    private var lastAssignedBounds: Vec4? = null
+
+    /**
+     * Marks this component's layout as invalid: it's laid out again in the next pass even if its parent gives it
+     * the same bounds and its measure didn't change, e.g. after a change of what places its children (a scroll).
+     * Its measure being invalidated or changing invalidates it too.
+     */
+    fun invalidateLayout() {
+        layoutInvalid = true
+
+        // Up to the root whatever was flagged already, a component may have been moved since.
+        var ancestor = parent
+        while (ancestor != null) {
+            ancestor.descendantLayoutInvalid = true
+            ancestor = ancestor.parent
+        }
+    }
+
     /**
      * Marks this component's transformations as invalid.
      */
@@ -758,6 +785,9 @@ abstract class Component {
         measureInvalid = false
         lastMeasureConstraints = parentConstraints
 
+        // Measured again, its bounds and the places of its children may change.
+        invalidateLayout()
+
         val ownConstraints = parentConstraints.resolve(width, height).limit(
             minWidth,
             maxWidth,
@@ -794,6 +824,22 @@ abstract class Component {
      * the actual layout of the component. The bounds are expected to be in the parent's coordinate system.
      */
     open fun layout(assignedBounds: Vec4) {
+        // Nothing it's placed from changed: it keeps its bounds, only what asked below is laid out again. Paddings
+        // with a behaviour are placed from more than the assigned bounds (the parent's padding, the safe area).
+        if (!layoutInvalid && paddingLayout === PaddingLayout.Plain && assignedBounds == lastAssignedBounds) {
+            if (descendantLayoutInvalid) {
+                descendantLayoutInvalid = false
+                onLayout(bounds)
+                background.layout(this)
+            }
+            return
+        }
+
+        // Reset before laying out, invalidations made meanwhile must trigger another pass.
+        layoutInvalid = false
+        descendantLayoutInvalid = false
+        lastAssignedBounds = assignedBounds
+
         val oldBounds = bounds
         val placement = paddingLayout.place(this, assignedBounds, placeInArea)
 

@@ -100,6 +100,7 @@ open class ConstraintContainer : Container() {
         }
 
         constraints[child] = target
+        invalidateMeasure()
     }
 
     /**
@@ -107,6 +108,7 @@ open class ConstraintContainer : Container() {
      */
     fun removeConstraint(child: Component?) {
         constraints.remove(child ?: return)
+        invalidateMeasure()
     }
 
 
