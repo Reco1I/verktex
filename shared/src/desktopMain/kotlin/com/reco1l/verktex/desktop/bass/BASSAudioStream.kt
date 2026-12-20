@@ -219,8 +219,19 @@ class BASSAudioStream(
         return spectrum
     }
 
+    private val levels = FloatArray(2)
+
+    override fun readLevel(): Float? {
+        if (!isPlaying) return null
+
+        // The peaks of both channels over the last 20 ms, as osu!framework's amplitudes.
+        if (!BASS.BASS_ChannelGetLevelEx(id, levels, LEVEL_LENGTH, BASS.BASS_LEVEL_STEREO)) return null
+        return maxOf(levels[0], levels[1]).coerceIn(0f, 1f)
+    }
+
 
     private companion object {
         const val FFT_SIZE = 1024
+        const val LEVEL_LENGTH = 0.02f
     }
 }

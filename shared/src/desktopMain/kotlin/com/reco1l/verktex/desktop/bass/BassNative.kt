@@ -58,6 +58,7 @@ object BassNative {
     const val BASS_ATTRIB_BUFFER = 13
 
     const val BASS_DATA_FFT1024 = 0x80000002.toInt()
+    const val BASS_LEVEL_STEREO = 2
 
     const val BASS_POS_BYTE = 0
     const val BASS_POS_DECODE = 0x10000000
@@ -108,6 +109,7 @@ object BassNative {
     @JvmStatic external fun BASS_ChannelFree(handle: Int): Boolean
     @JvmStatic external fun BASS_ChannelSetSync(handle: Int, type: Int, param: Long, proc: SyncProc, user: Pointer?): Int
     @JvmStatic external fun BASS_ChannelGetData(handle: Int, buffer: ByteBuffer, length: Int): Int
+    @JvmStatic external fun BASS_ChannelGetLevelEx(handle: Int, levels: FloatArray, length: Float, flags: Int): Boolean
     @JvmStatic external fun BASS_ChannelSetFX(handle: Int, type: Int, priority: Int): Int
     @JvmStatic external fun BASS_ChannelRemoveFX(handle: Int, fx: Int): Boolean
     @JvmStatic external fun BASS_FXSetParameters(handle: Int, params: Structure): Boolean

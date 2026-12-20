@@ -1,5 +1,7 @@
 package com.reco1l.verktex.audio
 
+import kotlin.math.sqrt
+
 /**
  * Represents an audio resource that can be played.
  *
@@ -62,6 +64,23 @@ abstract class AudioStream : AudioResource, AudioPlayback {
      * Reads the current frequency spectrum, or null if the stream isn't playing.
      */
     abstract fun readFFT(): FloatArray?
+
+    /**
+     * Reads how loud the stream is now, from 0 to 1: the peak of the louder channel over the last moment, before
+     * its volume is applied. Null if the stream isn't playing.
+     *
+     * Backends that can't measure it estimate it from [readFFT]: the spectrum's energy, which is the signal's.
+     */
+    open fun readLevel(): Float? {
+        val spectrum = readFFT() ?: return null
+
+        var energy = 0f
+        for (magnitude in spectrum) {
+            energy += magnitude * magnitude
+        }
+        // A peak is the RMS of a sine times sqrt(2).
+        return (sqrt(energy * 2f)).coerceIn(0f, 1f)
+    }
 
     /**
      * The cutoff of a low-pass filter on the stream in Hz, which muffles it as it goes down. At or
