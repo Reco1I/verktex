@@ -63,11 +63,12 @@ sealed class Dimension {
         }
 
         /**
-         * Represents a fixed dimension in density-independent pixels (dp).
+         * Represents a fixed dimension in density-independent pixels (dp), which follow the display's density, the
+         * resolution scale and the [Verktex.uiScale].
          */
         data class DensityIndependentPixels(override val value: Float) : Fixed() {
             override fun toPixels(): Float {
-                return value * Platform.currentDisplay.density * Platform.resolutionScale
+                return value * Platform.currentDisplay.density * Platform.resolutionScale * Verktex.uiScale
             }
         }
 

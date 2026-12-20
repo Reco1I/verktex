@@ -361,8 +361,7 @@ open class Text : Canvas() {
             return
         }
 
-        // Glyphs follow the user's font scale, so the cell does too.
-        val size = fontSize.toPixels() * Verktex.fontScale
+        val size = fontSize.toPixels()
         val advance = icon.getGlyph(fontSize, fontWeight, fontStyle).advance
         val margin = ((size * FIXED_ICON_WIDTH - advance) / 2f).coerceAtLeast(0f)
 

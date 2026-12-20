@@ -236,7 +236,7 @@ object Verktex {
 
     /**
      * Increased whenever the themed values of the components could resolve differently: the [theme],
-     * the [fontScale] or the density changed. Components apply their theme again on their next update
+     * the [uiScale] or the density changed. Components apply their theme again on their next update
      * when it differs from the version they applied it with, see [ThemeScope].
      */
     @Volatile
@@ -255,9 +255,12 @@ object Verktex {
         }
 
     /**
-     * The current font scale factor. Changing this will scale all UI elements accordingly.
+     * The scale of the user interface: what a density independent pixel is worth is multiplied by it, so every size
+     * given in them (and the text sized in them) grows or shrinks, and the components are measured again. What's laid
+     * out in a fixed space, such as a [ScalingContainer][com.reco1l.verktex.ui.container.ScalingContainer]'s content,
+     * isn't affected.
      */
-    var fontScale = 1f
+    var uiScale = 1f
         set(value) {
             if (field != value) {
                 field = value

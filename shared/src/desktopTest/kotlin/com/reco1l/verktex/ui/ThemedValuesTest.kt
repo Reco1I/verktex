@@ -92,8 +92,8 @@ class ThemedValuesTest {
     }
 
     @Test
-    fun detachedComponentsFollowTheFontScaleOnceUpdated() {
-        val previousScale = Verktex.fontScale
+    fun detachedComponentsFollowTheUIScaleOnceUpdated() {
+        val previousScale = Verktex.uiScale
         try {
             val parent = Container()
             val box = Box()
@@ -102,7 +102,7 @@ class ThemedValuesTest {
             assertEquals(1, applied)
 
             // The theme stays the same, only what its sizes depend on changes.
-            Verktex.fontScale = previousScale * 2f
+            Verktex.uiScale = previousScale * 2f
             parent += box
             assertEquals(1, applied)
 
@@ -112,7 +112,23 @@ class ThemedValuesTest {
             parent.updateOnce()
             assertEquals(2, applied)
         } finally {
-            Verktex.fontScale = previousScale
+            Verktex.uiScale = previousScale
+        }
+    }
+
+    @Test
+    fun changingTheUIScaleInvalidatesTheTheme() {
+        val previousScale = Verktex.uiScale
+        try {
+            val version = Verktex.themeVersion
+
+            Verktex.uiScale = previousScale
+            assertEquals(version, Verktex.themeVersion)
+
+            Verktex.uiScale = previousScale * 2f
+            assertNotEquals(version, Verktex.themeVersion)
+        } finally {
+            Verktex.uiScale = previousScale
         }
     }
 
