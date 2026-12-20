@@ -899,10 +899,16 @@ abstract class Renderer {
 
         // A soft box (a shadow or a glow) is its shape inside the quad by the inset, faded over the
         // softness on both sides of the shape's edge, see ui.frag. Its border width isn't a border: a
-        // negative one cuts the shape out of the soft edge, leaving nothing inside.
+        // negative one cuts the shape out of the soft edge, leaving nothing inside from the shape's
+        // antialiased edge on, so only a shadow's inside fades over the softness.
         val isSoft = mode == UI_MODE_SOFT_BOX
+        val isCutOut = isSoft && box[2] < 0f
         val inset = if (isSoft) box[9] else 0f
-        val edgeWidth = if (isSoft) box[8] else max(box[2], 0f)
+        val edgeWidth = when {
+            isCutOut -> 0f
+            isSoft -> box[8]
+            else -> max(box[2], 0f)
+        }
         val shapeWidth = width - 2f * inset
         val shapeHeight = height - 2f * inset
         if (shapeWidth <= 0f || shapeHeight <= 0f) {
@@ -917,6 +923,9 @@ abstract class Renderer {
         val radiusBottomRight = min(box[6] * SQUIRCLE_EXTENT, maxRadius)
         val radiusBottomLeft = min(box[7] * SQUIRCLE_EXTENT, maxRadius)
 
+        // Every side has a band as thick as the border (or the soft edge) and the antialiasing, where the shader
+        // draws the edge, and each corner the square its curve reaches over, where it draws the curve.
+        val band = inset + edgeWidth + margin
         val top = inset + max(max(radiusTopLeft, radiusTopRight), edgeWidth) + margin
         val bottom = inset + max(max(radiusBottomLeft, radiusBottomRight), edgeWidth) + margin
         val left = inset + max(max(radiusTopLeft, radiusBottomLeft), edgeWidth) + margin
@@ -924,27 +933,52 @@ abstract class Renderer {
 
         // Without alpha, or cut out of a glow, the inside adds nothing: skipping it is worth any
         // number of quads. A filled inside is only worth them when it's most of the box.
-        val isInsideDrawn = color ushr 24 != 0 && !(isSoft && box[2] < 0f)
+        val isInsideDrawn = color ushr 24 != 0 && !isCutOut
 
         val innerWidth = width - left - right
         val innerHeight = height - top - bottom
-        if (innerWidth <= 0f || innerHeight <= 0f || isInsideDrawn && innerWidth * innerHeight < width * height * MIN_SLICED_UI_BOX_INSIDE) {
+        if (innerWidth <= 0f || innerHeight <= 0f) {
             return false
         }
 
-        // The edges: the top and bottom rows across the box, then the left and right columns
-        // between them.
-        addUIBoxPart(buffer, transform, x, y, width, height, 0f, 0f, width, top, color)
-        addUIBoxPart(buffer, transform, x, y, width, height, 0f, height - bottom, width, height, color)
-        addUIBoxPart(buffer, transform, x, y, width, height, 0f, top, left, height - bottom, color)
-        addUIBoxPart(buffer, transform, x, y, width, height, width - right, top, width, height - bottom, color)
+        // The inside: a column between the corners from band to band, and one at each side between the corners.
+        val insideArea = innerWidth * (height - 2f * band) + (left - band + right - band) * innerHeight
+        if (isInsideDrawn && insideArea < width * height * MIN_SLICED_UI_BOX_INSIDE) {
+            return false
+        }
+
+        // The bands: the top and bottom ones across the box, then the left and right ones between them.
+        addUIBoxPart(buffer, transform, x, y, width, height, 0f, 0f, width, band, color)
+        addUIBoxPart(buffer, transform, x, y, width, height, 0f, height - band, width, height, color)
+        addUIBoxPart(buffer, transform, x, y, width, height, 0f, band, band, height - band, color)
+        addUIBoxPart(buffer, transform, x, y, width, height, width - band, band, width, height - band, color)
+
+        // The rest of the corners' squares, inside the bands.
+        addUIBoxPartIfAny(buffer, transform, x, y, width, height, band, band, left, top, color)
+        addUIBoxPartIfAny(buffer, transform, x, y, width, height, width - right, band, width - band, top, color)
+        addUIBoxPartIfAny(buffer, transform, x, y, width, height, width - right, height - bottom, width - band, height - band, color)
+        addUIBoxPartIfAny(buffer, transform, x, y, width, height, band, height - bottom, left, height - band, color)
 
         if (isInsideDrawn) {
             box[3] = UI_MODE_FILL.toFloat()
-            addUIBoxPart(buffer, transform, x, y, width, height, left, top, width - right, height - bottom, color)
+            addUIBoxPart(buffer, transform, x, y, width, height, left, band, width - right, height - band, color)
+            addUIBoxPartIfAny(buffer, transform, x, y, width, height, band, top, left, height - bottom, color)
+            addUIBoxPartIfAny(buffer, transform, x, y, width, height, width - right, top, width - band, height - bottom, color)
             box[3] = boxFlags
         }
         return true
+    }
+
+    // A part of a box as addUIBoxPart, unless it's empty, as the corners' squares are without a radius.
+    private fun addUIBoxPartIfAny(
+        buffer: Buffer, transform: Mat2,
+        x: Float, y: Float, width: Float, height: Float,
+        left: Float, top: Float, right: Float, bottom: Float,
+        color: Int
+    ) {
+        if (right > left && bottom > top) {
+            addUIBoxPart(buffer, transform, x, y, width, height, left, top, right, bottom, color)
+        }
     }
 
     // The part of a box from (left, top) to (right, bottom) in the box's space, with the texture

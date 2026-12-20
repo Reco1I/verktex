@@ -28,9 +28,10 @@ float roundedBoxSDF(vec2 p, vec2 halfSize, vec4 radii) {
     vec2 m = max(q, 0.0);
     float inside = min(max(q.x, q.y), 0.0);
 
-    // Most of a box is outside its corners' squares, where the curve doesn't matter.
-    if (m.x <= 0.0 && m.y <= 0.0) {
-        return inside - e;
+    // Most of a box, and of what's around it, is outside its corners' squares, where the curve doesn't matter: the
+    // distance is to the nearest side (the superellipse's below, with one of m zero).
+    if (m.x <= 0.0 || m.y <= 0.0) {
+        return max(q.x, q.y) - e;
     }
 
     // A circle of radius r passes 1 - 1/sqrt(2) of r in from the corner on the diagonal, and the
