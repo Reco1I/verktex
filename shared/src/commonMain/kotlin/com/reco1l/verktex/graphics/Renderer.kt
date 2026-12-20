@@ -879,7 +879,8 @@ abstract class Renderer {
     private fun addSlicedUIBox(buffer: Buffer, transform: Mat2, x: Float, y: Float, width: Float, height: Float, color: Int): Boolean {
         val box = uiBox
         val boxFlags = box[3]
-        if ((boxFlags.toInt() and 3) != UI_MODE_BOX) {
+        val mode = boxFlags.toInt() and 3
+        if (mode != UI_MODE_BOX && mode != UI_MODE_SOFT_BOX) {
             return false
         }
 
@@ -896,23 +897,38 @@ abstract class Renderer {
         }
         val margin = 2f / scale
 
+        // A soft box (a shadow or a glow) is its shape inside the quad by the inset, faded over the
+        // softness on both sides of the shape's edge, see ui.frag. Its border width isn't a border: a
+        // negative one cuts the shape out of the soft edge, leaving nothing inside.
+        val isSoft = mode == UI_MODE_SOFT_BOX
+        val inset = if (isSoft) box[9] else 0f
+        val edgeWidth = if (isSoft) box[8] else max(box[2], 0f)
+        val shapeWidth = width - 2f * inset
+        val shapeHeight = height - 2f * inset
+        if (shapeWidth <= 0f || shapeHeight <= 0f) {
+            return false
+        }
+
         // How far each corner's curve reaches along the sides, as the shader computes it: further
-        // than the radius, the corners being squircles (lib/sdf.glsl), but at most half the box.
-        val maxRadius = min(width, height) / 2f
+        // than the radius, the corners being squircles (lib/sdf.glsl), but at most half the shape.
+        val maxRadius = min(shapeWidth, shapeHeight) / 2f
         val radiusTopLeft = min(box[4] * SQUIRCLE_EXTENT, maxRadius)
         val radiusTopRight = min(box[5] * SQUIRCLE_EXTENT, maxRadius)
         val radiusBottomRight = min(box[6] * SQUIRCLE_EXTENT, maxRadius)
         val radiusBottomLeft = min(box[7] * SQUIRCLE_EXTENT, maxRadius)
-        val borderWidth = max(box[2], 0f)
 
-        val top = max(max(radiusTopLeft, radiusTopRight), borderWidth) + margin
-        val bottom = max(max(radiusBottomLeft, radiusBottomRight), borderWidth) + margin
-        val left = max(max(radiusTopLeft, radiusBottomLeft), borderWidth) + margin
-        val right = max(max(radiusTopRight, radiusBottomRight), borderWidth) + margin
+        val top = inset + max(max(radiusTopLeft, radiusTopRight), edgeWidth) + margin
+        val bottom = inset + max(max(radiusBottomLeft, radiusBottomRight), edgeWidth) + margin
+        val left = inset + max(max(radiusTopLeft, radiusBottomLeft), edgeWidth) + margin
+        val right = inset + max(max(radiusTopRight, radiusBottomRight), edgeWidth) + margin
+
+        // Without alpha, or cut out of a glow, the inside adds nothing: skipping it is worth any
+        // number of quads. A filled inside is only worth them when it's most of the box.
+        val isInsideDrawn = color ushr 24 != 0 && !(isSoft && box[2] < 0f)
 
         val innerWidth = width - left - right
         val innerHeight = height - top - bottom
-        if (innerWidth <= 0f || innerHeight <= 0f || innerWidth * innerHeight < width * height * MIN_SLICED_UI_BOX_INSIDE) {
+        if (innerWidth <= 0f || innerHeight <= 0f || isInsideDrawn && innerWidth * innerHeight < width * height * MIN_SLICED_UI_BOX_INSIDE) {
             return false
         }
 
@@ -923,8 +939,7 @@ abstract class Renderer {
         addUIBoxPart(buffer, transform, x, y, width, height, 0f, top, left, height - bottom, color)
         addUIBoxPart(buffer, transform, x, y, width, height, width - right, top, width, height - bottom, color)
 
-        // Without alpha the inside adds nothing.
-        if (color ushr 24 != 0) {
+        if (isInsideDrawn) {
             box[3] = UI_MODE_FILL.toFloat()
             addUIBoxPart(buffer, transform, x, y, width, height, left, top, width - right, height - bottom, color)
             box[3] = boxFlags

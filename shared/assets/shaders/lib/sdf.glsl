@@ -23,17 +23,19 @@ float roundedBoxSDF(vec2 p, vec2 halfSize, vec4 radii) {
     }
 
     float e = min(r * SQUIRCLE_EXTENT, min(halfSize.x, halfSize.y));
-    // A circle of radius r passes 1 - 1/sqrt(2) of r in from the corner on the diagonal, and the
-    // superellipse 1 - 2^(-1/n) of e.
-    float n = max(-0.693147 / log(1.0 - 0.292893 * r / e), 2.0);
 
     vec2 q = abs(p) - halfSize + e;
     vec2 m = max(q, 0.0);
     float inside = min(max(q.x, q.y), 0.0);
 
+    // Most of a box is outside its corners' squares, where the curve doesn't matter.
     if (m.x <= 0.0 && m.y <= 0.0) {
         return inside - e;
     }
+
+    // A circle of radius r passes 1 - 1/sqrt(2) of r in from the corner on the diagonal, and the
+    // superellipse 1 - 2^(-1/n) of e.
+    float n = max(-0.693147 / log(1.0 - 0.292893 * r / e), 2.0);
 
     // The superellipse's norm, normalized so that pow doesn't overflow, and its gradient, which
     // turns it into about a distance, so that the edge is antialiased over a pixel everywhere.

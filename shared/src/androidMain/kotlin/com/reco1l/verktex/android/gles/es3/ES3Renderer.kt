@@ -1,5 +1,6 @@
 package com.reco1l.verktex.android.gles.es3
 
+import android.opengl.GLES30
 import com.reco1l.verktex.PerformanceStats
 import com.reco1l.verktex.Verktex
 import com.reco1l.verktex.android.gles.ESContext
@@ -31,7 +32,16 @@ class ES3Renderer(
     }
 
     override fun onFrameExecuted() {
+        // Depth (used by 3D) isn't needed past the frame: a tiler would otherwise write it back to memory.
+        GLES30.glInvalidateFramebuffer(GLES30.GL_FRAMEBUFFER, DISCARDED_ATTACHMENTS.size, DISCARDED_ATTACHMENTS, 0)
+
         gpuTimer.end()
         PerformanceStats.gpuTime = gpuTimer.gpuTime
+    }
+
+
+    private companion object {
+        // The attachments of the window's framebuffer, not GL_DEPTH_ATTACHMENT, which names those of others.
+        val DISCARDED_ATTACHMENTS = intArrayOf(GLES30.GL_DEPTH, GLES30.GL_STENCIL)
     }
 }

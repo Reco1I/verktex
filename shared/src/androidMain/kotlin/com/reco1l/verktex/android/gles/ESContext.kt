@@ -111,8 +111,10 @@ class ESContext(
             EGL14.EGL_GREEN_SIZE, 8,
             EGL14.EGL_BLUE_SIZE, 8,
             EGL14.EGL_ALPHA_SIZE, 8,
+            // No stencil: nothing draws with it, and a tiler would keep it for every pixel. EGL prefers the
+            // configurations with the smallest stencil and depth that satisfy these.
             EGL14.EGL_DEPTH_SIZE, 16,
-            EGL14.EGL_STENCIL_SIZE, 8,
+            EGL14.EGL_STENCIL_SIZE, 0,
             EGL14.EGL_NONE
         )
 
