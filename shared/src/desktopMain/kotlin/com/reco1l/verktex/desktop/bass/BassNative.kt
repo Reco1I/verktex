@@ -151,6 +151,7 @@ object BassFxNative {
     const val BASS_ATTRIB_TEMPO = 0x10000
     const val BASS_ATTRIB_TEMPO_FREQ = 0x10002
 
+    const val BASS_FX_FREESOURCE = 0x10000
     const val BASS_FX_BFX_BQF = 0x10013
     const val BASS_BFX_BQF_LOWPASS = 0
     const val BASS_BFX_BQF_HIGHPASS = 1

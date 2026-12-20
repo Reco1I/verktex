@@ -35,7 +35,9 @@ class BASSAudioStreamSource(
             BASS.BASS_StreamCreateFile(true, data, 0, data.size(), flags)
         }
 
-        val channelId = BassFxNative.BASS_FX_TempoCreate(decodingChannel, BASS.BASS_STREAM_AUTOFREE)
+        // Freed by the stream's dispose() alone, with its decoding channel: one that frees itself once it ends (as
+        // BASS_STREAM_AUTOFREE does) can't be started over from there, a song's preview playing again.
+        val channelId = BassFxNative.BASS_FX_TempoCreate(decodingChannel, BassFxNative.BASS_FX_FREESOURCE)
 
         if (channelId == 0) {
             throw IllegalStateException("Failed to create a stream from $filePath, error code: ${BASS.BASS_ErrorGetCode()}")
