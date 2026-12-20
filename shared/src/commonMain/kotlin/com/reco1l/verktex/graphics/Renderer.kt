@@ -1724,6 +1724,10 @@ abstract class Renderer {
 
     /**
      * Draws a texture like [drawTexture] tinted by an opaque [color], without rounded corners.
+     *
+     * An [overlay] is mixed over the texture by its alpha, where the texture is: over an opaque texture it
+     * looks as a box of that color drawn over it would, without filling the pixels a second time, e.g. a dim
+     * over a fullscreen background. Over a translucent one it only covers the texture.
      */
     fun drawTexture(
         texture: Texture,
@@ -1734,15 +1738,34 @@ abstract class Renderer {
         height: Float,
         color: Color3,
         uv: Vec4 = Vec4(region.u0, region.v0, region.u1, region.v1),
+        overlay: Color4 = Color4.Transparent,
     ) = drawTexturePacked(
         texture, region, x, y, width, height, transformColorPacked(color), uv,
-        0f, 0f, 0f, 0f, x, y, width, height
+        0f, 0f, 0f, 0f, x, y, width, height, overlay
     )
+
+    // The uniforms of the last overlay drawn alone, kept while it's the same: a set recorded in a command is never
+    // changed, a new one is made for another overlay.
+    private var lastOverlayUniforms: Shader.UniformSet? = null
+    private var lastOverlay: Vec4? = null
+
+    private fun overlayUniforms(overlay: Color4): Shader.UniformSet {
+        val value = overlayUniform(overlay)
+        lastOverlayUniforms?.let { if (value == lastOverlay) return it }
+        return Shader.UniformSet().apply { set("uOverlay", value) }.also {
+            lastOverlayUniforms = it
+            lastOverlay = value
+        }
+    }
+
+    // The overlay's straight color as the renderer's tint transforms colors, and how much it covers.
+    private fun overlayUniform(overlay: Color4) = Vec4(overlay.red * tintRed, overlay.green * tintGreen, overlay.blue * tintBlue, overlay.alpha)
 
     private fun drawTexturePacked(
         texture: Texture, region: Texture.Region, x: Float, y: Float, width: Float, height: Float, color: Int, uv: Vec4,
         radiusTopLeft: Float, radiusTopRight: Float, radiusBottomRight: Float, radiusBottomLeft: Float,
         maskX: Float, maskY: Float, maskWidth: Float, maskHeight: Float,
+        overlay: Color4 = Color4.Transparent,
     ) {
         if (region.isReleased) {
             warnReleased(region)
@@ -1768,7 +1791,10 @@ abstract class Renderer {
                 set("uMask", Vec4(maskX, maskY, maskWidth, maskHeight))
                 set("uQuad", Vec4(x, y, width, height))
                 set("uUVRect", uv)
+                if (overlay.alpha > 0f) set("uOverlay", overlayUniform(overlay))
             }
+        } else if (overlay.alpha > 0f) {
+            overlayUniforms(overlay)
         } else {
             EMPTY_UNIFORMS
         }

@@ -16,6 +16,10 @@ uniform vec4 uMask;
 uniform vec4 uQuad;
 uniform vec4 uUVRect;
 
+// A color mixed over the texture by its alpha, where the texture is: as a box of that color drawn over an
+// opaque texture would be, without filling its pixels a second time. Straight, its alpha 0 by default.
+uniform vec4 uOverlay;
+
 out vec4 fragColor;
 
 #import "lib/sdf.glsl"
@@ -25,6 +29,7 @@ void main() {
     float clip = clipCoverage();
 
     vec4 color = texture(uTexture, vUV) * vColor;
+    color = mix(color, vec4(uOverlay.rgb, 1.0) * color.a, uOverlay.a);
 
     if (uMask.z > 0.0) {
         vec2 local = uQuad.xy + (vUV - uUVRect.xy) / (uUVRect.zw - uUVRect.xy) * uQuad.zw;

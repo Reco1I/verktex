@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui
 
+import com.reco1l.verktex.data.Color4
 import com.reco1l.verktex.data.fill
 import com.reco1l.verktex.data.ScaleType
 import com.reco1l.verktex.graphics.Texture
@@ -41,6 +42,14 @@ open class CrossfadeSprite : Container() {
     var scaleType: ScaleType
         get() = sprites[0].scaleType
         set(value) = sprites.forEach { it.scaleType = value }
+
+    /**
+     * A color mixed over the textures by its alpha, see [Sprite.overlay]. Each sprite mixes it, which over
+     * opaque textures is the same through a crossfade as a box of that color over this.
+     */
+    var overlay: Color4
+        get() = sprites[0].overlay
+        set(value) = sprites.forEach { it.overlay = value }
 
     /**
      * The texture shown, or being faded to. Setting it fades to it in [crossfadeDuration].
