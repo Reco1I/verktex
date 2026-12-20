@@ -221,6 +221,12 @@ class VKRenderer(
     }
 
     override fun end() {
+        // The scrims folded into the frame color what was cleared, see Renderer.foldScrim.
+        val clear = frameClearColor
+        if (clear[0] != 0f || clear[1] != 0f || clear[2] != 0f) {
+            context.encoder.clearColor(clear[0], clear[1], clear[2], clear[3])
+        }
+
         super.end()
 
         if (skippedCommands > 0 && !skipsLogged) {

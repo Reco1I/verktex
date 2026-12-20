@@ -85,12 +85,12 @@ void main() {
     float mode = vBox.w - flags * 4.0;
 
     if (mode > 0.5 && mode < 1.5) {
-        fragColor = texture(uTexture, vUV) * vColor * uColor * clip;
+        fragColor = applyScrim(texture(uTexture, vUV) * vColor * uColor * clip);
         return;
     }
 
     if (mode > 2.5) {
-        fragColor = uColor * vColor * clip;
+        fragColor = applyScrim(uColor * vColor * clip);
         return;
     }
 
@@ -127,5 +127,5 @@ void main() {
         fill = border + fill * (1.0 - border.a);
     }
 
-    fragColor = fill * alpha * clip;
+    fragColor = applyScrim(fill * alpha * clip);
 }

@@ -4,7 +4,6 @@ import com.reco1l.verktex.ui.debug.DebugProperties
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.data.Vec2
 import com.reco1l.verktex.data.Vec4
-import com.reco1l.verktex.data.Color4
 import com.reco1l.verktex.graphics.Texture
 import com.reco1l.verktex.data.Anchor
 import com.reco1l.verktex.data.ScaleType
@@ -68,11 +67,6 @@ open class Sprite(texture: TextureReference? = null) : Canvas() {
      */
     var scaleType: ScaleType = ScaleType.Fit
 
-    /**
-     * A color mixed over the texture by its alpha, see [Renderer.drawTexture]: over an opaque texture, the
-     * same as a box of that color over the sprite, at the cost of none.
-     */
-    var overlay: Color4 = Color4.Transparent
 
     /**
      * The alignment of the texture.
@@ -130,7 +124,7 @@ open class Sprite(texture: TextureReference? = null) : Canvas() {
             return
         }
 
-        renderer.drawTexture(region.texture, region, p[0], p[1], p[2], p[3], color = color, uv = Vec4(p[4], p[5], p[6], p[7]), overlay = overlay)
+        renderer.drawTexture(region.texture, region, p[0], p[1], p[2], p[3], color = color, uv = Vec4(p[4], p[5], p[6], p[7]))
     }
 
 

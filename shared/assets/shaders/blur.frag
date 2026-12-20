@@ -35,5 +35,5 @@ void main() {
     color += tap(vUV + uDirection * OFFSET_2) * WEIGHT_2;
     color += tap(vUV - uDirection * OFFSET_2) * WEIGHT_2;
 
-    fragColor = vec4(color, 1.0) * vColor * clipCoverage();
+    fragColor = applyScrim(vec4(color, 1.0) * vColor * clipCoverage());
 }

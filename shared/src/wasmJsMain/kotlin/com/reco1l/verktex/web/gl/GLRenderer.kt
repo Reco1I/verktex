@@ -44,14 +44,20 @@ class GLRenderer(
         super.begin()
 
         gl.viewport(0, 0, window.windowWidth, window.windowHeight)
-        gl.clearColor(0f, 0f, 0f, 1f)
-        gl.depthMask(true)
-        gl.clear(GL.COLOR_BUFFER_BIT or GL.DEPTH_BUFFER_BIT or GL.STENCIL_BUFFER_BIT)
     }
 
     override fun end() {
         // Textures and glyphs were uploaded while recording, the cached state is stale.
         executor.resetState()
+
+        // Cleared once the frame was recorded, with the color the scrims folded into it left, see Renderer.foldScrim.
+        val clear = frameClearColor
+        gl.clearColor(clear[0], clear[1], clear[2], clear[3])
+        // The executor sets its state again from its first command, a clear only follows these two.
+        gl.disable(GL.SCISSOR_TEST)
+        gl.depthMask(true)
+        gl.clear(GL.COLOR_BUFFER_BIT or GL.DEPTH_BUFFER_BIT or GL.STENCIL_BUFFER_BIT)
+
         super.end()
 
         context.present()

@@ -39,7 +39,6 @@ class DefaultUniforms {
                 set("uMask", ZERO_VEC4)
                 set("uQuad", ZERO_VEC4)
                 set("uUVRect", ZERO_VEC4)
-                set("uOverlay", ZERO_VEC4)
                 set("uTransform", IDENTITY_MAT4)
 
                 // No clip, a draw under one takes its uniforms from DrawCommand.clip.
@@ -47,6 +46,7 @@ class DefaultUniforms {
                 set(ShaderClip.TRANSLATION, ShaderClip.NONE.translation)
                 set(ShaderClip.RECT, ShaderClip.NONE.rect)
                 set(ShaderClip.RADII, ShaderClip.NONE.radii)
+                set(ShaderClip.SCRIM, ZERO_VEC4)
             }
         }
 

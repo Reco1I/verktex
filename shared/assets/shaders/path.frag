@@ -45,5 +45,5 @@ void main() {
         color = uShadowColor * (1.0 - progress);
     }
 
-    fragColor = color * clipCoverage();
+    fragColor = applyScrim(color * clipCoverage());
 }

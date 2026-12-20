@@ -78,6 +78,19 @@ class VKCommandEncoder {
     /**
      * The ints written this frame, for tests.
      */
+    /**
+     * Sets the color the frame is cleared to, premultiplied, black otherwise. Read before the frame begins,
+     * wherever it is in the commands.
+     */
+    fun clearColor(red: Float, green: Float, blue: Float, alpha: Float) {
+        ensureRemaining(1 + CLEAR_COLOR_INTS)
+        ints.put(OP_CLEAR_COLOR)
+        ints.put(red.toRawBits())
+        ints.put(green.toRawBits())
+        ints.put(blue.toRawBits())
+        ints.put(alpha.toRawBits())
+    }
+
     fun toIntArray(): IntArray {
         val copy = IntArray(size)
         ints.duplicate().apply { flip() }.get(copy)
@@ -102,12 +115,14 @@ class VKCommandEncoder {
         const val OP_DRAW = 1
         const val OP_CLEAR_DEPTH = 2
         const val OP_CAPTURE = 3
+        const val OP_CLEAR_COLOR = 4
 
         /**
          * The ints following each opcode.
          */
         const val DRAW_INTS = 15
         const val CAPTURE_INTS = 2
+        const val CLEAR_COLOR_INTS = 4
 
         private const val INITIAL_INTS = 4096
 

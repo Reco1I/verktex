@@ -42,8 +42,8 @@ class RendererCommandsTest {
         override fun onUnload() = Unit
     }
 
-    private class FakeShader : Shader() {
-        override val source = Source("", "")
+    private class FakeShader(fragment: String = "") : Shader() {
+        override val source = Source("", fragment)
         override fun applyUniforms(uniformSet: UniformSet) = Unit
         override fun onBind() = Unit
         override fun onLoad() = Unit
@@ -79,10 +79,19 @@ class RendererCommandsTest {
     private class RecordingRenderer : Renderer() {
         override val device: Device = FakeDevice
         override val context: GPUContext get() = throw UnsupportedOperationException()
-        override val window: Window get() = throw UnsupportedOperationException()
+        override val window: Window = object : Window {
+            override var windowWidth = 1280
+            override var windowHeight = 720
+            override var insets = Window.Insets(com.reco1l.verktex.data.Vec4(0f, 0f, 1280f, 720f), com.reco1l.verktex.data.Vec2(0f, 0f))
+            override fun shouldClose() = false
+            override fun pollEvents() = Unit
+        }
         override var version = "fake"
 
         val commands = mutableListOf<DrawCommand>()
+
+        val clearColor: List<Float>
+            get() = frameClearColor.toList()
 
         override fun drawCommand(command: DrawCommand) {
             commands += command
@@ -112,6 +121,101 @@ class RendererCommandsTest {
         previousSolidQuad?.let { BuiltIn.Shaders.SolidQuad = it }
         previousVideo?.let { BuiltIn.Shaders.Video = it }
         previousUI?.let { BuiltIn.Shaders.UI = it }
+    }
+
+    // A shader that applies folded scrims, as the built-in ones do once lib/scrim.glsl was imported.
+    private val scrimUI = FakeShader("vec4 applyScrim(vec4 color) { return color; }\nvoid main() { fragColor = applyScrim(color); }")
+    // One importing it without applying it.
+    private val importsScrim = FakeShader("vec4 applyScrim(vec4 color) { return color; }\nvoid main() { fragColor = color; }")
+
+    @Test
+    fun aBoxOverTheWindowIsFoldedIntoTheDrawsUnderItAndTheClear() {
+        BuiltIn.Shaders.UI = scrimUI
+        val renderer = RecordingRenderer()
+
+        renderer.begin()
+        renderer.drawRect(0f, 0f, 10f, 10f, Color4(0f, 0f, 1f, 1f))
+        renderer.drawRect(-10f, -10f, 1300f, 740f, Color4(1f, 0f, 0f, 0.5f))
+        renderer.drawRect(0f, 0f, 10f, 10f, Color4(0f, 1f, 0f, 1f))
+        val clear = renderer.clearColor
+        renderer.end()
+
+        // The box wasn't drawn: the draw under it takes it, the one over it doesn't.
+        val commands = renderer.commands
+        assertEquals(2, commands.size)
+        assertEquals(4 * Renderer.UI_VERTEX_STRIDE, commands[0].buffer!!.position)
+
+        val alpha = 128 / 255f
+        assertEquals(Vec4(alpha, 0f, 0f, alpha), commands[0].clip!!.scrim)
+        // No clip but the scrim.
+        assertEquals(0f, commands[0].clip!!.translation.w)
+        assertNull(commands[1].clip)
+
+        // The cleared pixels it covered: half red over black.
+        assertEquals(listOf(alpha, 0f, 0f, 1f), clear)
+    }
+
+    @Test
+    fun foldedScrimsCompose() {
+        BuiltIn.Shaders.UI = scrimUI
+        val renderer = RecordingRenderer()
+
+        renderer.begin()
+        renderer.drawRect(0f, 0f, 10f, 10f, Color4(0f, 0f, 1f, 1f))
+        renderer.drawRect(0f, 0f, 1280f, 720f, Color4(1f, 0f, 0f, 0.5f))
+        renderer.drawRect(0f, 0f, 1280f, 720f, Color4(0f, 0f, 0f, 0.5f))
+        renderer.end()
+
+        // Half black over half red: a quarter red, three quarters covered.
+        val alpha = 128 / 255f
+        val keep = 1f - alpha
+        assertEquals(1, renderer.commands.size)
+        val scrim = renderer.commands[0].clip!!.scrim
+        assertEquals(alpha * keep, scrim.x, 1e-6f)
+        assertEquals(1f - keep * keep, scrim.w, 1e-6f)
+    }
+
+    @Test
+    fun aBoxNotCoveringTheWindowIsDrawn() {
+        BuiltIn.Shaders.UI = scrimUI
+        val renderer = RecordingRenderer()
+
+        renderer.begin()
+        renderer.drawRect(0f, 0f, 10f, 10f, Color4(0f, 0f, 1f, 1f))
+        renderer.drawRect(0f, 0f, 1280f, 700f, Color4(1f, 0f, 0f, 0.5f))
+        renderer.drawRect(0f, 0f, 1280f, 720f, Color4(1f, 0f, 0f, 0.5f), radius = 8f)
+        val clear = renderer.clearColor
+        renderer.end()
+
+        assertEquals(1, renderer.commands.size)
+        assertTrue(renderer.commands[0].buffer!!.position > 2 * 4 * Renderer.UI_VERTEX_STRIDE)
+        assertNull(renderer.commands[0].clip)
+        assertEquals(listOf(0f, 0f, 0f, 1f), clear)
+    }
+
+    @Test
+    fun aBoxOverACaptureOrAShaderWithoutScrimsIsDrawn() {
+        BuiltIn.Shaders.UI = scrimUI
+        val renderer = RecordingRenderer()
+
+        renderer.begin()
+        renderer.drawRect(0f, 0f, 10f, 10f, Color4(0f, 0f, 1f, 1f))
+        renderer.captureFramebuffer(FakeTexture(16f, 16f))
+        renderer.drawRect(0f, 0f, 1280f, 720f, Color4(1f, 0f, 0f, 0.5f))
+        renderer.end()
+
+        assertEquals(3, renderer.commands.size)
+        assertNull(renderer.commands[0].clip)
+
+        renderer.begin()
+        renderer.setState(shader = importsScrim, uniformSet = Shader.UniformSet())
+        renderer.drawRect(0f, 0f, 1280f, 720f, Color4(1f, 0f, 0f, 0.5f))
+        renderer.end()
+
+        // The shader's command and the box.
+        assertEquals(5, renderer.commands.size)
+        assertNull(renderer.commands[3].clip)
+        assertSame(BuiltIn.Shaders.UI, renderer.commands[4].shader)
     }
 
     @Test

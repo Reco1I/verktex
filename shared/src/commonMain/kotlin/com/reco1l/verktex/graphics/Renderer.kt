@@ -1282,6 +1282,11 @@ abstract class Renderer {
         borderTop: Color4?, borderRight: Color4?, borderBottom: Color4?, borderLeft: Color4?,
         softness: Float, inset: Float,
     ) {
+        if (softness <= 0f && borderWidth <= 0f && radiusTopLeft <= 0f && radiusTopRight <= 0f &&
+            radiusBottomRight <= 0f && radiusBottomLeft <= 0f && foldScrim(x, y, width, height, fill)) {
+            return
+        }
+
         setUIState(null)
 
         setUIBox(
@@ -1758,10 +1763,6 @@ abstract class Renderer {
 
     /**
      * Draws a texture like [drawTexture] tinted by an opaque [color], without rounded corners.
-     *
-     * An [overlay] is mixed over the texture by its alpha, where the texture is: over an opaque texture it
-     * looks as a box of that color drawn over it would, without filling the pixels a second time, e.g. a dim
-     * over a fullscreen background. Over a translucent one it only covers the texture.
      */
     fun drawTexture(
         texture: Texture,
@@ -1772,34 +1773,15 @@ abstract class Renderer {
         height: Float,
         color: Color3,
         uv: Vec4 = Vec4(region.u0, region.v0, region.u1, region.v1),
-        overlay: Color4 = Color4.Transparent,
     ) = drawTexturePacked(
         texture, region, x, y, width, height, transformColorPacked(color), uv,
-        0f, 0f, 0f, 0f, x, y, width, height, overlay
+        0f, 0f, 0f, 0f, x, y, width, height
     )
-
-    // The uniforms of the last overlay drawn alone, kept while it's the same: a set recorded in a command is never
-    // changed, a new one is made for another overlay.
-    private var lastOverlayUniforms: Shader.UniformSet? = null
-    private var lastOverlay: Vec4? = null
-
-    private fun overlayUniforms(overlay: Color4): Shader.UniformSet {
-        val value = overlayUniform(overlay)
-        lastOverlayUniforms?.let { if (value == lastOverlay) return it }
-        return Shader.UniformSet().apply { set("uOverlay", value) }.also {
-            lastOverlayUniforms = it
-            lastOverlay = value
-        }
-    }
-
-    // The overlay's straight color as the renderer's tint transforms colors, and how much it covers.
-    private fun overlayUniform(overlay: Color4) = Vec4(overlay.red * tintRed, overlay.green * tintGreen, overlay.blue * tintBlue, overlay.alpha)
 
     private fun drawTexturePacked(
         texture: Texture, region: Texture.Region, x: Float, y: Float, width: Float, height: Float, color: Int, uv: Vec4,
         radiusTopLeft: Float, radiusTopRight: Float, radiusBottomRight: Float, radiusBottomLeft: Float,
         maskX: Float, maskY: Float, maskWidth: Float, maskHeight: Float,
-        overlay: Color4 = Color4.Transparent,
     ) {
         if (region.isReleased) {
             warnReleased(region)
@@ -1825,10 +1807,7 @@ abstract class Renderer {
                 set("uMask", Vec4(maskX, maskY, maskWidth, maskHeight))
                 set("uQuad", Vec4(x, y, width, height))
                 set("uUVRect", uv)
-                if (overlay.alpha > 0f) set("uOverlay", overlayUniform(overlay))
             }
-        } else if (overlay.alpha > 0f) {
-            overlayUniforms(overlay)
         } else {
             EMPTY_UNIFORMS
         }
@@ -1987,6 +1966,11 @@ abstract class Renderer {
         activeScissor = null
         activeUniformSet = EMPTY_UNIFORMS
 
+        frameClearColor[0] = 0f
+        frameClearColor[1] = 0f
+        frameClearColor[2] = 0f
+        frameClearColor[3] = 1f
+
         // Should not happen but just in case, clear the command batch to avoid rendering stale commands.
         for (command in commandBatch) {
             releaseBuffers(command)
@@ -1996,6 +1980,107 @@ abstract class Renderer {
     }
 
     abstract fun drawCommand(command: DrawCommand)
+
+    /**
+     * The color the frame is cleared to, premultiplied red, green, blue and alpha: black, unless a scrim was folded
+     * into the frame (see [foldScrim]), which colors it as it would have the cleared pixels it covered. Backends
+     * clear with it when they execute the frame, in [end], once everything was recorded.
+     */
+    protected val frameClearColor = floatArrayOf(0f, 0f, 0f, 1f)
+
+    // The clips folded scrims replaced, by the one they replaced, for the commands of a fold sharing one.
+    private val foldedClips = ArrayList<ShaderClip?>()
+    private val foldingClips = ArrayList<ShaderClip>()
+
+    /**
+     * Folds a box of the premultiplied [fill] at ([x], [y], [width], [height]) into what's drawn under it instead of
+     * drawing it, when it covers the whole window: a box of one color C at alpha a over everything maps each pixel v
+     * to (1 - a) * v + C * a * v.a, which is linear, as alpha and opaque blending are. So it's the same to apply it
+     * to every draw recorded so far and to the clear color, which the shaders do through `lib/scrim.glsl` (their
+     * clips carry it, see [ShaderClip.scrim]), as to fill the window again, which on a tiler costs as much as any
+     * other full-screen layer: dims and scrims cost nothing more than one mix in the draws under them.
+     *
+     * Returns false, for the box to be drawn, when it isn't one color over the whole window, alpha blended,
+     * untransformed but for a scale and a translation, outside any clip, scissor or pushed shader and without
+     * writing depth, or when something drawn so far can't take it: a framebuffer capture (it already read the
+     * pixels the scrim would change), a shader that doesn't apply scrims, or a blend that isn't alpha or opaque.
+     */
+    private fun foldScrim(x: Float, y: Float, width: Float, height: Float, fill: Int): Boolean {
+        val alpha = (fill ushr 24) / 255f
+        if (alpha <= 0f || isAdditive || shaderStack.isNotEmpty() || currentClip != null) {
+            return false
+        }
+        if ((blendModeStack.lastOrNull() ?: BlendMode.Alpha) !== BlendMode.Alpha) {
+            return false
+        }
+        val depthState = depthStateStack.lastOrNull() ?: DepthState.Default
+        if (depthState.enabled) {
+            return false
+        }
+
+        val windowWidth = window.windowWidth.toFloat()
+        val windowHeight = window.windowHeight.toFloat()
+        val scissor = scissorStack.lastOrNull()
+        if (scissor != null && (scissor.x > 0f || scissor.y > 0f || scissor.x + scissor.z < windowWidth || scissor.y + scissor.w < windowHeight)) {
+            return false
+        }
+
+        // Covering the window, axis aligned.
+        val m = matrixStack.lastOrNull() ?: Mat2.Identity
+        if (m.b != 0f || m.c != 0f || m.a <= 0f || m.d <= 0f) {
+            return false
+        }
+        val left = m.a * x + m.tx
+        val top = m.d * y + m.ty
+        val right = m.a * (x + width) + m.tx
+        val bottom = m.d * (y + height) + m.ty
+        if (left > 0f || top > 0f || right < windowWidth || bottom < windowHeight) {
+            return false
+        }
+
+        for (command in commandBatch) {
+            if (command.captureTexture != null) return false
+            if (command.clearDepth) continue
+            val shader = command.shader ?: return false
+            if (!shader.appliesScrim) return false
+            if (command.blendMode !== BlendMode.Alpha && command.blendMode !== BlendMode.Opaque) return false
+        }
+
+        val red = (fill and 0xFF) / 255f
+        val green = ((fill ushr 8) and 0xFF) / 255f
+        val blue = ((fill ushr 16) and 0xFF) / 255f
+
+        // Each clip, and no clip, is replaced once: commands sharing a clip keep sharing one.
+        foldedClips.clear()
+        foldingClips.clear()
+        for (command in commandBatch) {
+            if (command.clearDepth) continue
+            val clip = command.clip
+            var index = -1
+            for (i in foldedClips.indices) {
+                if (foldedClips[i] === clip) {
+                    index = i
+                    break
+                }
+            }
+            if (index < 0) {
+                index = foldedClips.size
+                foldedClips.add(clip)
+                foldingClips.add((clip ?: ShaderClip.NONE).withScrim(red, green, blue, alpha))
+            }
+            command.clip = foldingClips[index]
+        }
+        foldedClips.clear()
+        foldingClips.clear()
+
+        // The cleared pixels it covered, opaque.
+        val clear = frameClearColor
+        val keep = 1f - alpha
+        clear[0] = clear[0] * keep + red * clear[3]
+        clear[1] = clear[1] * keep + green * clear[3]
+        clear[2] = clear[2] * keep + blue * clear[3]
+        return true
+    }
 
     // The command was executed (or dropped), its buffers can be rewritten.
     private fun releaseBuffers(command: DrawCommand) {

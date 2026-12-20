@@ -106,7 +106,13 @@ class ExternalTextureTest {
         val renderer = object : Renderer() {
             override val device = device
             override val context: GPUContext get() = throw UnsupportedOperationException()
-            override val window: Window get() = throw UnsupportedOperationException()
+            override val window: Window = object : Window {
+            override var windowWidth = 1280
+            override var windowHeight = 720
+            override var insets = Window.Insets(com.reco1l.verktex.data.Vec4(0f, 0f, 1280f, 720f), com.reco1l.verktex.data.Vec2(0f, 0f))
+            override fun shouldClose() = false
+            override fun pollEvents() = Unit
+        }
             override var version = "fake"
             override fun drawCommand(command: DrawCommand) = Unit
         }

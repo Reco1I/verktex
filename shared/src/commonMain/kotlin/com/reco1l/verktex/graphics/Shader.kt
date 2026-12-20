@@ -14,6 +14,17 @@ abstract class Shader : GPUResource() {
      */
     abstract val source: Source
 
+    /**
+     * Whether the fragment shader passes its output through `applyScrim` (`lib/scrim.glsl`), as the built-in
+     * ones do: only then can the renderer fold a scrim drawn over this shader's draws into them.
+     */
+    internal val appliesScrim: Boolean by lazy {
+        // Its definition and a call: a shader importing lib/clip.glsl alone has the definition.
+        val source = source.fragment
+        val first = source.indexOf("applyScrim(")
+        first >= 0 && source.indexOf("applyScrim(", first + 1) >= 0
+    }
+
 
     /**
      * Applies the given [uniformSet] to the shader program, setting the values of the uniform variables.

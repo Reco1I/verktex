@@ -6,6 +6,7 @@
 // Fragment shaders only: it uses gl_FragCoord.
 
 #import "sdf.glsl"
+#import "scrim.glsl"
 
 // The matrix from the scene to the clip's local space: a, b, c and d...
 uniform vec4 uClipTransform;

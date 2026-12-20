@@ -22,5 +22,5 @@ void main() {
     float light = min(uLight.w + (1.0 - uLight.w) * diffuse, 1.0);
 
     vec4 color = vColor * uTint;
-    fragColor = vec4(color.rgb * light, color.a) * clipCoverage();
+    fragColor = applyScrim(vec4(color.rgb * light, color.a) * clipCoverage());
 }

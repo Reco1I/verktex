@@ -34,7 +34,24 @@ class ShaderClip(
      * The radius of the top left, top right, bottom right and bottom left corners, in local space.
      */
     val radii: Vec4,
+
+    /**
+     * The scrim folded into the draws under this clip, see `lib/scrim.glsl`: a box's premultiplied color and its
+     * alpha, all zero for none. It's not part of the clip, it rides along with it to reach the shaders.
+     */
+    val scrim: Vec4 = Vec4.Zero,
 ) {
+
+    /**
+     * This clip with [color] (premultiplied) at [alpha] drawn over what's under it after its own scrim.
+     */
+    fun withScrim(red: Float, green: Float, blue: Float, alpha: Float): ShaderClip {
+        val keep = 1f - alpha
+        return ShaderClip(
+            transform, translation, rect, radii,
+            Vec4(scrim.x * keep + red, scrim.y * keep + green, scrim.z * keep + blue, 1f - (1f - scrim.w) * keep)
+        )
+    }
 
     /**
      * The value of a clip uniform of `lib/clip.glsl`, null for other names.
@@ -44,6 +61,7 @@ class ShaderClip(
         TRANSLATION -> translation
         RECT -> rect
         RADII -> radii
+        SCRIM -> scrim
         else -> null
     }
 
@@ -53,6 +71,7 @@ class ShaderClip(
         const val TRANSLATION = "uClipTranslation"
         const val RECT = "uClipRect"
         const val RADII = "uClipRadii"
+        const val SCRIM = "uScrim"
 
         /**
          * The uniform names of a clip.

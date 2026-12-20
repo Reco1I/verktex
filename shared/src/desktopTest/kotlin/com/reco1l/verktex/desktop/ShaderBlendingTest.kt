@@ -76,6 +76,16 @@ class ShaderBlendingTest {
         assertPixel(intArrayOf(128, 0, 255, 255), pixel)
     }
 
+    @Test
+    fun aFoldedScrimGivesWhatTheBoxOverTheDrawWouldGive() {
+        // Half red over blue, then a half white box over both: (191, 128, 191). Folded, the clear took the box,
+        // blue becoming (128, 128, 255), and the draw applies it through applyScrim.
+        val pixel = draw(
+            "color.frag", vertexColor = intArrayOf(128, 0, 0, 128), mode = BlendMode.Alpha,
+            background = intArrayOf(128, 128, 255, 255), uScrim = floatArrayOf(0.5f, 0.5f, 0.5f, 0.5f)
+        )
+        assertPixel(intArrayOf(191, 128, 191, 255), pixel)
+    }
 
     private fun assertPixel(expected: IntArray, actual: IntArray) {
         val near = expected.indices.all { abs(expected[it] - actual[it]) <= 2 }
@@ -92,12 +102,15 @@ class ShaderBlendingTest {
         mode: BlendMode,
         texture: IntArray? = null,
         uColor: FloatArray = floatArrayOf(1f, 1f, 1f, 1f),
+        background: IntArray = this.background,
+        uScrim: FloatArray = floatArrayOf(0f, 0f, 0f, 0f),
     ): IntArray {
         val program = program("main.vert", fragment)
         glUseProgram(program)
         glUniform2f(glGetUniformLocation(program, "uViewportSize"), SIZE.toFloat(), SIZE.toFloat())
         glUniform4f(glGetUniformLocation(program, "uColor"), uColor[0], uColor[1], uColor[2], uColor[3])
         glUniform2f(glGetUniformLocation(program, "uSize"), SIZE.toFloat(), SIZE.toFloat())
+        glUniform4f(glGetUniformLocation(program, "uScrim"), uScrim[0], uScrim[1], uScrim[2], uScrim[3])
 
         var textureId = 0
         if (texture != null) {

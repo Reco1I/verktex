@@ -96,7 +96,7 @@ data class DrawCommand(
      * The clip the shaders apply, see [Renderer.pushClip], null for none. Its uniforms are used for
      * the names [uniformSet] doesn't set.
      */
-    val clip: ShaderClip? = null,
+    var clip: ShaderClip? = null,
 ) {
 
     /**

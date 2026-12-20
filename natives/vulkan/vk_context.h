@@ -41,6 +41,10 @@ enum Opcode : int32_t {
     // textureLow, textureHigh: copies what was drawn so far into the texture, top-left origin.
     OP_CAPTURE = 3,
     OP_CAPTURE_INTS = 2,
+
+    // red, green, blue, alpha as float bits: the color the frame is cleared to, premultiplied. Black without it.
+    OP_CLEAR_COLOR = 4,
+    OP_CLEAR_COLOR_INTS = 4,
 };
 
 // A sampler converting the YCbCr frames of a video format to RGB, and the layouts using it: the
@@ -237,6 +241,9 @@ private:
 #endif
     void recordTextureOperations(VkCommandBuffer cmd);
     void beginRenderPass(VkCommandBuffer cmd, bool load, bool storeDepth);
+
+    // The color the frame being submitted is cleared to, see OP_CLEAR_COLOR.
+    float frameClearColor[4] = {0.0f, 0.0f, 0.0f, 1.0f};
     void recordCapture(VkCommandBuffer cmd, Texture *texture);
 
     // Guards everything, textures can be created and released from threads other than the draw one.

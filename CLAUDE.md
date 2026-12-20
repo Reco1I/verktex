@@ -198,7 +198,10 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
 - Shaders are GLSL ES 3.00 in `shared/assets/shaders/`, sharing code from `lib/*.glsl` with
   `#import "lib/x.glsl"`, expanded before any translation (`ShaderImports`). Built-in fragment
   shaders multiply their output by `clipCoverage()` (`lib/clip.glsl`), which clips to rounded and
-  transformed components (`Renderer.pushClip`). See `docs/plans/shaders.md`.
+  transformed components (`Renderer.pushClip`), and pass their output through `applyScrim` (`lib/scrim.glsl`): a
+  box of one color covering the window (a dim) isn't drawn, the renderer folds it into the draws recorded under it
+  and the frame's clear color (`Renderer.foldScrim`), as the box over them gives the same pixels, saving a
+  full-screen layer. A shader that doesn't apply it keeps such boxes drawn. See `docs/plans/shaders.md`.
 - UI tests are `UITestSuite`s (`commonMain/.../testing/`), browsed by `UITestActivity` on Android,
   `UITestApplication` on desktop and `WebUITestApplication` on the web; `VerktexUITests` covers the engine's components. On desktop
   the browser gives the window a phone's safe area (`SimulatedSafeArea`, `--safe-area <name>`). What a test lets the

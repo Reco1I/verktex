@@ -13,5 +13,5 @@ out vec4 fragColor;
 #import "lib/clip.glsl"
 
 void main() {
-    fragColor = texture(uTexture, (uTransform * vec4(vUV, 0.0, 1.0)).xy) * vColor * clipCoverage();
+    fragColor = applyScrim(texture(uTexture, (uTransform * vec4(vUV, 0.0, 1.0)).xy) * vColor * clipCoverage());
 }

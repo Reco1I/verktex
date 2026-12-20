@@ -1021,7 +1021,7 @@ void Context::recordTextureOperations(VkCommandBuffer cmd) {
 
 void Context::beginRenderPass(VkCommandBuffer cmd, bool load, bool storeDepth) {
     VkClearValue clears[2]{};
-    clears[0].color = {{0.0f, 0.0f, 0.0f, 1.0f}};
+    clears[0].color = {{frameClearColor[0], frameClearColor[1], frameClearColor[2], frameClearColor[3]}};
     clears[1].depthStencil = {1.0f, 0};
 
     VkRenderPassBeginInfo passInfo{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
@@ -1108,12 +1108,20 @@ void Context::submit(const int32_t *commands, int32_t count) {
     // draw uploads its texture's pending sources when it binds it.
     recordTextureOperations(cmd);
 
-    // Whether a capture comes after each position decides if depth must be stored there.
+    // Whether a capture comes after each position decides if depth must be stored there, and the clear color
+    // is needed before the first render pass begins.
     int32_t lastCapture = -1;
+    frameClearColor[0] = 0.0f;
+    frameClearColor[1] = 0.0f;
+    frameClearColor[2] = 0.0f;
+    frameClearColor[3] = 1.0f;
     for (int32_t i = 0; i < count;) {
         int32_t opcode = commands[i];
         if (opcode == OP_CAPTURE) lastCapture = i;
-        i += 1 + (opcode == OP_DRAW ? OP_DRAW_INTS : opcode == OP_CAPTURE ? OP_CAPTURE_INTS : 0);
+        if (opcode == OP_CLEAR_COLOR && i + OP_CLEAR_COLOR_INTS < count) {
+            std::memcpy(frameClearColor, &commands[i + 1], sizeof(frameClearColor));
+        }
+        i += 1 + (opcode == OP_DRAW ? OP_DRAW_INTS : opcode == OP_CAPTURE ? OP_CAPTURE_INTS : opcode == OP_CLEAR_COLOR ? OP_CLEAR_COLOR_INTS : 0);
     }
 
     beginRenderPass(cmd, false, lastCapture >= 0);
@@ -1228,6 +1236,12 @@ void Context::submit(const int32_t *commands, int32_t count) {
                 beginRenderPass(cmd, true, at < lastCapture);
 
                 // The descriptor and pipeline bindings survive, render passes don't reset them.
+                break;
+            }
+
+            case OP_CLEAR_COLOR: {
+                // Read before the frame began, see above.
+                i += OP_CLEAR_COLOR_INTS;
                 break;
             }
 
