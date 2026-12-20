@@ -212,4 +212,46 @@ class TransformsTest {
         assertEquals(1f, component.alpha, 1e-4f)
         assertEquals(Color3(1f, 0f, 0f), component.color)
     }
+
+    @Test
+    fun `Finishing brings the running transforms to their end and calls their callbacks in the order they end`() {
+        val calls = mutableListOf<String>()
+        component.alpha = 0f
+        component.transformSequence {
+            fadeTo(1f, 1f).after { calls += "in" }
+            then().fadeTo(0f, 1f).after { calls += "out" }
+        }
+        component.moveToX(100f, 5f).after { calls += "move" }
+
+        advanceTo(0.5f)
+        component.finishTransforms()
+
+        assertEquals(0f, component.alpha, 1e-4f)
+        assertEquals(100f, component.translationX.resolve(0f), 1e-4f)
+        assertEquals(listOf("in", "out", "move"), calls)
+        assertFalse(component.isAnimating)
+    }
+
+    @Test
+    fun `Finishing also finishes the transforms the callbacks add`() {
+        component.alpha = 1f
+        component.fadeTo(0.5f, 1f).after { it.fadeTo(0f, 1f) }
+
+        component.finishTransforms()
+
+        assertEquals(0f, component.alpha, 1e-4f)
+        assertFalse(component.isAnimating)
+    }
+
+    @Test
+    fun `Finishing leaves the kept transforms to the time`() {
+        component.alpha = 0f
+        component.transformsAt(0f) { fadeTo(1f, 2f) }
+
+        advanceTo(1f)
+        component.finishTransforms()
+        advanceTo(1f)
+
+        assertEquals(0.5f, component.alpha, 1e-4f)
+    }
 }

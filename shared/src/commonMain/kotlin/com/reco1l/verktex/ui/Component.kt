@@ -468,10 +468,18 @@ abstract class Component {
             localToSceneMatrix.concat(localToParentMatrix)
         } else {
             localToSceneMatrix.set(localToParentMatrix)
+            applyRootTransformation(localToSceneMatrix)
         }
 
         background.calculateTransformations()
     }
+
+    /**
+     * Applies to [matrix], the transformation of this component to the window when it has no parent, how the
+     * space it's laid out in is placed in the window. Scenes laid out in the engine's
+     * [reference size][com.reco1l.verktex.Verktex.referenceSize] are scaled and moved there.
+     */
+    internal open fun applyRootTransformation(matrix: Mat2) {}
 
     // Whether parentToLocalMatrix and sceneToLocalMatrix are behind the matrices they invert.
     private var inversesInvalid = true

@@ -9,6 +9,7 @@ import com.reco1l.verktex.time.monotonicNanos
 import com.reco1l.verktex.ui.Component
 import kotlinx.atomicfu.locks.withLock
 import com.reco1l.verktex.audio.AudioDriver
+import com.reco1l.verktex.data.Vec2
 import com.reco1l.verktex.data.Vec4
 import com.reco1l.verktex.data.Background
 import com.reco1l.verktex.data.dip
@@ -165,6 +166,7 @@ object Verktex {
             throw IllegalStateException("Engine already initialized!")
 
         this.options = host.options
+        this.referenceSize = host.options.referenceSize
         this.currentGraphics = renderer
         this.audio = audio
         this.currentHost = host
@@ -182,7 +184,7 @@ object Verktex {
     private val sceneStack by lazy { ArrayDeque<Scene>().apply { addLast(Scene.EmptyScene) } }
 
     // A scene of its own, so the background is laid out over the whole window, see [background].
-    private val backgroundContainer = Scene()
+    private val backgroundContainer = Scene().apply { followsReferenceSize = false }
     // A scene of its own, so overlays are measured and laid out over the whole window.
     private val overlayContainer = object : Scene() {
 
@@ -190,8 +192,9 @@ object Verktex {
         override fun firstDrawnChildIndex() = topmostCapture()?.owner?.let { children.indexOf(it) } ?: 0
     }
 
-    // Above the overlays, so the performance overlay stays visible over modals and dialogs.
-    private val diagnosticsContainer = Scene()
+    // Above the overlays, so the performance overlay stays visible over modals and dialogs. In window pixels, so the
+    // debug tools keep their size whatever the reference size.
+    private val diagnosticsContainer = Scene().apply { followsReferenceSize = false }
 
 
     /**
@@ -267,6 +270,24 @@ object Verktex {
                 onThemeChange()
             }
         }
+
+    /**
+     * The size the scenes of the stack and the overlays are laid out in, in pixels of their own, drawn scaled to fit
+     * the window and centered in it, as a [ScalingContainer][com.reco1l.verktex.ui.container.ScalingContainer] with
+     * its `Fit` mode draws its content: the fixed resolution of an application designed for one, whatever the
+     * window's. Input needs nothing: pointer events stay in window pixels, and components take them into their own
+     * space through their transformations, which include the scale. The safe area the scenes keep is taken into
+     * that space ([com.reco1l.verktex.ui.safeArea]).
+     *
+     * Null, the default, lays them out over the window. The engine's [background] and its diagnostics (the debug
+     * tools, the performance overlay) are laid out over the window either way, as is a scene that doesn't
+     * [follow it][Scene.followsReferenceSize]. It's set from [VerktexOptions.referenceSize] as the engine is
+     * initialized.
+     */
+    // Each root compares the space it's laid out in at its next layout, measuring itself again when it changed.
+    @JvmStatic
+    @Volatile
+    var referenceSize: Vec2? = null
 
 
     private lateinit var drawWorker: LoopWorker

@@ -2,6 +2,7 @@ package com.reco1l.verktex.ui
 
 import kotlin.jvm.JvmOverloads
 import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.min
 import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.data.Color4
@@ -856,6 +857,27 @@ internal class TransformTracker {
         }
     }
 
+    /**
+     * Brings the running transforms to their end at once, one end after another in the order they're reached, as
+     * updates reaching each end would: each finished one sets its end value and calls its callback, and those its
+     * callbacks add are finished too. The kept ones, which follow the time, are left as they are.
+     */
+    fun finishRunning(target: Component) {
+        // Bounded in case callbacks keep adding transforms.
+        for (step in 0 until MAX_FINISH_STEPS) {
+            if (transforms.isEmpty()) {
+                return
+            }
+
+            var nextEnd = Float.POSITIVE_INFINITY
+            for (i in transforms.indices) {
+                nextEnd = min(nextEnd, transforms[i].endTime)
+            }
+
+            updateRunning(target, max(nextEnd, currentTime(target)))
+        }
+    }
+
     private fun updateRunning(target: Component, time: Float) {
         // Callbacks can add transforms starting right away, which are applied in the same frame. Bounded in case
         // callbacks keep adding transforms that finish at once.
@@ -931,6 +953,9 @@ internal class TransformTracker {
 
     private companion object {
         const val MAX_PASSES = 4
+
+        // The most ends finishRunning brings the running transforms to, see it.
+        const val MAX_FINISH_STEPS = 1000
 
         // The properties of the component transforms change, the color included.
         const val PROPERTY_COUNT = Transform.FLOAT_PROPERTY_COUNT + 1
@@ -1332,6 +1357,15 @@ fun Component.delay(duration: Float) = addTransform(Transform.Kind.Delay, durati
  */
 fun Component.clearTransforms() {
     transforms?.clear()
+}
+
+/**
+ * Brings the running transforms of this component to their end at once, as AndEngine's (and osu!droid's)
+ * `finishModifiers`: in the order they end, each sets its end value and calls its callback, and the transforms the
+ * callbacks add are finished too. Kept transforms, whose values follow the time, are left as they are.
+ */
+fun Component.finishTransforms() {
+    transforms?.finishRunning(this)
 }
 
 /**

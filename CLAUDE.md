@@ -94,6 +94,12 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
 - Engine-wide behavior an application chooses (e.g. a right click as a long press, the distance of a
   wheel notch) is a `VerktexOptions` field: the host gives them (`GameHost.options`) and
   `Verktex.initialize` keeps them in `Verktex.options`. User preferences are `VerktexSettings` instead.
+- An application made for a fixed resolution gives it as `Verktex.referenceSize` (or
+  `VerktexOptions.referenceSize`): the scenes of the stack and the overlays are laid out in that size and drawn
+  scaled to fit the window, centered (`RootSpace`, applied by `Scene.layoutInWindow` and the roots'
+  transformation), with the window's safe area taken into it. The background and the diagnostics stay in window
+  pixels, as does a scene with `followsReferenceSize` off. Input needs nothing: components take window points into
+  their space through their transformations.
 - Input from a platform's own thread is queued (`Input.enqueuePointerEvent`, `enqueueKeyboardEvent`,
   `enqueueScrollEvent`) and dispatched in order by the update worker at the start of each update
   (`Input.dispatchPendingEvents`), as osu!framework does: the platform's thread never waits for the

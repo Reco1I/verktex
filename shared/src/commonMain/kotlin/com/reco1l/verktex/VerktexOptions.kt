@@ -1,6 +1,7 @@
 package com.reco1l.verktex
 
 import com.reco1l.verktex.data.Dimension
+import com.reco1l.verktex.data.Vec2
 import com.reco1l.verktex.data.dip
 import com.reco1l.verktex.graphics.FrameSync
 
@@ -36,4 +37,10 @@ data class VerktexOptions(
      * ([Platform.application]'s `isDebug`).
      */
     val debugTools: Boolean? = null,
+
+    /**
+     * The size the scenes and the overlays are laid out in, drawn scaled to fit the window: the engine's
+     * [Verktex.referenceSize] as it starts. Null lays them out over the window.
+     */
+    val referenceSize: Vec2? = null,
 )

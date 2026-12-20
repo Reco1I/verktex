@@ -118,6 +118,9 @@ advance in `Component.update`, before `onUpdate`:
   clear transforms.
 - `clearTransforms()` stops all of them where they are, running and kept, without calling their
   callbacks.
+- `finishTransforms()` brings the running ones to their end at once, in the order they end: each sets
+  its end value and calls its callback, and the transforms the callbacks add are finished too. Kept
+  ones are left to the time.
 - `isAnimating` is true while a running transform is left, or a kept one hasn't ended.
 
 ### Time

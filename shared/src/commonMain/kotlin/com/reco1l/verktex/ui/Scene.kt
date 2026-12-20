@@ -4,6 +4,7 @@ import com.reco1l.verktex.time.monotonicNanos
 import com.reco1l.verktex.PerformanceStats
 import com.reco1l.verktex.Verktex
 import com.reco1l.verktex.data.LayoutConstraints
+import com.reco1l.verktex.data.Mat2
 import com.reco1l.verktex.data.Vec4
 import com.reco1l.verktex.data.fill
 import com.reco1l.verktex.data.extendIntoSafeArea
@@ -18,6 +19,9 @@ import com.reco1l.verktex.ui.container.Container
  * (`Padding.Zero`). The safe area is the padding's alone, the window's or that of the [SafeAreaRoot]
  * the scene is in, whether it's a root of the engine, an overlay or embedded. Something drawn behind the content over the whole scene, padding aside, is its
  * [background], e.g. a [com.reco1l.verktex.data.Background.Component].
+ *
+ * As a root of the engine, it's laid out over the window, or in the engine's
+ * [reference size][Verktex.referenceSize] when it has one and the scene [followsReferenceSize].
  */
 open class Scene : Container() {
 
@@ -34,6 +38,25 @@ open class Scene : Container() {
      */
     val isEmbedded
         get() = parent != null
+
+    /**
+     * Whether, as a root of the engine, the scene is laid out in the engine's
+     * [reference size][Verktex.referenceSize] when it has one, drawn scaled to fit the window and centered in it.
+     * Otherwise it's laid out over the window, as the engine's background and its diagnostics are.
+     */
+    var followsReferenceSize = true
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidateMeasure()
+            }
+        }
+
+    /**
+     * The space the scene was last laid out in as a root of the engine, and how it's placed in the window.
+     */
+    internal var rootSpace: RootSpace? = null
+        private set
 
 
     // Laid out before anything of the scene is drawn: a component background (e.g. a tree drawn behind the content,
@@ -53,15 +76,30 @@ open class Scene : Container() {
      * Called when the scene should process layout invalidations.
      */
     open fun onPerformLayout() {
+        val window = Verktex.graphics.window
+        layoutInWindow(window.windowWidth.toFloat(), window.windowHeight.toFloat())
+    }
 
-        val windowWidth = Verktex.graphics.window.windowWidth.toFloat()
-        val windowHeight = Verktex.graphics.window.windowHeight.toFloat()
+    /**
+     * Lays the scene out as a root of the engine in a window of [windowWidth] by [windowHeight] pixels: over it, or
+     * in the engine's [reference size][Verktex.referenceSize], see [followsReferenceSize].
+     */
+    internal fun layoutInWindow(windowWidth: Float, windowHeight: Float) {
+
+        val space = RootSpace.of(windowWidth, windowHeight, Verktex.referenceSize.takeIf { followsReferenceSize })
+
+        if (space != rootSpace) {
+            // Measured again: the space changed, or the safe area it keeps with it.
+            rootSpace = space
+            invalidateMeasure()
+            invalidateTransformations()
+        }
 
         val constraints = LayoutConstraints(
             minWidth = 0f,
-            maxWidth = windowWidth,
+            maxWidth = space.width,
             minHeight = 0f,
-            maxHeight = windowHeight
+            maxHeight = space.height
         )
 
         measure(constraints)
@@ -69,11 +107,15 @@ open class Scene : Container() {
         val bounds = Vec4(
             x = 0f,
             y = 0f,
-            z = windowWidth,
-            w = windowHeight
+            z = space.width,
+            w = space.height
         )
 
         layout(bounds)
+    }
+
+    override fun applyRootTransformation(matrix: Mat2) {
+        rootSpace?.applyTo(matrix)
     }
 
 
