@@ -1099,6 +1099,7 @@ class TransformSequence internal constructor(
      * Makes the transform added last start from [x] (and [y], the second value of a [scaleTo] or a [moveTo]), whatever
      * the property's value or the end of the previous kept transform on it, e.g. `moveToX(100f, 1f).from(0f)`.
      */
+    @JvmOverloads
     fun from(x: Float, y: Float = x): TransformSequence {
         lastAddedTransform().startFrom(x, y)
         return this
@@ -1137,52 +1138,67 @@ class TransformSequence internal constructor(
 
     private fun lastAddedTransform() = checkNotNull(lastAdded) { "No transform was added to the sequence." }
 
+    @JvmOverloads
     fun scaleTo(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
         add(Transform.Kind.Scale, duration, easing, value, value)
 
+    @JvmOverloads
     fun scaleXTo(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
         add(Transform.Kind.ScaleX, duration, easing, value)
 
+    @JvmOverloads
     fun scaleYTo(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
         add(Transform.Kind.ScaleY, duration, easing, value)
 
+    @JvmOverloads
     fun fadeTo(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
         add(Transform.Kind.Alpha, duration, easing, value)
 
+    @JvmOverloads
     fun fadeIn(duration: Float = 0f, easing: Easing = Easing.None) = fadeTo(1f, duration, easing)
 
+    @JvmOverloads
     fun fadeOut(duration: Float = 0f, easing: Easing = Easing.None) = fadeTo(0f, duration, easing)
 
     /**
      * Fades in starting from [from], whatever the alpha was before.
      */
+    @JvmOverloads
     fun fadeInFrom(from: Float, duration: Float = 0f, easing: Easing = Easing.None) =
         add(Transform.Kind.Alpha, duration, easing, 1f, from = from)
 
+    @JvmOverloads
     fun moveTo(x: Float, y: Float, duration: Float = 0f, easing: Easing = Easing.None) =
         add(Transform.Kind.Translation, duration, easing, x, y)
 
+    @JvmOverloads
     fun moveToX(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
         add(Transform.Kind.TranslationX, duration, easing, value)
 
+    @JvmOverloads
     fun moveToY(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
         add(Transform.Kind.TranslationY, duration, easing, value)
 
+    @JvmOverloads
     fun rotateTo(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
         add(Transform.Kind.Rotation, duration, easing, value)
 
     /**
      * Changes the component's [Component.color]. Its alpha is changed by [fadeTo].
      */
+    @JvmOverloads
     fun colorTo(color: Color3, duration: Float = 0f, easing: Easing = Easing.None) =
         add(Transform.Kind.Color, duration, easing, rgb = color)
 
+    @JvmOverloads
     fun colorTo(red: Float, green: Float, blue: Float, duration: Float = 0f, easing: Easing = Easing.None) =
         colorTo(Color3(red, green, blue), duration, easing)
 
+    @JvmOverloads
     fun animate(property: AnimatableFloat, value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
         add(Transform.Kind.CustomFloat, duration, easing, value, floatProperty = property)
 
+    @JvmOverloads
     fun animateColor(property: AnimatableColor, color: Color4, duration: Float = 0f, easing: Easing = Easing.None) =
         add(Transform.Kind.CustomColor, duration, easing, color = color, colorProperty = property)
 }
