@@ -296,6 +296,8 @@ object Verktex {
     private var started = false
     @Volatile
     private var paused = false
+    @Volatile
+    private var frozen = false
 
     //region Lifecycle
 
@@ -581,6 +583,10 @@ object Verktex {
             return
         }
 
+        if (frozen) {
+            return
+        }
+
         if (!paused) {
             Logger.w("Verktex", "resume() called while engine is not paused")
             return
@@ -623,6 +629,22 @@ object Verktex {
     }
 
     /**
+     * Stops drawing and updating until the engine is disposed, [resume] does nothing afterwards. The last frame stays
+     * on the screen. For an application that crashed and shows it before it ends. Can be called from any thread.
+     */
+    @JvmStatic
+    fun freeze() {
+        if (!started || frozen) {
+            return
+        }
+
+        frozen = true
+
+        drawWorker.pause()
+        updateWorker.pause()
+    }
+
+    /**
      * Disposes of the engine's resources and stops the main loops for drawing and updating.
      */
     fun dispose() {
@@ -662,6 +684,7 @@ object Verktex {
 
         started = false
         paused = false
+        frozen = false
         isInitialized = false
 
         currentHost = null
