@@ -98,12 +98,34 @@ class RendererCommandsTest {
         }
     }
 
+    // A frame of four draws under a scrim and one over it, and the commands it executed, loading what it captured.
+    private fun RecordingRenderer.scrimFrame(x: Float = 0f, dimsBackground: Boolean = false): List<DrawCommand> {
+        commands.clear()
+        begin()
+        if (dimsBackground) {
+            drawRect(0f, 0f, 20f, 20f, Color4(1f, 1f, 1f, 1f))
+            drawRect(0f, 0f, 1280f, 720f, Color4(0f, 0f, 0f, 0.3f))
+        }
+        for (i in 0 until 4) {
+            // A scissor each, so they aren't merged.
+            pushScissor(0f, 0f, 100f + i, 100f)
+            drawRect(x, 0f, 10f, 10f, Color4(0f, 0f, 1f, 1f))
+            popScissor()
+        }
+        drawRect(0f, 0f, 1280f, 720f, Color4(1f, 0f, 0f, 0.5f))
+        drawRect(0f, 0f, 10f, 10f, Color4(0f, 1f, 0f, 1f))
+        end()
+        commands.forEach { it.captureTexture?.load() }
+        return commands.toList()
+    }
+
     private val solidQuad = FakeShader()
     private val video = FakeShader()
     private val ui = FakeShader()
     private var previousSolidQuad: Shader? = null
     private var previousVideo: Shader? = null
     private var previousUI: Shader? = null
+    private var previousTextureQuad: Shader? = null
 
     @Before
     fun setUp() {
@@ -114,6 +136,8 @@ class RendererCommandsTest {
         BuiltIn.Shaders.Video = video
         previousUI = try { BuiltIn.Shaders.UI } catch (_: UninitializedPropertyAccessException) { null }
         BuiltIn.Shaders.UI = ui
+        previousTextureQuad = try { BuiltIn.Shaders.TextureQuad } catch (_: UninitializedPropertyAccessException) { null }
+        BuiltIn.Shaders.TextureQuad = FakeShader()
     }
 
     @After
@@ -121,6 +145,7 @@ class RendererCommandsTest {
         previousSolidQuad?.let { BuiltIn.Shaders.SolidQuad = it }
         previousVideo?.let { BuiltIn.Shaders.Video = it }
         previousUI?.let { BuiltIn.Shaders.UI = it }
+        previousTextureQuad?.let { BuiltIn.Shaders.TextureQuad = it }
     }
 
     // A shader that applies folded scrims, as the built-in ones do once lib/scrim.glsl was imported.
@@ -173,6 +198,71 @@ class RendererCommandsTest {
         val scrim = renderer.commands[0].clip!!.scrim
         assertEquals(alpha * keep, scrim.x, 1e-6f)
         assertEquals(1f - keep * keep, scrim.w, 1e-6f)
+    }
+
+    @Test
+    fun aBoxShortOfTheWindowByLessThanHalfAPixelIsFolded() {
+        BuiltIn.Shaders.UI = scrimUI
+        val renderer = RecordingRenderer()
+
+        renderer.begin()
+        renderer.drawRect(0f, 0f, 10f, 10f, Color4(0f, 0f, 1f, 1f))
+        // Every pixel's center is inside, so it fills them all.
+        renderer.drawRect(0f, 0.2f, 1280f, 719.6f, Color4(1f, 0f, 0f, 0.5f))
+        renderer.end()
+
+        assertEquals(4 * Renderer.UI_VERTEX_STRIDE, renderer.commands.single().buffer!!.position)
+    }
+
+    @Test
+    fun whatIsUnderAScrimIsDrawnFromAPictureWhileItStaysTheSame() {
+        BuiltIn.Shaders.UI = scrimUI
+        val renderer = RecordingRenderer()
+
+        // Drawn until it was the same for a while, then captured, with the scrim, before what's over it.
+        var frames = 0
+        var frame = renderer.scrimFrame()
+        while (frame.none { it.captureTexture != null }) {
+            assertEquals(5, frame.size)
+            assertTrue("Never captured", ++frames < 100)
+            frame = renderer.scrimFrame()
+        }
+        assertEquals(6, frame.size)
+        val picture = frame[4].captureTexture
+
+        repeat(3) {
+            frame = renderer.scrimFrame()
+            assertEquals(2, frame.size)
+            assertSame(picture, frame[0].texture)
+            assertSame(com.reco1l.verktex.graphics.BlendMode.Opaque, frame[0].blendMode)
+            assertNull(frame[1].clip)
+        }
+
+        // Drawn again in the very frame something changes.
+        frame = renderer.scrimFrame(x = 1f)
+        assertEquals(5, frame.size)
+        assertTrue(frame.none { it.texture === picture })
+    }
+
+    @Test
+    fun aBackgroundWithItsOwnDimDoesNotKeepTheScrimOverItFromBeingAPicture() {
+        BuiltIn.Shaders.UI = scrimUI
+        val renderer = RecordingRenderer()
+        repeat(30) { renderer.scrimFrame(dimsBackground = true) }
+
+        assertEquals(2, renderer.scrimFrame(dimsBackground = true).size)
+    }
+
+    @Test
+    fun thePictureUnderAScrimIsTakenAgainAfterAContextLoss() {
+        BuiltIn.Shaders.UI = scrimUI
+        val renderer = RecordingRenderer()
+        repeat(30) { renderer.scrimFrame() }
+        assertEquals(2, renderer.scrimFrame().size)
+
+        renderer.markContextLoss()
+
+        assertTrue(renderer.scrimFrame().size >= 5)
     }
 
     @Test

@@ -166,7 +166,7 @@ object Verktex {
             throw IllegalStateException("Engine already initialized!")
 
         this.options = host.options
-        this.referenceSize = host.options.referenceSize
+        this.resolutionPolicy = host.options.resolutionPolicy
         this.currentGraphics = renderer
         this.audio = audio
         this.currentHost = host
@@ -184,17 +184,16 @@ object Verktex {
     private val sceneStack by lazy { ArrayDeque<Scene>().apply { addLast(Scene.EmptyScene) } }
 
     // A scene of its own, so the background is laid out over the whole window, see [background].
-    private val backgroundContainer = Scene().apply { followsReferenceSize = false }
-    // A scene of its own, so overlays are measured and laid out over the whole window.
+    private val backgroundContainer = Scene().apply { followsResolutionPolicy = false }
+    // A scene of its own, so overlays are measured and laid out over the whole screen.
     private val overlayContainer = object : Scene() {
 
         // The overlays behind the topmost one showing a capture are part of the capture.
         override fun firstDrawnChildIndex() = topmostCapture()?.owner?.let { children.indexOf(it) } ?: 0
     }
 
-    // Above the overlays, so the performance overlay stays visible over modals and dialogs. In window pixels, so the
-    // debug tools keep their size whatever the reference size.
-    private val diagnosticsContainer = Scene().apply { followsReferenceSize = false }
+    // Above the overlays, so the performance overlay stays visible over modals and dialogs.
+    private val diagnosticsContainer = Scene()
 
 
     /**
@@ -272,22 +271,32 @@ object Verktex {
         }
 
     /**
-     * The size the scenes of the stack and the overlays are laid out in, in pixels of their own, drawn scaled to fit
-     * the window and centered in it, as a [ScalingContainer][com.reco1l.verktex.ui.container.ScalingContainer] with
-     * its `Fit` mode draws its content: the fixed resolution of an application designed for one, whatever the
-     * window's. Input needs nothing: pointer events stay in window pixels, and components take them into their own
-     * space through their transformations, which include the scale. The safe area the scenes keep is taken into
-     * that space ([com.reco1l.verktex.ui.safeArea]).
+     * The resolution everything is laid out in (the scenes of the stack, the overlays and the diagnostics, i.e. the
+     * debug tools and the performance overlay) and how it covers the window: the window's own by default, or e.g. the
+     * fixed one of an application designed for it, see [ResolutionPolicy]. Input needs nothing: pointer events stay in
+     * window pixels, and components take them into their own space through their transformations, which include the
+     * scale. The safe area is taken into that space ([com.reco1l.verktex.ui.safeArea]).
      *
-     * Null, the default, lays them out over the window. The engine's [background] and its diagnostics (the debug
-     * tools, the performance overlay) are laid out over the window either way, as is a scene that doesn't
-     * [follow it][Scene.followsReferenceSize]. It's set from [VerktexOptions.referenceSize] as the engine is
+     * The engine's [background] covers the window whatever the policy, as does a scene that doesn't
+     * [follow it][Scene.followsResolutionPolicy]. It's set from [VerktexOptions.resolutionPolicy] as the engine is
      * initialized.
      */
     // Each root compares the space it's laid out in at its next layout, measuring itself again when it changed.
     @JvmStatic
     @Volatile
-    var referenceSize: Vec2? = null
+    var resolutionPolicy: ResolutionPolicy = ResolutionPolicy.Window
+        set(value) {
+            val changesDip = field.pixelsPerDip != value.pixelsPerDip
+            field = value
+            if (changesDip) onThemeChange()
+        }
+
+    /**
+     * What a density independent pixel is worth in pixels: the [resolutionPolicy]'s, or the display's density at the
+     * scale the window renders at, multiplied by the [uiScale].
+     */
+    val pixelsPerDip: Float
+        get() = (resolutionPolicy.pixelsPerDip ?: (Platform.currentDisplay.density * Platform.resolutionScale)) * uiScale
 
 
     private lateinit var drawWorker: LoopWorker

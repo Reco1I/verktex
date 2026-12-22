@@ -577,6 +577,14 @@ open class Text : Canvas() {
 
     //region Draw & Update
 
+    // The lines fit, and nothing is drawn around them.
+    override fun needsClipping(): Boolean {
+        val width = bounds.width - layoutPadding.x - layoutPadding.z
+        val height = bounds.height - layoutPadding.y - layoutPadding.w
+
+        return effects.isNotEmpty() || textHeight > height + CLIP_TOLERANCE || lines.any { it.width > width + CLIP_TOLERANCE }
+    }
+
     override fun onDraw(renderer: Renderer) {
 
         if (lines.isEmpty()) {
@@ -801,3 +809,5 @@ fun faRegularIcon(code: Int) = Text.IconLookup(code, BuiltIn.Fonts.FontAwesomeIc
 fun faSolidIcon(code: Int) = Text.IconLookup(code, BuiltIn.Fonts.FontAwesomeIconSolid)
 fun faBrandsIcon(code: Int) = Text.IconLookup(code, BuiltIn.Fonts.FontAwesomeIconBrands)
 
+// How much, in pixels, a text can pass its bounds without being clipped: what rounding its size leaves.
+private const val CLIP_TOLERANCE = 0.5f

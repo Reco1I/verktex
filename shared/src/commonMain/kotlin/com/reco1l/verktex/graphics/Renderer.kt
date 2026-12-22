@@ -776,12 +776,26 @@ abstract class Renderer {
     }
 
     // A vertex of VertexLayout.UI, with the box parameters of its quad.
-    private fun Buffer.addUIVertex(x: Float, y: Float, u: Float, v: Float, color: Int, box: FloatArray) {
-        putVertex(x, y, u, v, color, box, UI_BOX_FLOATS)
+    private fun Buffer.addUIVertex(x: Float, y: Float, u: Float, v: Float, color: Int, box: IntArray) {
+        putVertex(x, y, u, v, color, box)
     }
 
     // The box parameters shared by the vertices of a UI quad, see setUIBox.
     private val uiBox = FloatArray(UI_BOX_FLOATS)
+
+    // The bits of uiBox, copied to each vertex, see updateUIBoxBits.
+    private val uiBoxBits = IntArray(UI_BOX_FLOATS)
+
+    // To be called once uiBox is set, before adding vertices with it.
+    private fun updateUIBoxBits() {
+        for (i in 0 until UI_BOX_FLOATS) uiBoxBits[i] = uiBox[i].toRawBits()
+    }
+
+    // Changes the mode and the flags of uiBox, see setUIBox.
+    private fun setUIBoxMode(mode: Float) {
+        uiBox[3] = mode
+        uiBoxBits[3] = mode.toRawBits()
+    }
 
     /**
      * Sets [uiBox]: width, height, border width, mode plus 4 times the fade flags, the four radii,
@@ -821,6 +835,7 @@ abstract class Renderer {
             packUIColor(borderBottom, box, 12)
             packUIColor(borderLeft, box, 14)
         }
+        updateUIBoxBits()
     }
 
     // A color in two floats of 16 bits each, which floats hold exactly, unpacked by ui.vert.
@@ -859,11 +874,11 @@ abstract class Renderer {
         transform.transform(x, y + height, p, 6)
 
         // A quad: top left, top right, bottom right, bottom left.
-        val box = uiBox
-        buffer.addUIVertex(p[0], p[1], 0f, 0f, c0, box)
-        buffer.addUIVertex(p[2], p[3], 1f, 0f, c1, box)
-        buffer.addUIVertex(p[4], p[5], 1f, 1f, c2, box)
-        buffer.addUIVertex(p[6], p[7], 0f, 1f, c3, box)
+        val boxBits = uiBoxBits
+        buffer.addUIVertex(p[0], p[1], 0f, 0f, c0, boxBits)
+        buffer.addUIVertex(p[2], p[3], 1f, 0f, c1, boxBits)
+        buffer.addUIVertex(p[4], p[5], 1f, 1f, c2, boxBits)
+        buffer.addUIVertex(p[6], p[7], 0f, 1f, c3, boxBits)
     }
 
     /**
@@ -960,11 +975,11 @@ abstract class Renderer {
         addUIBoxPartIfAny(buffer, transform, x, y, width, height, band, height - bottom, left, height - band, color)
 
         if (isInsideDrawn) {
-            box[3] = UI_MODE_FILL.toFloat()
+            setUIBoxMode(UI_MODE_FILL.toFloat())
             addUIBoxPart(buffer, transform, x, y, width, height, left, band, width - right, height - band, color)
             addUIBoxPartIfAny(buffer, transform, x, y, width, height, band, top, left, height - bottom, color)
             addUIBoxPartIfAny(buffer, transform, x, y, width, height, width - right, top, width - band, height - bottom, color)
-            box[3] = boxFlags
+            setUIBoxMode(boxFlags)
         }
         return true
     }
@@ -1000,11 +1015,11 @@ abstract class Renderer {
         val u1 = right / width
         val v1 = bottom / height
 
-        val box = uiBox
-        buffer.addUIVertex(p[0], p[1], u0, v0, color, box)
-        buffer.addUIVertex(p[2], p[3], u1, v0, color, box)
-        buffer.addUIVertex(p[4], p[5], u1, v1, color, box)
-        buffer.addUIVertex(p[6], p[7], u0, v1, color, box)
+        val boxBits = uiBoxBits
+        buffer.addUIVertex(p[0], p[1], u0, v0, color, boxBits)
+        buffer.addUIVertex(p[2], p[3], u1, v0, color, boxBits)
+        buffer.addUIVertex(p[4], p[5], u1, v1, color, boxBits)
+        buffer.addUIVertex(p[6], p[7], u0, v1, color, boxBits)
     }
 
     /**
@@ -1124,7 +1139,7 @@ abstract class Renderer {
         }
 
         if (isInsideFilled) {
-            box[3] = UI_MODE_FILL.toFloat()
+            setUIBoxMode(UI_MODE_FILL.toFloat())
 
             // The inner polygon as a fan of quads from its first corner.
             val firstX = centerX + directions[0] * inner
@@ -1142,7 +1157,7 @@ abstract class Renderer {
                 k += 2
             }
 
-            box[3] = boxFlags
+            setUIBoxMode(boxFlags)
         }
         return true
     }
@@ -1163,7 +1178,7 @@ abstract class Renderer {
         val v = (localY - y) / height
 
         val color = if (c0 == c1 && c0 == c3) c0 else lerpPackedColor(c0, c1, c3, u, v)
-        buffer.addUIVertex(p[0], p[1], u, v, color, uiBox)
+        buffer.addUIVertex(p[0], p[1], u, v, color, uiBoxBits)
     }
 
     // The size of a local unit on screen, the smaller of the axes'.
@@ -1500,11 +1515,11 @@ abstract class Renderer {
         transform.transform(x2 + alongX + acrossX, y2 + alongY + acrossY, p, 4)
         transform.transform(x1 - alongX + acrossX, y1 - alongY + acrossY, p, 6)
 
-        val box = uiBox
-        buffer.addUIVertex(p[0], p[1], u0, v0, fill, box)
-        buffer.addUIVertex(p[2], p[3], u1, v0, fill, box)
-        buffer.addUIVertex(p[4], p[5], u1, v1, fill, box)
-        buffer.addUIVertex(p[6], p[7], u0, v1, fill, box)
+        val boxBits = uiBoxBits
+        buffer.addUIVertex(p[0], p[1], u0, v0, fill, boxBits)
+        buffer.addUIVertex(p[2], p[3], u1, v0, fill, boxBits)
+        buffer.addUIVertex(p[4], p[5], u1, v1, fill, boxBits)
+        buffer.addUIVertex(p[6], p[7], u0, v1, fill, boxBits)
     }
 
     // The points of the last arc on a unit circle, cos and sin of each segment boundary. Arcs of
@@ -1960,6 +1975,8 @@ abstract class Renderer {
 
     open fun begin() {
         frameIndex++
+        hasScrimBackdrop = false
+        scrimBackdrop.releaseIfUnused(this)
         activeBuffer = null
         activeShader = null
         activeTexture = null
@@ -2000,6 +2017,9 @@ abstract class Renderer {
      * clips carry it, see [ShaderClip.scrim]), as to fill the window again, which on a tiler costs as much as any
      * other full-screen layer: dims and scrims cost nothing more than one mix in the draws under them.
      *
+     * What's under the frame's first scrim over more than a few draws is drawn from a picture of it while nothing in it changes, see
+     * [ScrimBackdrop].
+     *
      * Returns false, for the box to be drawn, when it isn't one color over the whole window, alpha blended,
      * untransformed but for a scale and a translation, outside any clip, scissor or pushed shader and without
      * writing depth, or when something drawn so far can't take it: a framebuffer capture (it already read the
@@ -2034,7 +2054,9 @@ abstract class Renderer {
         val top = m.d * y + m.ty
         val right = m.a * (x + width) + m.tx
         val bottom = m.d * (y + height) + m.ty
-        if (left > 0f || top > 0f || right < windowWidth || bottom < windowHeight) {
+        // Every pixel whose center is inside is filled, as the rasterizer does: the size of a scaled resolution rarely
+        // is exactly the window's.
+        if (left > 0.5f || top > 0.5f || right < windowWidth - 0.5f || bottom < windowHeight - 0.5f) {
             return false
         }
 
@@ -2044,6 +2066,19 @@ abstract class Renderer {
             val shader = command.shader ?: return false
             if (!shader.appliesScrim) return false
             if (command.blendMode !== BlendMode.Alpha && command.blendMode !== BlendMode.Opaque) return false
+        }
+
+        // The first one alone: what's under a second one, over a menu, has the menu in it.
+        // One over a few draws doesn't count, a screen's background often has its own dim.
+        var step = ScrimBackdrop.Step.Draw
+        if (!hasScrimBackdrop && scrimBackdrop.isWorth(commandBatch)) {
+            hasScrimBackdrop = true
+            step = scrimBackdrop.next(this, commandBatch, fill, window.windowWidth, window.windowHeight)
+        }
+
+        if (step == ScrimBackdrop.Step.Reuse) {
+            drawScrimBackdrop(scrimBackdrop.texture!!)
+            return true
         }
 
         val red = (fill and 0xFF) / 255f
@@ -2079,7 +2114,50 @@ abstract class Renderer {
         clear[0] = clear[0] * keep + red * clear[3]
         clear[1] = clear[1] * keep + green * clear[3]
         clear[2] = clear[2] * keep + blue * clear[3]
+
+        if (step == ScrimBackdrop.Step.Capture) {
+            captureFramebuffer(scrimBackdrop.texture!!)
+        }
         return true
+    }
+
+    private val scrimBackdrop = ScrimBackdrop()
+
+    // Whether this frame had the scrim the backdrop is for.
+    private var hasScrimBackdrop = false
+
+    // Draws the picture of everything recorded so far in its place, over the whole window.
+    private fun drawScrimBackdrop(texture: Texture) {
+        for (command in commandBatch) {
+            releaseBuffers(command)
+        }
+        commandBatch.clear()
+
+        setState(
+            shader = BuiltIn.Shaders.TextureQuad,
+            texture = texture,
+            scissor = null,
+            blendMode = BlendMode.Opaque,
+            depthState = DepthState.Default,
+            uniformSet = EMPTY_UNIFORMS,
+            clip = null
+        )
+
+        // The capture is upside down when the framebuffer starts at the bottom.
+        val top = if (framebufferOrigin == FramebufferOrigin.BottomLeft) 1f else 0f
+        val bottom = 1f - top
+        val width = texture.width
+        val height = texture.height
+
+        geometryBuffer().apply {
+            addVertex(0f, 0f, 0f, top, Color4.White)
+            addVertex(width, 0f, 1f, top, Color4.White)
+            addVertex(width, height, 1f, bottom, Color4.White)
+
+            addVertex(0f, 0f, 0f, top, Color4.White)
+            addVertex(width, height, 1f, bottom, Color4.White)
+            addVertex(0f, height, 0f, bottom, Color4.White)
+        }
     }
 
     // The command was executed (or dropped), its buffers can be rewritten.
@@ -2147,7 +2225,7 @@ abstract class Renderer {
         }
 
         // The box of every glyph, of which only the mode is read.
-        private val UI_TEXT_BOX = FloatArray(UI_BOX_FLOATS).also { it[3] = UI_MODE_TEXT.toFloat() }
+        private val UI_TEXT_BOX = IntArray(UI_BOX_FLOATS).also { it[3] = UI_MODE_TEXT.toFloat().toRawBits() }
 
         // Shared by every draw without uniforms of its own. Nothing writes to it, commands and
         // shaders only read their set.

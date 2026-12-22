@@ -477,7 +477,7 @@ abstract class Component {
     /**
      * Applies to [matrix], the transformation of this component to the window when it has no parent, how the
      * space it's laid out in is placed in the window. Scenes laid out in the engine's
-     * [reference size][com.reco1l.verktex.Verktex.referenceSize] are scaled and moved there.
+     * [resolution][com.reco1l.verktex.Verktex.resolutionPolicy] are scaled and moved there.
      */
     internal open fun applyRootTransformation(matrix: Mat2) {}
 
@@ -1100,7 +1100,7 @@ abstract class Component {
         // A scissor is enough for a rectangle aligned to the screen, and costs nothing in the shaders.
         // Rounded corners, rotations and skews need the shaders' clip.
         var isShaderClipped = false
-        val isClipped = clipping != ClipMode.Disabled
+        val isClipped = clipping != ClipMode.Disabled && needsClipping()
 
         if (isClipped) {
             val area = clippingArea()
@@ -1144,6 +1144,12 @@ abstract class Component {
      * local space, e.g. a [StateHighlight].
      */
     protected open fun drawOverBackground(renderer: Renderer) {}
+
+    /**
+     * Whether something of the content could be cut by the [clipping] when it's enabled. A clip can't share the draw
+     * commands of what's around it, so a component that knows its content fits skips it.
+     */
+    protected open fun needsClipping() = true
 
     /**
      * The rectangle the content is clipped to while [clipping] is enabled, in local space as its left, top,

@@ -127,18 +127,19 @@ abstract class Buffer : GPUResource() {
     }
 
     /**
-     * Puts a vertex of the default layout's attributes followed by the first [extraCount] floats of [extra], e.g. the
-     * box parameters of [VertexLayout.UI], checking the capacity once.
+     * Puts a vertex of the default layout's attributes followed by [extra], the bits of the floats after them, e.g. the
+     * box parameters of [VertexLayout.UI]: they're the same for every vertex of a box or a text, so they're converted
+     * once and copied.
      */
-    fun putVertex(x: Float, y: Float, u: Float, v: Float, packedRGBA: Int, extra: FloatArray, extraCount: Int) {
-        if (pendingByteCount != 0 || _wordCount + 5 + extraCount > _words.size) {
-            requireCapacity(VERTEX_STRIDE + extraCount * 4)
+    fun putVertex(x: Float, y: Float, u: Float, v: Float, packedRGBA: Int, extra: IntArray) {
+        if (pendingByteCount != 0 || _wordCount + 5 + extra.size > _words.size) {
+            requireCapacity(VERTEX_STRIDE + extra.size * 4)
         }
 
         // Bytes pending to make up a word would be interleaved, written one value at a time as before.
         if (pendingByteCount != 0) {
             putFloat(x); putFloat(y); putFloat(u); putFloat(v); putPackedBytes(packedRGBA)
-            for (i in 0 until extraCount) putFloat(extra[i])
+            for (bits in extra) putPackedBytes(bits)
             return
         }
 
@@ -149,10 +150,8 @@ abstract class Buffer : GPUResource() {
         words[i++] = u.toRawBits()
         words[i++] = v.toRawBits()
         words[i++] = packedRGBA
-        for (j in 0 until extraCount) {
-            words[i++] = extra[j].toRawBits()
-        }
-        _wordCount = i
+        extra.copyInto(words, i)
+        _wordCount = i + extra.size
     }
 
     /**

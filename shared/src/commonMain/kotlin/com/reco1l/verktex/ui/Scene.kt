@@ -2,6 +2,7 @@ package com.reco1l.verktex.ui
 
 import com.reco1l.verktex.time.monotonicNanos
 import com.reco1l.verktex.PerformanceStats
+import com.reco1l.verktex.ResolutionPolicy
 import com.reco1l.verktex.Verktex
 import com.reco1l.verktex.data.LayoutConstraints
 import com.reco1l.verktex.data.Mat2
@@ -20,8 +21,8 @@ import com.reco1l.verktex.ui.container.Container
  * the scene is in, whether it's a root of the engine, an overlay or embedded. Something drawn behind the content over the whole scene, padding aside, is its
  * [background], e.g. a [com.reco1l.verktex.data.Background.Component].
  *
- * As a root of the engine, it's laid out over the window, or in the engine's
- * [reference size][Verktex.referenceSize] when it has one and the scene [followsReferenceSize].
+ * As a root of the engine, it's laid out in the resolution the engine's [policy][Verktex.resolutionPolicy]
+ * gives, or over the window when it doesn't [follow it][followsResolutionPolicy].
  */
 open class Scene : Container() {
 
@@ -40,11 +41,11 @@ open class Scene : Container() {
         get() = parent != null
 
     /**
-     * Whether, as a root of the engine, the scene is laid out in the engine's
-     * [reference size][Verktex.referenceSize] when it has one, drawn scaled to fit the window and centered in it.
-     * Otherwise it's laid out over the window, as the engine's background and its diagnostics are.
+     * Whether, as a root of the engine, the scene is laid out in the resolution of the engine's
+     * [policy][Verktex.resolutionPolicy]. Otherwise it's laid out over the window, in its pixels, as the engine's
+     * background is.
      */
-    var followsReferenceSize = true
+    var followsResolutionPolicy = true
         set(value) {
             if (field != value) {
                 field = value
@@ -81,12 +82,12 @@ open class Scene : Container() {
     }
 
     /**
-     * Lays the scene out as a root of the engine in a window of [windowWidth] by [windowHeight] pixels: over it, or
-     * in the engine's [reference size][Verktex.referenceSize], see [followsReferenceSize].
+     * Lays the scene out as a root of the engine in a window of [windowWidth] by [windowHeight] pixels, in the
+     * resolution of the engine's [policy][Verktex.resolutionPolicy], see [followsResolutionPolicy].
      */
     internal fun layoutInWindow(windowWidth: Float, windowHeight: Float) {
 
-        val space = RootSpace.of(windowWidth, windowHeight, Verktex.referenceSize.takeIf { followsReferenceSize })
+        val space = RootSpace.of(windowWidth, windowHeight, if (followsResolutionPolicy) Verktex.resolutionPolicy else ResolutionPolicy.Window)
 
         if (space != rootSpace) {
             // Measured again: the space changed, or the safe area it keeps with it.

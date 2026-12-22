@@ -23,7 +23,7 @@ interface SafeAreaRoot {
  * The component the safe area of this one is measured from: itself or its closest ancestor that is a
  * [SafeAreaRoot], otherwise its topmost ancestor, laid out over the window (e.g. a scene or the
  * overlays of the engine), along with the safe area it keeps: the window's, in the space of a scene
- * laid out in the engine's [reference size][Verktex.referenceSize].
+ * laid out in the engine's [resolution][Verktex.resolutionPolicy].
  */
 internal fun Component.findSafeAreaReference(): Pair<Component, Vec4> {
     var current: Component = this

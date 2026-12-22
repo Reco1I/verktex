@@ -1,5 +1,6 @@
 package com.reco1l.verktex.graphics
 
+import kotlin.concurrent.Volatile
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.atomicfu.locks.SynchronizedObject
 import com.reco1l.verktex.data.Vec4
@@ -55,6 +56,19 @@ abstract class Texture : GPUResource() {
 
     private val regions = mutableListOf<Region>()
     private val pendingUploads = mutableListOf<Region>()
+
+    /**
+     * Whether a source still has to be written, see [invalidateRegion], so what's drawn with the texture may change.
+     */
+    internal val hasPendingUploads: Boolean
+        get() = synchronized(lock) { pendingUploads.isNotEmpty() }
+
+    /**
+     * Goes up each time pixels are written to the texture.
+     */
+    @Volatile
+    internal var contentVersion = 0
+        private set
 
     private var freeRegionsInitialized = false
 
@@ -254,6 +268,7 @@ abstract class Texture : GPUResource() {
 
     private fun writePendingUploads() {
         if (pendingUploads.isEmpty()) return
+        contentVersion++
 
         // Regions whose source isn't ready yet are kept, they're uploaded on a later bind.
         var waiting: MutableList<Region>? = null
