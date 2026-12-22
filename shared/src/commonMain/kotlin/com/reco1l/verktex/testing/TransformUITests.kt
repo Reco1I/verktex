@@ -97,11 +97,11 @@ internal fun UITestSuite.addTransformTests() {
         }
         step("Move") {
             target.transformSequence {
-                moveToX((-200f).dip.toPixels(), duration, easing)
+                translateToX((-200f).dip.toPixels(), duration, easing)
                 then()
-                moveToX(200f.dip.toPixels(), duration * 2f, easing)
+                translateToX(200f.dip.toPixels(), duration * 2f, easing)
                 then()
-                moveToX(0f, duration, back())
+                translateToX(0f, duration, back())
             }
         }
         step("Color") {
@@ -132,25 +132,25 @@ internal fun UITestSuite.addTransformTests() {
                 scaleTo(1.4f, duration, easing)
                 rotateTo(target.rotationZ + 180f, duration, easing)
                 colorTo(Color3(1f, 0.8f, 0.3f), duration, easing)
-                moveTo(0f, (-60f).dip.toPixels(), duration, easing)
+                translateTo(0f, (-60f).dip.toPixels(), duration, easing)
                 then()
                 scaleTo(1f, duration, back())
                 colorTo(Colors.White, duration, back())
-                moveTo(0f, 0f, duration, back())
+                translateTo(0f, 0f, duration, back())
             }
         }
         step("Around a square") {
             val side = 160f.dip.toPixels()
             target.transformSequence {
-                moveTo(-side, -side / 2f, duration, easing)
+                translateTo(-side, -side / 2f, duration, easing)
                 then()
-                moveTo(side, -side / 2f, duration, easing)
+                translateTo(side, -side / 2f, duration, easing)
                 then()
-                moveTo(side, side / 2f, duration, easing)
+                translateTo(side, side / 2f, duration, easing)
                 then()
-                moveTo(-side, side / 2f, duration, easing)
+                translateTo(-side, side / 2f, duration, easing)
                 then()
-                moveTo(0f, 0f, duration, easing)
+                translateTo(0f, 0f, duration, easing)
             }
         }
         step("Chain with delays") {
@@ -178,9 +178,9 @@ internal fun UITestSuite.addTransformTests() {
         step("Wave") {
             row.forEachIndexed { index, box ->
                 box.transformSequence(delay = index * 0.06f) {
-                    moveToY((-40f).dip.toPixels(), duration / 2f, easing)
+                    translateToY((-40f).dip.toPixels(), duration / 2f, easing)
                     then()
-                    moveToY(0f, duration / 2f, back())
+                    translateToY(0f, duration / 2f, back())
                 }
             }
         }
@@ -199,9 +199,9 @@ internal fun UITestSuite.addTransformTests() {
             row.forEachIndexed { index, box ->
                 val offset = (offsets[index] - index) * 52f.dip.toPixels()
                 box.transformSequence {
-                    moveToX(offset, duration, easing)
+                    translateToX(offset, duration, easing)
                     then(0.4f)
-                    moveToX(0f, duration, back())
+                    translateToX(0f, duration, back())
                 }
             }
         }
@@ -209,8 +209,8 @@ internal fun UITestSuite.addTransformTests() {
         stepLabel("Interruptions")
         // The latest transform on a property replaces the running one, from where it is.
         step("Retarget halfway") {
-            target.transformSequence { moveToX(240f.dip.toPixels(), duration * 2f, easing) }
-            target.transformSequence(delay = duration) { moveToX((-240f).dip.toPixels(), duration * 2f, easing) }
+            target.transformSequence { translateToX(240f.dip.toPixels(), duration * 2f, easing) }
+            target.transformSequence(delay = duration) { translateToX((-240f).dip.toPixels(), duration * 2f, easing) }
         }
         step("Start in the past") {
             target.transformSequence(delay = -duration / 2f) { rotateTo(target.rotationZ + 180f, duration, easing) }

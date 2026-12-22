@@ -31,6 +31,7 @@ import com.reco1l.verktex.ui.Icon
 import com.reco1l.verktex.ui.container.Container
 import com.reco1l.verktex.ui.container.LinearContainer
 import com.reco1l.verktex.ui.shape.Box
+import com.reco1l.verktex.ui.text.IconSource
 import com.reco1l.verktex.ui.text.Text
 import kotlin.math.min
 import com.reco1l.verktex.ui.themed
@@ -114,7 +115,7 @@ open class TextInput(initialValue: String = "") : Control<String>(initialValue),
     /**
      * The icon displayed before the text. If set to null, no leading icon is displayed.
      */
-    var leadingIcon: Text.IconLookup? = null
+    var leadingIcon: IconSource? = null
         set(value) {
             if (field == value) return
             field = value
@@ -124,7 +125,7 @@ open class TextInput(initialValue: String = "") : Control<String>(initialValue),
     /**
      * The icon displayed after the text. If set to null, no trailing icon is displayed.
      */
-    var trailingIcon: Text.IconLookup? = null
+    var trailingIcon: IconSource? = null
         set(value) {
             if (field == value) return
             field = value
@@ -369,12 +370,9 @@ open class TextInput(initialValue: String = "") : Control<String>(initialValue),
 
     //endregion
 
-    private fun Icon.setIcon(icon: Text.IconLookup?) {
+    private fun Icon.setIcon(icon: IconSource?) {
         isVisible = icon != null
-        if (icon != null) {
-            iconCode = icon.code
-            iconFamily = icon.family
-        }
+        if (icon != null) source = icon
     }
 
     private fun updateVisuals() {

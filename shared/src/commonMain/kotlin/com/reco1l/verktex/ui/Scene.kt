@@ -54,6 +54,17 @@ open class Scene : Container() {
         }
 
     /**
+     * Whether the scene below this one in the stack is still shown: drawn under this one and updated, without getting
+     * any input, for a scene that covers a part of it or dims it, such as a menu over a screen. It left
+     * ([onLeave]) as this one was pushed all the same, and enters again as it's popped.
+     *
+     * A scene covering the whole window leaves it off, so nothing is drawn under it. It isn't followed by a
+     * [scene host][com.reco1l.verktex.SceneHost], which decides what it shows.
+     */
+    open val showsSceneBelow: Boolean
+        get() = false
+
+    /**
      * The space the scene was last laid out in as a root of the engine, and how it's placed in the window.
      */
     internal var rootSpace: RootSpace? = null

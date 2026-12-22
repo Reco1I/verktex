@@ -236,7 +236,7 @@ class KeptTransformsTest {
 
     @Test
     fun `Scale and movement are applied`() {
-        component.transformsAt(0f) { scaleTo(2f, 1f).moveTo(10f, 20f, 1f).rotateTo(90f, 1f) }
+        component.transformsAt(0f) { scaleTo(2f, 1f).translateTo(10f, 20f, 1f).rotateTo(90f, 1f) }
 
         seek(1f)
 
@@ -312,12 +312,12 @@ class KeptTransformsTest {
     @Test
     fun `Fixed start values replace the chained ones`() {
         component.transformsAt(0f) {
-            moveToX(100f, 1f).from(0f)
-            moveTo(10f, 20f, 1f).from(0f, 0f)
+            translateToX(100f, 1f).from(0f)
+            translateTo(10f, 20f, 1f).from(0f, 0f)
             scaleTo(2f, 1f).from(1f, 3f)
             colorTo(com.reco1l.verktex.data.Colors.White, 1f).from(com.reco1l.verktex.data.Colors.Black)
         }
-        component.transformsAt(5f) { moveToX(200f, 1f).from(50f) }
+        component.transformsAt(5f) { translateToX(200f, 1f).from(50f) }
 
         seek(0.5f)
         assertEquals(5f, component.translationX.resolve(0f), 1e-4f)
@@ -339,8 +339,8 @@ class KeptTransformsTest {
     @Test
     fun `Interleaved loops apply the iteration that started last`() {
         // Out and back, every 2 seconds from 1: osu! storyboards loop several commands of a property together.
-        component.transformsAt(1f) { moveToX(100f, 1f).from(0f).loop(3, 2f) }
-        component.transformsAt(2f) { moveToX(0f, 1f).from(100f).loop(3, 2f) }
+        component.transformsAt(1f) { translateToX(100f, 1f).from(0f).loop(3, 2f) }
+        component.transformsAt(2f) { translateToX(0f, 1f).from(100f).loop(3, 2f) }
 
         seek(1.5f)
         assertEquals(50f, component.translationX.resolve(0f), 1e-3f)

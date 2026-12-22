@@ -48,10 +48,15 @@ default, sets the value on the next update.
 | `scaleTo(value)`              | `scaleX` and `scaleY`, together.                                    |
 | `fadeTo(value)`               | `alpha`.                                                            |
 | `fadeIn()` / `fadeOut()`      | `alpha` to 1 / 0.                                                   |
-| `moveTo(x, y)`                | `translationX` and `translationY`, in pixels.                       |
-| `moveToX(value)`              | `translationX`, in pixels.                                          |
+| `translateTo(x, y)`           | `translationX` and `translationY`, in pixels.                       |
+| `translateToX(value)`         | `translationX`, in pixels.                                          |
+| `moveTo(x, y)`                | `x` and `y`, the actual position, in pixels.                        |
+| `moveToX(value)`              | `x`, in pixels.                                                     |
+| `widthTo(value)`              | `width`, in pixels.                                                 |
+| `heightTo(value)`             | `height`, in pixels.                                                |
 | `rotateTo(degrees)`           | `rotationZ`.                                                        |
 | `colorTo(color)`              | The RGB channels of `color`. Its alpha is left to `fadeTo`.         |
+| `backgroundColorTo(color)`    | The color of `background`, its alpha included.                      |
 | `delay(duration)`             | Nothing. Use it to run code later, with `after`.                    |
 
 All of them take an optional `easing` as their third (or fourth) argument, `Easing.None` (linear) by
@@ -69,7 +74,11 @@ Each function returns the `Transform`, which can be chained with:
 
 Translation is given in pixels and is set as `translationX = value.px`. A translation the component
 had in another unit, such as a percentage of its size, is resolved to pixels when the transform
-starts.
+starts. The same goes for a position or a size.
+
+`translateTo` offsets what is drawn without a layout, `moveTo`, `widthTo` and `heightTo` change the layout: prefer
+`translateTo` for an effect that comes back to where the component is, and `moveTo` to leave it somewhere else, e.g. in
+code that then reads `position`.
 
 ## Sequences
 
@@ -87,16 +96,16 @@ starts.
 - `after { … }` calls back when the transforms added so far (since the last `at`) have ended. On an
   empty sequence, it calls back on the next update.
 
-Besides the functions above, a sequence has `scaleXTo`/`scaleYTo`, `moveToY`, `colorTo(r, g, b)`,
+Besides the functions above, a sequence has `scaleXTo`/`scaleYTo`, `translateToY`, `moveToY`, `colorTo(r, g, b)`,
 `animate`/`animateColor`, and `fadeInFrom(from)`, which fades in from `from` whatever the alpha was.
 
 ```kotlin
 target.transformSequence(delay = 0.5f) {
-    moveToX(-100f, 0.3f, Easing.OutQuad)
+    translateToX(-100f, 0.3f, Easing.OutQuad)
     then()
-    moveToX(100f, 0.6f, Easing.InOutQuad)
+    translateToX(100f, 0.6f, Easing.InOutQuad)
     then()
-    moveToX(0f, 0.3f, Easing.InQuad)
+    translateToX(0f, 0.3f, Easing.InQuad)
     after { log("Back in place") }
 }
 ```
@@ -189,7 +198,7 @@ On each update, for each property:
 
 Two modifiers of a sequence change the transform added last, kept or running:
 
-- `from(x)`, `from(x, y)` (the second value of a `scaleTo` or a `moveTo`), `from(color)` (a `colorTo`'s
+- `from(x)`, `from(x, y)` (the second value of a `scaleTo` or a `translateTo`), `from(color)` (a `colorTo`'s
   `Color3` or an `animateColor`'s `Color4`) make it start from the value given instead of where the
   previous kept transform on its property ends, as `fadeInFrom` does for alpha. The property is held at
   that value before it starts if it's the first. Timelines that give each step both its values, such as

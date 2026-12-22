@@ -4,9 +4,11 @@ import kotlin.jvm.JvmOverloads
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import com.reco1l.verktex.data.Background
 import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.data.Color4
 import com.reco1l.verktex.data.Colors
+import com.reco1l.verktex.data.Dimension
 import com.reco1l.verktex.data.px
 import com.reco1l.verktex.math.ColorInterpolation
 import com.reco1l.verktex.math.Easing
@@ -178,7 +180,7 @@ class Transform internal constructor(internal val target: Component) {
     }
 
     /**
-     * Makes it start from [x] (and [y], the second value of a scale or a translation) instead of the value the
+     * Makes it start from [x] (and [y], the second value of a scale, a translation or a position) instead of the value the
      * property has or the one the previous kept transform on it ends at.
      */
     internal fun startFrom(x: Float, y: Float = x) {
@@ -313,6 +315,14 @@ class Transform internal constructor(internal val target: Component) {
                 if (mask and TRANSLATION_X != 0) target.translationX = lerp(startX, endX, progress).px
                 if (mask and TRANSLATION_Y != 0) target.translationY = lerp(startY, endY, progress).px
             }
+            Kind.PositionX -> target.x = lerp(startX, endX, progress).px
+            Kind.PositionY -> target.y = lerp(startX, endX, progress).px
+            Kind.Position -> {
+                if (mask and POSITION_X != 0) target.x = lerp(startX, endX, progress).px
+                if (mask and POSITION_Y != 0) target.y = lerp(startY, endY, progress).px
+            }
+            Kind.Width -> target.width = lerp(startX, endX, progress).px
+            Kind.Height -> target.height = lerp(startX, endX, progress).px
             Kind.Color -> target.color = ColorInterpolation.colorAt(progress, startRGB, endRGB, 0f, 1f)
             Kind.CustomFloat -> floatProperty!!.value = lerp(startX, endX, progress)
             Kind.CustomColor -> colorProperty!!.value = ColorInterpolation.colorAt(progress, startColor, endColor, 0f, 1f)
@@ -350,6 +360,14 @@ class Transform internal constructor(internal val target: Component) {
                 startX = target.translationX.resolve(target.bounds.width)
                 startY = target.translationY.resolve(target.bounds.height)
             }
+            Kind.PositionX -> startX = target.position.x
+            Kind.PositionY -> startX = target.position.y
+            Kind.Position -> {
+                startX = target.position.x
+                startY = target.position.y
+            }
+            Kind.Width -> startX = target.currentWidth()
+            Kind.Height -> startX = target.currentHeight()
             Kind.Color -> startRGB = target.color
             Kind.CustomFloat -> startX = floatProperty!!.value
             Kind.CustomColor -> startColor = colorProperty!!.value
@@ -360,7 +378,8 @@ class Transform internal constructor(internal val target: Component) {
      * Whether the given property of a two-property kind is held in [startY] and [endY].
      */
     internal fun isSecondValue(property: Int) =
-        (kind == Kind.Scale && property == SCALE_Y) || (kind == Kind.Translation && property == TRANSLATION_Y)
+        (kind == Kind.Scale && property == SCALE_Y) || (kind == Kind.Translation && property == TRANSLATION_Y) ||
+                (kind == Kind.Position && property == POSITION_Y)
 
     private fun lerp(start: Float, end: Float, progress: Float) = start + (end - start) * progress
 
@@ -376,6 +395,11 @@ class Transform internal constructor(internal val target: Component) {
         TranslationX(TRANSLATION_X),
         TranslationY(TRANSLATION_Y),
         Translation(TRANSLATION_X or TRANSLATION_Y),
+        PositionX(POSITION_X),
+        PositionY(POSITION_Y),
+        Position(POSITION_X or POSITION_Y),
+        Width(WIDTH),
+        Height(HEIGHT),
         Color(COLOR),
         CustomFloat(0),
         CustomColor(0)
@@ -388,11 +412,15 @@ class Transform internal constructor(internal val target: Component) {
         const val ROTATION = 1 shl 3
         const val TRANSLATION_X = 1 shl 4
         const val TRANSLATION_Y = 1 shl 5
-        const val COLOR = 1 shl 6
+        const val POSITION_X = 1 shl 6
+        const val POSITION_Y = 1 shl 7
+        const val WIDTH = 1 shl 8
+        const val HEIGHT = 1 shl 9
+        const val COLOR = 1 shl 10
 
         // The float properties, those but the color.
-        const val FLOAT_PROPERTY_COUNT = 6
-        const val ALL_PROPERTIES = (1 shl 7) - 1
+        const val FLOAT_PROPERTY_COUNT = 10
+        const val ALL_PROPERTIES = (1 shl 11) - 1
     }
 }
 
@@ -415,6 +443,17 @@ internal class TransformTracker {
     private val freeKept = ArrayList<Transform>()
 
     private val finished = ArrayList<Transform>()
+
+    private var backgroundColor: AnimatableColor? = null
+
+    /**
+     * The color of [target]'s background as a property, the same one each time: it's what tells which transforms
+     * animate it.
+     */
+    fun backgroundColorOf(target: Component): AnimatableColor = backgroundColor ?: animatableColor(
+        get = { (target.background as? Background.Color)?.color ?: Color4.Transparent },
+        set = { target.background = Background.Color(it) }
+    ).also { backgroundColor = it }
 
     private val dueCallbacks = ArrayList<OnTransformFinished>()
 
@@ -541,6 +580,10 @@ internal class TransformTracker {
         Transform.ROTATION -> target.rotationZ
         Transform.TRANSLATION_X -> target.translationX.resolve(target.bounds.width)
         Transform.TRANSLATION_Y -> target.translationY.resolve(target.bounds.height)
+        Transform.POSITION_X -> target.position.x
+        Transform.POSITION_Y -> target.position.y
+        Transform.WIDTH -> target.currentWidth()
+        Transform.HEIGHT -> target.currentHeight()
         else -> 0f
     }
 
@@ -1096,8 +1139,8 @@ class TransformSequence internal constructor(
 
 
     /**
-     * Makes the transform added last start from [x] (and [y], the second value of a [scaleTo] or a [moveTo]), whatever
-     * the property's value or the end of the previous kept transform on it, e.g. `moveToX(100f, 1f).from(0f)`.
+     * Makes the transform added last start from [x] (and [y], the second value of a [scaleTo], a [translateTo] or a [moveTo]), whatever
+     * the property's value or the end of the previous kept transform on it, e.g. `translateToX(100f, 1f).from(0f)`.
      */
     @JvmOverloads
     fun from(x: Float, y: Float = x): TransformSequence {
@@ -1167,16 +1210,42 @@ class TransformSequence internal constructor(
     fun fadeInFrom(from: Float, duration: Float = 0f, easing: Easing = Easing.None) =
         add(Transform.Kind.Alpha, duration, easing, 1f, from = from)
 
+    /**
+     * Changes the component's position ([Component.x] and [Component.y]), laying it out again, see [Component.moveTo].
+     */
     @JvmOverloads
     fun moveTo(x: Float, y: Float, duration: Float = 0f, easing: Easing = Easing.None) =
-        add(Transform.Kind.Translation, duration, easing, x, y)
+        add(Transform.Kind.Position, duration, easing, x, y)
 
     @JvmOverloads
     fun moveToX(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
-        add(Transform.Kind.TranslationX, duration, easing, value)
+        add(Transform.Kind.PositionX, duration, easing, value)
 
     @JvmOverloads
     fun moveToY(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
+        add(Transform.Kind.PositionY, duration, easing, value)
+
+    @JvmOverloads
+    fun widthTo(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
+        add(Transform.Kind.Width, duration, easing, value)
+
+    @JvmOverloads
+    fun heightTo(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
+        add(Transform.Kind.Height, duration, easing, value)
+
+    /**
+     * Moves the component from where it's laid out ([Component.translationX] and [Component.translationY]).
+     */
+    @JvmOverloads
+    fun translateTo(x: Float, y: Float, duration: Float = 0f, easing: Easing = Easing.None) =
+        add(Transform.Kind.Translation, duration, easing, x, y)
+
+    @JvmOverloads
+    fun translateToX(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
+        add(Transform.Kind.TranslationX, duration, easing, value)
+
+    @JvmOverloads
+    fun translateToY(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
         add(Transform.Kind.TranslationY, duration, easing, value)
 
     @JvmOverloads
@@ -1193,6 +1262,13 @@ class TransformSequence internal constructor(
     @JvmOverloads
     fun colorTo(red: Float, green: Float, blue: Float, duration: Float = 0f, easing: Easing = Easing.None) =
         colorTo(Color3(red, green, blue), duration, easing)
+
+    /**
+     * Changes the color of the component's background, see [Component.backgroundColorTo].
+     */
+    @JvmOverloads
+    fun backgroundColorTo(color: Color4, duration: Float = 0f, easing: Easing = Easing.None) =
+        animateColor(target.transformTracker().backgroundColorOf(target), color, duration, easing)
 
     @JvmOverloads
     fun animate(property: AnimatableFloat, value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
@@ -1236,8 +1312,12 @@ inline fun Component.transformSequence(delay: Float = 0f, block: TransformSequen
     return newTransformSequence(delay).apply(block)
 }
 
-@PublishedApi
-internal fun Component.newTransformSequence(delay: Float): TransformSequence {
+/**
+ * An empty group of running transforms starting after [delay] seconds to add them to, what [transformSequence] calls
+ * its block with, e.g. for Java: `TransformsKt.newTransformSequence(box, 0.5f).fadeIn(0.2f).then().scaleTo(1.1f)`.
+ */
+@JvmOverloads
+fun Component.newTransformSequence(delay: Float = 0f): TransformSequence {
     return TransformSequence(this, transformTracker().currentTime(this) + delay, false)
 }
 
@@ -1267,8 +1347,11 @@ inline fun Component.transformsNow(block: TransformSequence.() -> Unit = {}): Tr
     return newAbsoluteSequence(transformTime).apply(block)
 }
 
-@PublishedApi
-internal fun Component.newAbsoluteSequence(time: Float): TransformSequence {
+/**
+ * An empty group of kept transforms starting at [time] to add them to, what [transformsAt] calls its block with, e.g.
+ * for Java.
+ */
+fun Component.newAbsoluteSequence(time: Float): TransformSequence {
     return TransformSequence(this, time, true)
 }
 
@@ -1313,24 +1396,72 @@ fun Component.fadeIn(duration: Float = 0f, easing: Easing = Easing.None) = fadeT
 fun Component.fadeOut(duration: Float = 0f, easing: Easing = Easing.None) = fadeTo(0f, duration, easing)
 
 /**
- * Animates [Component.translationX] and [Component.translationY] to the given pixel values, in seconds.
+ * Animates the position of the component ([Component.x] and [Component.y]) to the given pixel values, in seconds. It's
+ * laid out again as it moves: what only changes how it's drawn (a shake, a slide in) is [translateTo]'s.
  */
 @JvmOverloads
 fun Component.moveTo(x: Float, y: Float, duration: Float = 0f, easing: Easing = Easing.None) =
+    addTransform(Transform.Kind.Position, duration, easing, x, y)
+
+/**
+ * Animates [Component.x] to the given pixel value, in seconds, see [moveTo].
+ */
+@JvmOverloads
+fun Component.moveToX(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
+    addTransform(Transform.Kind.PositionX, duration, easing, value)
+
+/**
+ * Animates [Component.y] to the given pixel value, in seconds, see [moveTo].
+ */
+@JvmOverloads
+fun Component.moveToY(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
+    addTransform(Transform.Kind.PositionY, duration, easing, value)
+
+/**
+ * Animates [Component.width] to the given pixel value, in seconds, from the one it was laid out with if it isn't fixed.
+ */
+@JvmOverloads
+fun Component.widthTo(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
+    addTransform(Transform.Kind.Width, duration, easing, value)
+
+/**
+ * Animates [Component.height] to the given pixel value, in seconds, from the one it was laid out with if it isn't fixed.
+ */
+@JvmOverloads
+fun Component.heightTo(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
+    addTransform(Transform.Kind.Height, duration, easing, value)
+
+/**
+ * Animates the color of the component's background, a [Background.Color], in seconds. Any other background is replaced
+ * by one of a color, starting transparent.
+ */
+@JvmOverloads
+fun Component.backgroundColorTo(color: Color4, duration: Float = 0f, easing: Easing = Easing.None) =
+    animateColor(transformTracker().backgroundColorOf(this), color, duration, easing)
+
+private fun Component.currentWidth() = (width as? Dimension.Fixed)?.toPixels() ?: bounds.width
+
+private fun Component.currentHeight() = (height as? Dimension.Fixed)?.toPixels() ?: bounds.height
+
+/**
+ * Animates [Component.translationX] and [Component.translationY] to the given pixel values, in seconds.
+ */
+@JvmOverloads
+fun Component.translateTo(x: Float, y: Float, duration: Float = 0f, easing: Easing = Easing.None) =
     addTransform(Transform.Kind.Translation, duration, easing, x, y)
 
 /**
  * Animates [Component.translationX] to the given pixel value, in seconds.
  */
 @JvmOverloads
-fun Component.moveToX(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
+fun Component.translateToX(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
     addTransform(Transform.Kind.TranslationX, duration, easing, value)
 
 /**
  * Animates [Component.translationY] to the given pixel value, in seconds.
  */
 @JvmOverloads
-fun Component.moveToY(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
+fun Component.translateToY(value: Float, duration: Float = 0f, easing: Easing = Easing.None) =
     addTransform(Transform.Kind.TranslationY, duration, easing, value)
 
 /**

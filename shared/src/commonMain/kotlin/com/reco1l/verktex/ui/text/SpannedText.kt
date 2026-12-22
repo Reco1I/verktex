@@ -104,6 +104,11 @@ data class Span(
      * A fixed width for the span, which makes it an empty space of that width instead of text.
      */
     val spaceWidth: Dimension.Fixed? = null,
+
+    /**
+     * An icon drawn from a texture, as high as the font size, which the span is instead of text.
+     */
+    val icon: TextureIcon? = null,
 )
 
 /**
@@ -118,9 +123,9 @@ data class SpannedText(val spans: List<Span>) {
     val text: String by lazy { spans.joinToString("") { it.text } }
 
     /**
-     * Whether it is a text without styles nor spaces, as set through [Text.text].
+     * Whether it is a text without styles, spaces nor icons, as set through [Text.text].
      */
-    val isPlain: Boolean by lazy { spans.all { it.style == SpanStyle.Default && it.spaceWidth == null } }
+    val isPlain: Boolean by lazy { spans.all { it.style == SpanStyle.Default && it.spaceWidth == null && it.icon == null } }
 
 
     /**
@@ -196,9 +201,14 @@ class SpannedTextBuilder {
     /**
      * Adds an icon, centered in the line and as big as the current font size.
      */
-    fun icon(icon: Text.IconLookup) {
-        style(SpanStyle(fontFamily = icon.family, verticalAlign = SpanStyle.VerticalAlign.Center)) {
-            append(codePointToString(icon.code))
+    fun icon(icon: IconSource) {
+        when (icon) {
+            is GlyphIcon -> style(SpanStyle(fontFamily = icon.family, verticalAlign = SpanStyle.VerticalAlign.Center)) {
+                append(codePointToString(icon.code))
+            }
+            is TextureIcon -> style(SpanStyle(verticalAlign = SpanStyle.VerticalAlign.Center)) {
+                spans += Span("", currentStyle, icon = icon)
+            }
         }
     }
 
@@ -206,7 +216,7 @@ class SpannedTextBuilder {
      * Adds an icon of the given [family], Font Awesome solid icons by default (see
      * [com.reco1l.verktex.ui.FAIcon]).
      */
-    fun icon(code: Int, family: FontFamily = BuiltIn.Fonts.FontAwesomeIconSolid) = icon(Text.IconLookup(code, family))
+    fun icon(code: Int, family: FontFamily = BuiltIn.Fonts.FontAwesomeIconSolid) = icon(GlyphIcon(code, family))
 
     /**
      * Adds an empty space of the given width, e.g. between an icon and the text.

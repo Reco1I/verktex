@@ -36,6 +36,7 @@ open class TextButton : Button() {
 
         fontSettings = themed { typography.body }
         fontSize = themed { buttonStyle[density].fontSize }
+        iconSize = themed { buttonStyle[density].iconSize }
         iconSpacing = themed { buttonStyle[density].iconSpacing }
         alignment = Anchor.Center
     }
@@ -48,6 +49,7 @@ open class TextButton : Button() {
     var alignment by textComponent::alignment
     var leadingIcon by textComponent::leadingIcon
     var trailingIcon by textComponent::trailingIcon
+    var iconSize by textComponent::iconSize
     var fixedWidthIcons by textComponent::fixedWidthIcons
 
     //endregion

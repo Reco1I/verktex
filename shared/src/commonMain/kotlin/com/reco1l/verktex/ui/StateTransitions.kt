@@ -13,7 +13,7 @@ import com.reco1l.verktex.bindables.Bindable
  *
  * ```
  * val judgement = stateTransitions<HitResult> {
- *     on(HitResult.Miss) { fadeIn(0.15f).then(0.5f).fadeOut(0.2f).fromStart().moveToY(40f, 0.85f, Easing.InQuad) }
+ *     on(HitResult.Miss) { fadeIn(0.15f).then(0.5f).fadeOut(0.2f).fromStart().translateToY(40f, 0.85f, Easing.InQuad) }
  *     otherwise { scaleTo(1.4f, 0.1f).then().scaleTo(1f, 0.1f).delay(0.6f).fadeOut(0.2f) }
  * }
  *

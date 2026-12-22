@@ -2,7 +2,9 @@ package com.reco1l.verktex
 
 import com.reco1l.verktex.ui.Scene
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SceneStackTest {
@@ -36,5 +38,30 @@ class SceneStackTest {
         // The scenes it replaced can't be gone back to.
         assertSame(menu, Verktex.popScene())
         assertSame(Scene.EmptyScene, Verktex.scene)
+    }
+
+    @Test
+    fun `A scene can show the one below it`() {
+        val screen = Scene()
+        val menu = object : Scene() {
+            override val showsSceneBelow = true
+        }
+        val dialog = object : Scene() {
+            override val showsSceneBelow = true
+        }
+        val covering = Scene()
+
+        Verktex.resetScenes(screen)
+        Verktex.pushScene(menu)
+        Verktex.pushScene(dialog)
+        assertTrue(Verktex.isShown(screen))
+        assertTrue(Verktex.isShown(menu))
+        assertSame(dialog, Verktex.scene)
+
+        Verktex.pushScene(covering)
+        assertFalse(Verktex.isShown(screen))
+        assertFalse(Verktex.isShown(dialog))
+
+        Verktex.resetScenes(Scene.EmptyScene)
     }
 }

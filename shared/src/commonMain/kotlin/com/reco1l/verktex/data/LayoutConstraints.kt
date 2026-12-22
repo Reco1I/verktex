@@ -1,5 +1,6 @@
 package com.reco1l.verktex.data
 
+import kotlin.jvm.JvmField
 import kotlin.math.max
 import kotlin.math.min
 
@@ -147,6 +148,17 @@ data class LayoutConstraints(
             minHeight = (minHeight - vertical).coerceAtLeast(0f),
             maxHeight = (maxHeight - vertical).coerceAtLeast(0f)
         )
+    }
+
+
+    companion object {
+
+        /**
+         * No limits: measuring a component with them gives the size of its content, e.g. to place something next to a
+         * text before it's laid out (`text.measure(LayoutConstraints.Unbounded)`).
+         */
+        @JvmField
+        val Unbounded = LayoutConstraints(0f, Float.POSITIVE_INFINITY, 0f, Float.POSITIVE_INFINITY)
     }
 }
 

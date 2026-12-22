@@ -1,6 +1,7 @@
 package com.reco1l.verktex
 
 import com.reco1l.verktex.Verktex
+import com.reco1l.verktex.data.px
 import com.reco1l.verktex.input.Input
 import com.reco1l.verktex.input.InputEvent
 import com.reco1l.verktex.input.PointerEvent
@@ -87,5 +88,25 @@ class PointerEventTest {
         }
         assertEquals(scrollable(Action.Unknown), scrollable(Action.Cancel))
         assertEquals(-1 to false, scrollable(Action.Cancel))
+    }
+
+    @Test
+    fun draggingFartherThanTheToleranceCancelsThePress() {
+        val actions = mutableListOf<String>()
+        val container = ClickableContainer().apply {
+            dragTolerance = 10f.px
+            onActionUp = { actions += "up" }
+            onActionCancel = { actions += "cancel" }
+        }
+
+        container.onInputEvent(PointerEvent(Action.Down, Button.Left, 0, 0f, 0f))
+        assertTrue(container.onInputEvent(PointerEvent(Action.Move, Button.Left, 0, 0f, 8f)))
+        assertTrue(container.isPressed)
+
+        // Left to what's under it, as the rest of the drag is.
+        assertFalse(container.onInputEvent(PointerEvent(Action.Move, Button.Left, 0, 0f, 12f)))
+        assertFalse(container.isPressed)
+        assertFalse(container.onInputEvent(PointerEvent(Action.Up, Button.Left, 0, 0f, 12f)))
+        assertEquals(listOf("cancel"), actions)
     }
 }

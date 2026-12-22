@@ -65,6 +65,18 @@ open class Container : Component(), MutableIterable<Component> {
 
     //region Measurement
 
+    /**
+     * Whether the children are limited to the space this container has for them. Without it they keep the size they
+     * ask for even when it's larger, e.g. a background covering more than the screen, or a sprite as large as its
+     * texture. Children filling the container are as large as it either way.
+     */
+    var limitsChildren = true
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidateMeasure()
+        }
+
     override fun onMeasure(
         parentConstraints: LayoutConstraints,
         contentConstraints: LayoutConstraints
@@ -111,20 +123,21 @@ open class Container : Component(), MutableIterable<Component> {
         height is Dimension.ContentSizeFraction && child.height is Dimension.AvailableSizeFraction
 
     /**
-     * Removes the limits of the axes [child] fills while this container wraps them.
+     * Removes the limits of the axes [child] fills while this container wraps them, and of those it doesn't fill when
+     * this container doesn't [limit its children][limitsChildren].
      */
     protected fun LayoutConstraints.withoutFillLimits(child: Component): LayoutConstraints {
-        val fillsWidth = fillsWrappedWidth(child)
-        val fillsHeight = fillsWrappedHeight(child)
+        val freesWidth = fillsWrappedWidth(child) || !limitsChildren && child.width !is Dimension.AvailableSizeFraction
+        val freesHeight = fillsWrappedHeight(child) || !limitsChildren && child.height !is Dimension.AvailableSizeFraction
 
-        // Most children fill nothing wrapped, measured with the same constraints without a copy.
-        if (!fillsWidth && !fillsHeight) {
+        // Most children are limited on both axes, measured with the same constraints without a copy.
+        if (!freesWidth && !freesHeight) {
             return this
         }
 
         return copy(
-            maxWidth = if (fillsWidth) Float.POSITIVE_INFINITY else maxWidth,
-            maxHeight = if (fillsHeight) Float.POSITIVE_INFINITY else maxHeight
+            maxWidth = if (freesWidth) Float.POSITIVE_INFINITY else maxWidth,
+            maxHeight = if (freesHeight) Float.POSITIVE_INFINITY else maxHeight
         )
     }
 
@@ -440,6 +453,22 @@ open class Container : Component(), MutableIterable<Component> {
 
 
     /**
+     * Moves [child] to [index] among the children, which is its place in the drawing order and in the layouts placing
+     * the children one after another. It isn't detached meanwhile.
+     */
+    @RunOnDrawWorker
+    fun moveChild(child: Component, index: Int) {
+        require(child.parent === this) { "The component is not a child of this container." }
+
+        if (children.getOrNull(index) === child) {
+            return
+        }
+        children.remove(child)
+        children.add(index.coerceIn(0, children.size), child)
+        invalidateMeasure()
+    }
+
+    /**
      * Propagates the given action to this component and all of its children recursively.
      */
     fun propagate(action: (Component) -> Unit) {
@@ -477,6 +506,7 @@ open class Container : Component(), MutableIterable<Component> {
         properties.section("Container") {
             add("Children", childCount)
             add("Intercepts input", isInterceptingInput)
+            add("Limits children", limitsChildren)
         }
     }
 }

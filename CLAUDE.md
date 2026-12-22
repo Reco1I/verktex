@@ -176,6 +176,15 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   played at a time: transitions' `play`, or code keyed by the state placing each piece's transforms with
   `transformsAt(time)` when it changes several components (`docs/transitions.md#running-or-kept`). A component drawn in another layer
   than its parent's is drawn through a `Proxy` (`docs/proxies.md`).
+- `moveTo` animates a component's position and `translateTo` its translation, which is only drawn: it needs no layout.
+  `Component.position` gets the position in pixels.
+- An icon is an `IconSource`: a `GlyphIcon` of an icon font or a `TextureIcon`. Every component showing icons
+  (`leadingIcon`/`trailingIcon`, `Icon`, `SpannedText`) takes either.
+- A menu shown over a scene is a `Scene` with `showsSceneBelow`, pushed over it: the scene below is drawn and updated
+  but gets no input, and `Verktex.isShown(scene)` tells if a scene is still seen.
+- A container limits its children to its content size: `limitsChildren = false` lets them be as large as they want, for
+  a container that only groups them. A `ClickableContainer` in a list that scrolls by itself lets a dragged press go
+  with `dragTolerance`; in a `ScrollableContainer` it needs nothing.
 - A component's color is a `Color3` (`Component.color`) and its opacity its own `alpha`, so changing
   one never changes the other (`colorTo`/`fadeTo`). Colors with an opacity of their own (backgrounds,
   borders, shadows, vertex colors) are `Color4`s; `Color3.alpha(a)` gives one and `Color4.rgb` takes

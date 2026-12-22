@@ -99,7 +99,7 @@ open class Text : Canvas() {
     /**
      * The leading icon to be displayed before the text. If set to null, no leading icon will be displayed.
      */
-    var leadingIcon: IconLookup? = null
+    var leadingIcon: IconSource? = null
         set(value) {
             if (field == value) return
             field = value
@@ -109,17 +109,22 @@ open class Text : Canvas() {
     /**
      * The trailing icon to be displayed after the text. If set to null, no trailing icon will be displayed.
      */
-    var trailingIcon: IconLookup? = null
+    var trailingIcon: IconSource? = null
         set(value) {
             if (field == value) return
             field = value
             invalidateMeasure()
         }
 
+    /**
+     * The size of the leading and trailing icons, the font size when it's null.
+     */
+    var iconSize: Dimension.Fixed? by themeable(null) { invalidateMeasure() }
+
     var iconSpacing: Dimension.Fixed by themeable(0f.px) { invalidateMeasure() }
 
     /**
-     * Whether the icons are centered in cells of the same width, [FIXED_ICON_WIDTH] times the font size,
+     * Whether the icons are centered in cells of the same width, [FIXED_ICON_WIDTH] times their size,
      * as Font Awesome's fixed width icons, so texts with different icons start at the same position.
      */
     var fixedWidthIcons = false
@@ -302,6 +307,8 @@ open class Text : Canvas() {
         val verticalAlign: SpanStyle.VerticalAlign,
         val x: Float,
         val width: Float,
+        val icon: TextureIcon? = null,
+        val iconHeight: Float = 0f,
     )
 
     /**
@@ -325,6 +332,8 @@ open class Text : Canvas() {
         val verticalAlign: SpanStyle.VerticalAlign,
         val spaceWidth: Float,
         val isSpace: Boolean,
+        val icon: TextureIcon?,
+        val iconHeight: Float,
     )
 
     private var lines = listOf<TextLine>()
@@ -343,26 +352,30 @@ open class Text : Canvas() {
 
         return buildSpannedText {
             if (leadingIcon != null) {
-                fixedWidthIcon(leadingIcon)
+                size(iconSize ?: fontSize) { fixedWidthIcon(leadingIcon) }
                 space(iconSpacing)
             }
             +spannedText
             if (trailingIcon != null) {
                 space(iconSpacing)
-                fixedWidthIcon(trailingIcon)
+                size(iconSize ?: fontSize) { fixedWidthIcon(trailingIcon) }
             }
         }.spans
     }
 
     // With fixed width icons, the space the glyph leaves in its cell is split on both sides.
-    private fun SpannedTextBuilder.fixedWidthIcon(icon: IconLookup) {
+    private fun SpannedTextBuilder.fixedWidthIcon(icon: IconSource) {
         if (!fixedWidthIcons) {
             icon(icon)
             return
         }
 
-        val size = fontSize.toPixels()
-        val advance = icon.getGlyph(fontSize, fontWeight, fontStyle).advance
+        val iconSize = iconSize ?: fontSize
+        val size = iconSize.toPixels()
+        val advance = when (icon) {
+            is GlyphIcon -> icon.getGlyph(iconSize, fontWeight, fontStyle).advance
+            is TextureIcon -> icon.widthFor(size)
+        }
         val margin = ((size * FIXED_ICON_WIDTH - advance) / 2f).coerceAtLeast(0f)
 
         space(margin.px)
@@ -382,6 +395,8 @@ open class Text : Canvas() {
             verticalAlign = style.verticalAlign ?: SpanStyle.VerticalAlign.Baseline,
             spaceWidth = span.spaceWidth?.toPixels() ?: 0f,
             isSpace = span.spaceWidth != null,
+            icon = span.icon,
+            iconHeight = if (span.icon != null) (style.fontSize ?: fontSize).toPixels() else 0f,
         )
     }
 
@@ -403,9 +418,9 @@ open class Text : Canvas() {
         val cellKind = mutableListOf<Int>()
 
         spans.forEachIndexed { spanIndex, span ->
-            if (span.isSpace) {
+            if (span.isSpace || span.icon != null) {
                 cellSpan += spanIndex; cellStart += 0; cellEnd += 0
-                cellAdvance += span.spaceWidth; cellKerning += 0f; cellKind += CELL_TEXT
+                cellAdvance += span.icon?.widthFor(span.iconHeight) ?: span.spaceWidth; cellKerning += 0f; cellKind += CELL_TEXT
                 return@forEachIndexed
             }
 
@@ -500,8 +515,8 @@ open class Text : Canvas() {
                     cell++
                 }
 
-                val text = if (span.isSpace) "" else span.text.substring(cellStart[fragmentStart], cellEnd[cell - 1])
-                fragments += Fragment(text, span.font, span.color, span.backgroundColor, span.verticalAlign, x, width)
+                val text = if (span.isSpace || span.icon != null) "" else span.text.substring(cellStart[fragmentStart], cellEnd[cell - 1])
+                fragments += Fragment(text, span.font, span.color, span.backgroundColor, span.verticalAlign, x, width, span.icon, span.iconHeight)
                 x += width
             }
 
@@ -524,6 +539,8 @@ open class Text : Canvas() {
             var hasBaselineText = false
 
             for (fragment in fragments) {
+                centeredHeight = max(centeredHeight, fragment.iconHeight)
+
                 if (fragment.text.isEmpty()) continue
                 val metrics = fragment.font.metrics
 
@@ -630,7 +647,7 @@ open class Text : Canvas() {
 
         val gradient = fillGradient
 
-        forEachFragment(left, top, contentWidth) { fragment, x, _, _, y ->
+        forEachFragment(left, top, contentWidth) { fragment, x, lineY, lineHeight, y ->
             if (fragment.text.isNotEmpty()) {
                 // A gradient and a fragment's own color have an alpha, the text's color doesn't.
                 val fragmentColor = gradient?.top ?: fragment.color
@@ -638,6 +655,17 @@ open class Text : Canvas() {
                     renderer.drawText(fragment.text, fragment.font, x, y, fragmentColor, gradient?.bottom)
                 } else {
                     renderer.drawText(fragment.text, fragment.font, x, y, color)
+                }
+            } else {
+                val region = fragment.icon?.texture?.resolve()
+                if (region != null) {
+                    val iconY = lineY + (lineHeight - fragment.iconHeight) / 2f
+                    val iconColor = fragment.color
+                    if (iconColor != null) {
+                        renderer.drawTexture(region.texture, region, x, iconY, fragment.width, fragment.iconHeight, iconColor)
+                    } else {
+                        renderer.drawTexture(region.texture, region, x, iconY, fragment.width, fragment.iconHeight, color)
+                    }
                 }
             }
         }
@@ -742,27 +770,6 @@ open class Text : Canvas() {
 
     //endregion
 
-
-    /**
-     * Represents the settings for an icon that can be displayed alongside the text.
-     */
-    data class IconLookup(
-        /**
-         * The Unicode code point of the icon character.
-         */
-        val code: Int,
-
-        /**
-         * The font family to use for the icon.
-         */
-        val family: FontFamily = BuiltIn.Fonts.FontAwesomeIconRegular
-    ) {
-
-        fun getGlyph(size: Dimension.Fixed, weight: Font.Weight, style: Font.Style): Font.Glyph {
-            return family[size, weight, style][code]
-        }
-    }
-
     override fun describe(properties: DebugProperties) {
         super.describe(properties)
         properties.section("Text") {
@@ -783,6 +790,11 @@ open class Text : Canvas() {
         super.collectDrawnTextures(out)
         for (line in lines) {
             for (fragment in line.fragments) {
+                val icon = fragment.icon
+                if (icon != null) {
+                    icon.texture.resolve()?.let { out += it.texture }
+                    continue
+                }
                 out += fragment.font.pages
                 if (effects.isNotEmpty()) {
                     for (effectFont in fragment.font.effectFonts()) out += effectFont.pages
@@ -805,9 +817,9 @@ private const val LINE_BREAK_TOLERANCE = 0.01f
 // How much a glow multiplies the coverage of the blurred glyphs.
 private const val GLOW_GAIN = 2f
 
-fun faRegularIcon(code: Int) = Text.IconLookup(code, BuiltIn.Fonts.FontAwesomeIconRegular)
-fun faSolidIcon(code: Int) = Text.IconLookup(code, BuiltIn.Fonts.FontAwesomeIconSolid)
-fun faBrandsIcon(code: Int) = Text.IconLookup(code, BuiltIn.Fonts.FontAwesomeIconBrands)
+fun faRegularIcon(code: Int) = GlyphIcon(code, BuiltIn.Fonts.FontAwesomeIconRegular)
+fun faSolidIcon(code: Int) = GlyphIcon(code, BuiltIn.Fonts.FontAwesomeIconSolid)
+fun faBrandsIcon(code: Int) = GlyphIcon(code, BuiltIn.Fonts.FontAwesomeIconBrands)
 
 // How much, in pixels, a text can pass its bounds without being clipped: what rounding its size leaves.
 private const val CLIP_TOLERANCE = 0.5f

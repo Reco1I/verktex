@@ -18,7 +18,7 @@ import com.reco1l.verktex.ui.FAIcon
 import com.reco1l.verktex.ui.IconButton
 import com.reco1l.verktex.ui.container.setHierarchyScrollPrevention
 import com.reco1l.verktex.ui.fadeTo
-import com.reco1l.verktex.ui.moveToX
+import com.reco1l.verktex.ui.translateToX
 import kotlin.math.abs
 import com.reco1l.verktex.ui.container.LinearContainer
 import com.reco1l.verktex.ui.text.Text
@@ -202,10 +202,10 @@ open class Toast : LinearContainer() {
                 val distance = swipeDistance
                 swipeDistance = 0f
                 if (event.action == PointerEvent.Action.Up && abs(distance) >= bounds.width * DISMISS_FRACTION) {
-                    moveToX(bounds.width * if (distance > 0) 1f else -1f, 0.15f, Easing.OutQuad)
+                    translateToX(bounds.width * if (distance > 0) 1f else -1f, 0.15f, Easing.OutQuad)
                     fadeTo(0f, 0.15f, Easing.OutQuad).after { onDismiss() }
                 } else {
-                    moveToX(0f, 0.25f, Easing.OutQuint)
+                    translateToX(0f, 0.25f, Easing.OutQuint)
                     fadeTo(1f, 0.25f, Easing.OutQuint)
                 }
                 return true

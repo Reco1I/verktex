@@ -12,11 +12,14 @@ import com.reco1l.verktex.data.wrap
 import com.reco1l.verktex.fonts.FontFamily
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.ui.container.Container
+import com.reco1l.verktex.ui.text.GlyphIcon
+import com.reco1l.verktex.ui.text.IconSource
+import com.reco1l.verktex.ui.text.TextureIcon
 
 fun Container.icon(builder: Icon.() -> Unit) = Icon().apply(builder).also { +it }
 
 /**
- * A UI component that displays an icon from a font family, such as Font Awesome.
+ * A UI component that displays an icon from a font family, such as Font Awesome, or from a [texture].
  *
  * It's white by default, as [com.reco1l.verktex.ui.text.Text] is: set its color for the theme's,
  * e.g. `color = themed { palette.accent }`.
@@ -45,7 +48,33 @@ open class Icon(iconCode: Int = FAIcon.Question) : Canvas() {
         }
 
     /**
-     * The font size to use for this text.
+     * The icon drawn from a texture instead of [iconCode], null to draw that one.
+     */
+    var texture: TextureIcon? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidateMeasure()
+        }
+
+    /**
+     * What this shows: its [texture], or [iconCode] of [iconFamily].
+     */
+    var source: IconSource
+        get() = texture ?: GlyphIcon(iconCode, iconFamily)
+        set(value) {
+            when (value) {
+                is GlyphIcon -> {
+                    texture = null
+                    iconCode = value.code
+                    iconFamily = value.family
+                }
+                is TextureIcon -> texture = value
+            }
+        }
+
+    /**
+     * The size of the icon: its font size, or the height of its texture.
      */
     var iconSize: Dimension.Fixed by themeable(themed { typography.body.size }) {
         fontSettingsChanged = true
@@ -74,6 +103,12 @@ open class Icon(iconCode: Int = FAIcon.Question) : Canvas() {
         parentConstraints: LayoutConstraints,
         contentConstraints: LayoutConstraints
     ): Vec2 {
+        val texture = texture
+        if (texture != null) {
+            val size = iconSize.toPixels()
+            return parentConstraints.constrain(Vec2(texture.widthFor(size), size).expand(measurePadding))
+        }
+
         val font = iconFamily[iconSize]
         val measuredWidth = font[iconCode].advance
         val measuredHeight = font.metrics.lineHeight
@@ -82,6 +117,28 @@ open class Icon(iconCode: Int = FAIcon.Question) : Canvas() {
     }
 
     override fun onDraw(renderer: Renderer) {
+
+        // Centered inside the content area, so rotations around the center keep the icon in place.
+        val contentWidth = bounds.width - layoutPadding.x - layoutPadding.z
+        val contentHeight = bounds.height - layoutPadding.y - layoutPadding.w
+
+        val texture = texture
+        if (texture != null) {
+            val region = texture.texture.resolve() ?: return
+            val height = iconSize.toPixels()
+            val width = texture.widthFor(height)
+
+            renderer.drawTexture(
+                texture = region.texture,
+                region = region,
+                x = layoutPadding.x + (contentWidth - width) / 2f,
+                y = layoutPadding.y + (contentHeight - height) / 2f,
+                width = width,
+                height = height,
+                color = color
+            )
+            return
+        }
 
         if (fontSettingsChanged) {
             fontSettingsChanged = false
@@ -92,10 +149,6 @@ open class Icon(iconCode: Int = FAIcon.Question) : Canvas() {
         }
 
         val font = font
-
-        // Centered inside the content area, so rotations around the center keep the glyph in place.
-        val contentWidth = bounds.width - layoutPadding.x - layoutPadding.z
-        val contentHeight = bounds.height - layoutPadding.y - layoutPadding.w
 
         renderer.drawText(
             font = font,
@@ -119,6 +172,11 @@ open class Icon(iconCode: Int = FAIcon.Question) : Canvas() {
 
     override fun collectDrawnTextures(out: MutableCollection<Texture>) {
         super.collectDrawnTextures(out)
+        val texture = texture
+        if (texture != null) {
+            texture.texture.resolve()?.let { out += it.texture }
+            return
+        }
         out += font.pages
     }
 }

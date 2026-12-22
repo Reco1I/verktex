@@ -12,6 +12,7 @@ import com.reco1l.verktex.data.coverParentPadding
 import com.reco1l.verktex.data.extendIntoSafeArea
 import com.reco1l.verktex.data.fill
 import com.reco1l.verktex.input.InputEvent
+import com.reco1l.verktex.input.KeyboardEvent
 import com.reco1l.verktex.input.PointerEvent
 import com.reco1l.verktex.math.Easing
 import com.reco1l.verktex.ui.container.Container
@@ -237,8 +238,11 @@ open class Modal(
             return true
         }
 
-        // FIXME: A back press (Escape, Android's back button) doesn't hide the modal, as it would on Android,
-        //  unless something in it handles it. It should, as the backdrop does when it isn't static.
+        // A back press (Escape, Android's back button) nothing in it handled hides the modal, as its backdrop does.
+        if (event is KeyboardEvent && event.isBackPress && !staticBackdrop) {
+            hide()
+            return true
+        }
 
         if (event is PointerEvent && !staticBackdrop) {
             when (event.action) {

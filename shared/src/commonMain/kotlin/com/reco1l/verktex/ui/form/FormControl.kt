@@ -12,7 +12,7 @@ import com.reco1l.verktex.input.PointerEvent
 import com.reco1l.verktex.math.Easing
 import com.reco1l.verktex.time.FrameClock
 import com.reco1l.verktex.ui.fadeTo
-import com.reco1l.verktex.ui.moveToX
+import com.reco1l.verktex.ui.translateToX
 import com.reco1l.verktex.ui.transitionSlot
 import com.reco1l.verktex.ui.FAIcon
 import com.reco1l.verktex.ui.Button
@@ -196,7 +196,7 @@ abstract class FormControl<V : Any, C : Control<V>>(initialValue: V) : LinearCon
     // The reset button slides in from the left while the value differs from the default.
     private fun animateResetButton(show: Boolean) {
         resetTransition.run {
-            moveToX(if (show) 0f else RESET_BUTTON_OFFSET.dip.toPixels(), 0.1f, Easing.OutQuint)
+            translateToX(if (show) 0f else RESET_BUTTON_OFFSET.dip.toPixels(), 0.1f, Easing.OutQuint)
             fadeTo(if (show) 1f else 0f, 0.1f, Easing.OutQuint)
         }
     }

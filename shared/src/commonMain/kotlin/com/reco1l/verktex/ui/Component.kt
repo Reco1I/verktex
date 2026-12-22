@@ -201,6 +201,26 @@ abstract class Component {
     }
 
     /**
+     * The position in pixels, from the [anchor] in the parent: [x] and [y], resolved with the size the parent was laid
+     * out with if they're relative to it. Where the component was placed is in its [bounds].
+     */
+    var position: Vec2
+        get() {
+            val x = x
+            val y = y
+            if (x is Dimension.Fixed && y is Dimension.Fixed) {
+                return Vec2(x.toPixels(), y.toPixels())
+            }
+            val parent = parent ?: return Vec2(x.resolve(0f), y.resolve(0f))
+            val padding = parent.layoutPadding
+            return Vec2(
+                x.resolve(parent.bounds.width - padding.x - padding.z),
+                y.resolve(parent.bounds.height - padding.y - padding.w)
+            )
+        }
+        set(value) = setPosition(value.x, value.y)
+
+    /**
      * Sets the position to the given amount of pixels.
      */
     fun setPosition(x: Float, y: Float) {

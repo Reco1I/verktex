@@ -5,7 +5,7 @@ transforms for each state, and the matching block plays when the state changes. 
 interaction state the engine tracks (idle, hovered, pressed and disabled), a state of the component's own of
 any type (expanded, the selected tab…), or a result played at a time on a clock that can jump (a hit
 object's judgement). It's built on [transforms](transforms.md): a block is a `TransformSequence`
-(`scaleTo`, `fadeTo`, `rotateTo`, `moveTo`, `colorTo`, `then`, `delay`…), played as running transforms,
+(`scaleTo`, `fadeTo`, `rotateTo`, `translateTo`, `colorTo`, `then`, `delay`…), played as running transforms,
 relative to now, or as kept transforms, at an absolute time, see [Running or kept](#running-or-kept). Hover
 is described below.
 
@@ -217,7 +217,7 @@ Kept transitions are how gameplay reacts to a result, e.g. a judgement keyed by 
 private val judgement = stateTransitions<HitResult> {
     on(HitResult.Miss) {
         fadeInFrom(0f, 0.15f).then(0.5f).fadeOut(0.2f)
-        fromStart().moveToY(40f, 0.85f, Easing.InQuad)
+        fromStart().translateToY(40f, 0.85f, Easing.InQuad)
     }
     on(HitResult.SliderPoint) {}
     otherwise { scaleTo(1.4f, 0.1f).then().scaleTo(1f, 0.1f).delay(0.6f).fadeOut(0.2f) }

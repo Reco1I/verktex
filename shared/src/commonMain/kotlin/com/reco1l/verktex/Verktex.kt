@@ -220,11 +220,37 @@ object Verktex {
         get() = sceneHost?.currentScene ?: sceneStack.last()
 
     /**
-     * The topmost scene of the engine's own stack, the one drawn, updated and receiving input. It
-     * differs from [scene] while a [sceneHost] is set.
+     * The topmost scene of the engine's own stack, the one receiving input. It differs from [scene] while a
+     * [sceneHost] is set.
      */
     private val rootScene
         get() = sceneStack.last()
+
+    // The scenes of the engine's stack that are drawn and updated from the lowest one: the topmost one, and those below
+    // it as long as the one over them shows them. Copied, scenes can change the stack as they update.
+    private val shownScenes = ArrayList<Scene>()
+
+    private fun collectShownScenes(): List<Scene> {
+        shownScenes.clear()
+
+        var index = sceneStack.lastIndex
+        while (index > 0 && sceneStack[index].showsSceneBelow) {
+            index--
+        }
+        for (i in index..sceneStack.lastIndex) {
+            shownScenes += sceneStack[i]
+        }
+        return shownScenes
+    }
+
+    /**
+     * Whether [scene] is drawn and updated: it's the current one, or the ones over it show it, see
+     * [Scene.showsSceneBelow].
+     */
+    @JvmStatic
+    fun isShown(scene: Scene): Boolean = treeLock.withLock {
+        scene === this.scene || sceneHost == null && collectShownScenes().any { it === scene }
+    }
 
     /**
      * When set, [pushScene] and [popScene] go to this host instead of the engine's stack, and
@@ -328,7 +354,10 @@ object Verktex {
                 capture.capture.drawCapture(graphics)
             } else {
                 backgroundContainer.draw(graphics)
-                rootScene.draw(graphics)
+                val scenes = collectShownScenes()
+                for (i in scenes.indices) {
+                    scenes[i].draw(graphics)
+                }
             }
 
             overlayContainer.draw(graphics)
@@ -420,7 +449,7 @@ object Verktex {
             updateHover()
 
             backgroundContainer.update(clock)
-            rootScene.update(clock)
+            updateScenes()
             overlayContainer.update(clock)
             diagnosticsContainer.update(clock)
 
@@ -443,6 +472,16 @@ object Verktex {
      * Moves the content of the scene and the overlays up while the focused text input would be
      * covered by the on-screen keyboard, and back down once it's hidden or the input loses focus.
      */
+    // The one that would be updated next may no longer be in the stack, popped by one before it.
+    private fun updateScenes() {
+        val scenes = collectShownScenes().toTypedArray()
+        for (scene in scenes) {
+            if (scene in sceneStack) {
+                scene.update(clock)
+            }
+        }
+    }
+
     private fun updateImeShift() {
         val focused = focusedComponent
         val keyboardHeight = -imeOffset
@@ -480,7 +519,7 @@ object Verktex {
 
     /**
      * The roots of the component tree the debug tools show, by name, in the order input goes to them: the
-     * diagnostics, the overlays, the scenes from the topmost down (only the topmost one is shown) and the
+     * diagnostics, the overlays, the scenes from the topmost down (the topmost one is shown, and those it shows below it) and the
      * background.
      */
     internal fun debugRoots(): List<Pair<String, Component>> = buildList {

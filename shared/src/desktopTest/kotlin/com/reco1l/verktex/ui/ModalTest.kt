@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui
 
+import com.reco1l.verktex.input.KeyboardEvent
 import com.reco1l.verktex.time.FrameClock
 import com.reco1l.verktex.ui.container.Container
 import org.junit.Assert.assertEquals
@@ -66,5 +67,22 @@ class ModalTest {
         assertEquals(2, modal.shown)
         assertTrue(modal.isVisible)
         assertEquals(1f, modal.alpha, 1e-3f)
+    }
+
+    @Test
+    fun `A back press hides the modal unless its backdrop is static`() {
+        val modal = TestModal()
+        val root = Container().apply { this += modal }
+        val back = KeyboardEvent(KeyboardEvent.Action.Down, KeyboardEvent.Key.Back)
+
+        modal.staticBackdrop = true
+        modal.show()
+        frames(root, 30)
+        assertTrue(root.onInputEvent(back))
+        assertTrue(modal.isShown)
+
+        modal.staticBackdrop = false
+        assertTrue(root.onInputEvent(back))
+        assertFalse(modal.isShown)
     }
 }

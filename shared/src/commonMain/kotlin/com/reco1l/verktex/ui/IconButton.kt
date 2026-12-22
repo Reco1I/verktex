@@ -29,6 +29,7 @@ open class IconButton : Button() {
 
     //region Delegation
     var icon by iconComponent::iconCode
+    var texture by iconComponent::texture
     var family by iconComponent::iconFamily
     //endregion
 

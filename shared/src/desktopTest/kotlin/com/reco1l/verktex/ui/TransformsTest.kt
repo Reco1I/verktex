@@ -221,7 +221,7 @@ class TransformsTest {
             fadeTo(1f, 1f).after { calls += "in" }
             then().fadeTo(0f, 1f).after { calls += "out" }
         }
-        component.moveToX(100f, 5f).after { calls += "move" }
+        component.translateToX(100f, 5f).after { calls += "move" }
 
         advanceTo(0.5f)
         component.finishTransforms()

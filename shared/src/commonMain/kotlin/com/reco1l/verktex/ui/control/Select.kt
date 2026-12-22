@@ -14,6 +14,7 @@ import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.math.Easing
 import com.reco1l.verktex.ui.rotateTo
 import com.reco1l.verktex.ui.transitionSlot
+import com.reco1l.verktex.ui.text.IconSource
 import com.reco1l.verktex.ui.text.Text
 import com.reco1l.verktex.ui.textButton
 
@@ -211,12 +212,12 @@ open class Select<T : Any>(initialValues: List<T> = emptyList()) : Control<List<
         /**
          * An optional icon displayed before the text.
          */
-        val leadingIcon: Text.IconLookup? = null,
+        val leadingIcon: IconSource? = null,
 
         /**
          * An optional icon displayed after the text.
          */
-        val trailingIcon: Text.IconLookup? = null,
+        val trailingIcon: IconSource? = null,
     )
 
     enum class SelectionMode {
