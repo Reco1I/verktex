@@ -55,6 +55,8 @@ class AndroidFont(
         return Verktex.graphics.createTexture(pageSize, pageSize)
     }
 
+    // Synchronized with createCoverage, which the fonts of the effects call: both draw with the same paint and canvas.
+    @Synchronized
     override fun onCreateGlyph(codePoint: Int): Glyph {
         val characters = Character.toChars(codePoint)
 
@@ -92,6 +94,7 @@ class AndroidFont(
         )
     }
 
+    @Synchronized
     override fun createCoverage(codePoint: Int): GlyphCoverage? {
         val characters = Character.toChars(codePoint)
 

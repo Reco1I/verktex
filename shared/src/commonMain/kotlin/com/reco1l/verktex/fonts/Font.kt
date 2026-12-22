@@ -2,6 +2,8 @@ package com.reco1l.verktex.fonts
 
 import com.reco1l.verktex.data.Dimension
 import com.reco1l.verktex.graphics.Texture
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlin.jvm.JvmInline
 
 /**
@@ -45,16 +47,23 @@ abstract class Font {
     private val otherGlyphs: MutableMap<Int, Glyph> = mutableMapOf()
 
 
+    // Text can be measured on a thread other than the one drawing it, and both make the glyphs they're missing.
+    private val glyphLock = SynchronizedObject()
+
+
     operator fun get(codePoint: Int): Glyph {
         if (codePoint !in 0 until GLYPH_PAGE_COUNT * GLYPH_PAGE_SIZE) {
-            return otherGlyphs.getOrPut(codePoint) { onCreateGlyph(codePoint) }
+            return synchronized(glyphLock) { otherGlyphs.getOrPut(codePoint) { onCreateGlyph(codePoint) } }
         }
 
         val pageIndex = codePoint shr GLYPH_PAGE_BITS
-        val page = glyphPages[pageIndex] ?: arrayOfNulls<Glyph>(GLYPH_PAGE_SIZE).also { glyphPages[pageIndex] = it }
         val index = codePoint and (GLYPH_PAGE_SIZE - 1)
+        glyphPages[pageIndex]?.get(index)?.let { return it }
 
-        return page[index] ?: onCreateGlyph(codePoint).also { page[index] = it }
+        return synchronized(glyphLock) {
+            val page = glyphPages[pageIndex] ?: arrayOfNulls<Glyph>(GLYPH_PAGE_SIZE).also { glyphPages[pageIndex] = it }
+            page[index] ?: onCreateGlyph(codePoint).also { page[index] = it }
+        }
     }
 
 
