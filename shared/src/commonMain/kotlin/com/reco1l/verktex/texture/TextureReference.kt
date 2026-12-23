@@ -1,73 +1,53 @@
 package com.reco1l.verktex.texture
 
+import com.reco1l.verktex.data.Lookup
 import com.reco1l.verktex.graphics.Texture
+import kotlin.concurrent.Volatile
 
 /**
- * Refers to the texture region a component draws: a region given directly, one stored in a [TextureStore]
- * under a key ([storedTexture]), or one an application looks up its own way ([Lookup]).
+ * What components draw a texture from. It refers to an image rather than to where it's stored: its [region] changes when
+ * an atlas packs its regions again or another image is loaded in its place, and there's none while it's unloaded. A
+ * [Texture.Region] isn't kept for that reason, whoever outlives a frame keeps the reference.
+ *
+ * The ones of the textures loaded into a [TextureStore] are the store's, one for each key. [lookupTexture] makes one
+ * that follows others.
  */
 abstract class TextureReference {
 
     /**
-     * The region this reference points to now, or null if there is none.
+     * Where the image is now, or null if there's none. It may be changed by another thread, so whoever uses more than
+     * one of its values (e.g. to draw it) reads it once.
      */
-    abstract fun resolve(): Texture.Region?
-
-
-    /**
-     * A region given directly, it never changes.
-     */
-    data class Region(val region: Texture.Region) : TextureReference() {
-        override fun resolve(): Texture.Region = region
-    }
-
-    /**
-     * A region looked up again only once [revision] changed, so it can be resolved every frame.
-     */
-    abstract class Lookup : TextureReference() {
-
-        private var resolvedRevision = -1
-        private var region: Texture.Region? = null
-
-        /**
-         * Changes whenever the region [lookup] returns may have changed. By default it's
-         * [Textures.revision], references that depend on more than the store go up with that too.
-         */
-        protected open val revision: Int
-            get() = Textures.revision
-
-        /**
-         * Looks the region up.
-         */
-        protected abstract fun lookup(): Texture.Region?
-
-        final override fun resolve(): Texture.Region? {
-            if (resolvedRevision != revision) {
-                region = lookup()
-                // Taken after the lookup, which may load the region and change the revision itself.
-                resolvedRevision = revision
-            }
-            return region
-        }
-    }
-
-    /**
-     * The region stored in [store] under [key], followed as it's loaded, replaced, moved or unloaded.
-     */
-    data class Stored(val key: String, val store: TextureStore = Textures.default) : Lookup() {
-        override fun lookup() = store[key]
-    }
+    abstract val region: Texture.Region?
 }
 
 /**
- * Refers to the region stored in [store] (by default [Textures.default]) under [key], following it as it's
- * replaced.
+ * A reference to an image that never moves, e.g. one covering a whole texture that isn't an atlas.
  */
-fun storedTexture(key: String, store: TextureStore = Textures.default): TextureReference.Stored =
-    TextureReference.Stored(key, store)
+class FixedTextureReference(override val region: Texture.Region) : TextureReference()
 
 /**
- * Refers to this region directly.
+ * A reference to an image stored in a texture, changed as the texture is packed or its store loads another image in its
+ * place.
  */
-val Texture.Region.reference: TextureReference.Region
-    get() = TextureReference.Region(this)
+internal class StoredTextureReference : TextureReference() {
+
+    @Volatile
+    override var region: Texture.Region? = null
+}
+
+
+/**
+ * A reference to whichever texture [lookup] returns, for textures an application chooses its own way, e.g. a skin's by
+ * name: the reference stays the same as another one is chosen. It's empty while [lookup] returns null.
+ *
+ * @param revision Changes whenever [lookup] may return another texture, see [Lookup]. What happens to the one it
+ * returned doesn't count, that one is followed anyway.
+ */
+fun lookupTexture(revision: () -> Int = { Textures.revision }, lookup: () -> TextureReference?): TextureReference =
+    LookupTextureReference(Lookup(revision, lookup))
+
+private class LookupTextureReference(private val lookup: Lookup<TextureReference?>) : TextureReference() {
+    override val region: Texture.Region?
+        get() = lookup.value?.region
+}

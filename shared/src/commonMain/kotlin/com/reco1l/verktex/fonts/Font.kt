@@ -2,6 +2,7 @@ package com.reco1l.verktex.fonts
 
 import com.reco1l.verktex.data.Dimension
 import com.reco1l.verktex.graphics.Texture
+import com.reco1l.verktex.texture.TextureReference
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlin.jvm.JvmInline
@@ -72,13 +73,13 @@ abstract class Font {
      *
      * @throws IllegalStateException if the source does not fit on an empty page either.
      */
-    protected fun addGlyphSource(source: Texture.Source): Texture.Region {
+    protected fun addGlyphSource(source: Texture.Source): TextureReference {
         mutablePages.lastOrNull()?.addSource(source)?.let { return it }
 
         val page = onCreatePage()
-        val region = page.addSource(source)
+        val reference = page.addSource(source)
 
-        if (region == null) {
+        if (reference == null) {
             page.dispose()
             throw IllegalStateException(
                 "Glyph source (${source.width}x${source.height}) does not fit on an empty " +
@@ -87,7 +88,7 @@ abstract class Font {
         }
 
         mutablePages += page
-        return region
+        return reference
     }
 
     private val effectFonts = mutableMapOf<GlyphEffect, Font>()
@@ -267,7 +268,7 @@ abstract class Font {
          * When the glyph is not yet rendered, this value may be null, indicating that the glyph'
          * s texture region has not been defined.
          */
-        val region: Texture.Region? = null,
+        val reference: TextureReference? = null,
 
         )
 

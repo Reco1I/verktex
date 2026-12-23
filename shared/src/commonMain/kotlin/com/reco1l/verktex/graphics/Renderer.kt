@@ -1,5 +1,6 @@
 package com.reco1l.verktex.graphics
 
+import com.reco1l.verktex.texture.TextureReference
 import com.reco1l.verktex.ui.text.charCountOf
 import com.reco1l.verktex.ui.text.codePointAt
 import com.reco1l.verktex.time.monotonicNanos
@@ -1747,14 +1748,13 @@ abstract class Renderer {
     }
 
     /**
-     * Draws a texture with the specified position, size and color.
+     * Draws the image at [region] (see [TextureReference.region]) with the specified position, size and color.
      *
      * With a radius, the texture is cut by a rounded rectangle, the mask, which is the drawn
      * rectangle unless given (in the same space), e.g. the bounds of the component a cropped or
      * letterboxed texture belongs to. External textures can't be rounded.
      */
     fun drawTexture(
-        texture: Texture,
         region: Texture.Region,
         x: Float,
         y: Float,
@@ -1772,7 +1772,7 @@ abstract class Renderer {
         maskWidth: Float = width,
         maskHeight: Float = height
     ) = drawTexturePacked(
-        texture, region, x, y, width, height, transformColorPacked(color), uv,
+        region.texture, x, y, width, height, transformColorPacked(color), uv,
         radiusTopLeft, radiusTopRight, radiusBottomRight, radiusBottomLeft, maskX, maskY, maskWidth, maskHeight
     )
 
@@ -1780,7 +1780,6 @@ abstract class Renderer {
      * Draws a texture like [drawTexture] tinted by an opaque [color], without rounded corners.
      */
     fun drawTexture(
-        texture: Texture,
         region: Texture.Region,
         x: Float,
         y: Float,
@@ -1789,20 +1788,15 @@ abstract class Renderer {
         color: Color3,
         uv: Vec4 = Vec4(region.u0, region.v0, region.u1, region.v1),
     ) = drawTexturePacked(
-        texture, region, x, y, width, height, transformColorPacked(color), uv,
+        region.texture, x, y, width, height, transformColorPacked(color), uv,
         0f, 0f, 0f, 0f, x, y, width, height
     )
 
     private fun drawTexturePacked(
-        texture: Texture, region: Texture.Region, x: Float, y: Float, width: Float, height: Float, color: Int, uv: Vec4,
+        texture: Texture, x: Float, y: Float, width: Float, height: Float, color: Int, uv: Vec4,
         radiusTopLeft: Float, radiusTopRight: Float, radiusBottomRight: Float, radiusBottomLeft: Float,
         maskX: Float, maskY: Float, maskWidth: Float, maskHeight: Float,
     ) {
-        if (region.isReleased) {
-            warnReleased(region)
-            return
-        }
-
         val externalTransform = texture.transform
         val isRounded = radiusTopLeft > 0f || radiusTopRight > 0f || radiusBottomRight > 0f || radiusBottomLeft > 0f
 
@@ -1907,10 +1901,11 @@ abstract class Renderer {
 
             // Some glyphs may not have a texture region if they not need a visible representation
             // (like a space). In such cases, we skip rendering but still advance the cursor.
-            if (glyph.region != null) {
+            val region = glyph.reference?.region
+            if (region != null) {
                 // Text shares the UI batches with boxes, a glyph on another atlas page needs another one.
-                if (glyph.region.texture !== page) {
-                    page = glyph.region.texture
+                if (region.texture !== page) {
+                    page = region.texture
                     setUIState(page)
                     buffer = activeBuffer
                 }
@@ -1921,10 +1916,10 @@ abstract class Renderer {
                 val right = left + glyph.width
                 val bottom = top + glyph.height
 
-                val u0 = glyph.region.u0
-                val v0 = glyph.region.v0
-                val u1 = glyph.region.u1
-                val v1 = glyph.region.v1
+                val u0 = region.u0
+                val v0 = region.v0
+                val u1 = region.u1
+                val v1 = region.v1
 
                 val p = points
 

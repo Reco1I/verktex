@@ -1402,7 +1402,7 @@ abstract class Component {
      * the users of a texture. A component drawing a texture itself (through [Renderer.drawTexture]) adds it.
      */
     open fun collectDrawnTextures(out: MutableCollection<Texture>) {
-        (background as? Background.Texture)?.let { out += it.region.texture }
+        (background as? Background.Texture)?.reference?.region?.let { out += it.texture }
     }
 
     //endregion

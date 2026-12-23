@@ -65,7 +65,7 @@ class ExternalTextureTest {
         assertTrue(texture.isExternal)
 
         // One region covering the whole texture, so a sprite can draw it.
-        val region = texture.region
+        val region = texture.reference.region!!
         assertSame(texture, region.texture)
         assertEquals(0f, region.u0, 0f)
         assertEquals(0f, region.v0, 0f)

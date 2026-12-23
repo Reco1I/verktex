@@ -2,6 +2,7 @@ package com.reco1l.verktex.data
 
 import com.reco1l.verktex.Verktex
 import com.reco1l.verktex.graphics.Renderer
+import com.reco1l.verktex.texture.TextureReference
 import com.reco1l.verktex.time.FrameClock
 import com.reco1l.verktex.ui.container.Container
 import com.reco1l.verktex.graphics.Texture as GPUTexture
@@ -110,11 +111,11 @@ sealed class Background : ThemeDependent<Background> {
     }
 
     /**
-     * A background of a texture [region], scaled to the component by [scaleType] and aligned by
+     * A background of a texture [reference], scaled to the component by [scaleType] and aligned by
      * [gravity] where it doesn't fill it, then tinted by [tint].
      */
     class Texture(
-        val region: GPUTexture.Region,
+        val reference: TextureReference,
         val scaleType: ScaleType = ScaleType.Crop,
         val gravity: Vec2 = Anchor.Center,
         val tint: Color4 = Color4.White,
@@ -125,20 +126,21 @@ sealed class Background : ThemeDependent<Background> {
         override val isThemed get() = tint.isThemed
 
         override fun resolve(theme: Theme): Background =
-            if (isThemed) Texture(region, scaleType, gravity, tint.resolve(theme)) else this
+            if (isThemed) Texture(reference, scaleType, gravity, tint.resolve(theme)) else this
 
         override fun draw(renderer: Renderer, owner: UIComponent, radius: CornerRadius) {
             if (!isVisible) return
 
             val bounds = owner.bounds
-            val p = placement
+            val p = drawn
+            val region = reference.region ?: return
 
             if (!scaleType.place(region, bounds.width, bounds.height, gravity, false, false, p)) {
                 return
             }
 
             renderer.drawTexture(
-                region.texture, region, p[0], p[1], p[2], p[3],
+                region, p[0], p[1], p[2], p[3],
                 color = tint,
                 uv = Vec4(p[4], p[5], p[6], p[7]),
                 radiusTopLeft = radius.topLeft.toPixels(),
@@ -155,26 +157,26 @@ sealed class Background : ThemeDependent<Background> {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
             return other is Texture
-                && region == other.region
+                && reference == other.reference
                 && scaleType == other.scaleType
                 && gravity == other.gravity
                 && tint == other.tint
         }
 
         override fun hashCode(): Int {
-            var result = region.hashCode()
+            var result = reference.hashCode()
             result = 31 * result + scaleType.hashCode()
             result = 31 * result + gravity.hashCode()
             result = 31 * result + tint.hashCode()
             return result
         }
 
-        override fun toString() = "Texture($region, $scaleType, $gravity, $tint)"
+        override fun toString() = "Texture($reference, $scaleType, $gravity, $tint)"
 
         private companion object {
             // The rectangle and texture coordinates of the texture, see ScaleType.place. Backgrounds are only
             // drawn on the draw worker, one at a time.
-            val placement = FloatArray(8)
+            val drawn = FloatArray(8)
         }
     }
 

@@ -1,10 +1,11 @@
 package com.reco1l.verktex.graphics
 
+import com.reco1l.verktex.texture.StoredTextureReference
+import com.reco1l.verktex.texture.TextureReference
 import kotlin.concurrent.Volatile
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.atomicfu.locks.SynchronizedObject
 import com.reco1l.verktex.data.Vec4
-import com.reco1l.verktex.Logger
 
 /**
  * The [Texture] class represents a texture resource that can be used for rendering in the application.
@@ -54,8 +55,8 @@ abstract class Texture : GPUResource() {
 
     private val freeRegions = mutableListOf<Vec4>()
 
-    private val regions = mutableListOf<Region>()
-    private val pendingUploads = mutableListOf<Region>()
+    private val references = mutableListOf<StoredTextureReference>()
+    private val pendingUploads = mutableListOf<StoredTextureReference>()
 
     /**
      * Whether a source still has to be written, see [invalidateRegion], so what's drawn with the texture may change.
@@ -103,123 +104,131 @@ abstract class Texture : GPUResource() {
      * Attempts to add a new [source] to the texture. If the source fits within the texture, space is
      * reserved for it right away and its data is uploaded the next time the texture is bound.
      *
-     * @param density The region's [Region.density].
+     * @param density How dense the image is, see [Region.density].
      * @see TexturePackingAlgorithm
-     * @return The newly created [Region] if the source fits, or null if it does not fit.
+     * @return The newly created [TextureReference] if the source fits, or null if it does not fit.
      */
-    open fun addSource(source: Source, density: Float = 1f): Region? = synchronized(lock) {
+    fun addSource(source: Source, density: Float = 1f): TextureReference? = synchronized(lock) {
+        references.find { it.region?.source == source } ?: StoredTextureReference().takeIf { place(it, source, density) }
+    }
 
-        val existingRegion = regions.find { it.source == source }
-        if (existingRegion != null) {
-            return existingRegion
-        }
-
+    /**
+     * Adds [source] as [addSource] does, placing the given [reference] where it's stored. Returns whether it fits, the
+     * region isn't changed otherwise. An external texture has no room for sources, its images come from outside.
+     */
+    internal fun place(reference: StoredTextureReference, source: Source, density: Float): Boolean = synchronized(lock) {
+        if (isExternal) return false
         ensureFreeRegions()
 
         val padding = regionPadding.toFloat()
-        val node = packingAlgorithm.allocate(source.width + 2 * padding, source.height + 2 * padding, freeRegions) ?: return null
-        val region = Region(this, source, node.x + padding, node.y + padding, source.width, source.height, density)
+        val node = packingAlgorithm.allocate(source.width + 2 * padding, source.height + 2 * padding, freeRegions) ?: return false
 
-        regions += region
-        pendingUploads += region
-        region
+        reference.region = Region(this, source, node.x + padding, node.y + padding, source.width, source.height, density)
+        references += reference
+        pendingUploads += reference
+        true
     }
 
     /**
      * Adds [source] by packing it again along with every region of the texture, for when it doesn't fit the space
-     * left between them (the space removed regions left). Regions are immutable, so each region that moves is
-     * replaced by a new one and released, see [Region.isReleased]: whoever stored them must take the new ones from
-     * [Repacked.replaced].
+     * left between them (the space removed regions left). The regions that move are placed again, see
+     * [TextureReference.region].
      *
-     * @return The new region and the regions replaced, or null if they don't all fit, in which case nothing changed.
+     * @return The new region, or null if they don't all fit, in which case nothing changed.
      */
-    open fun addSourceRepacking(source: Source, density: Float = 1f): Repacked? = synchronized(lock) {
-        addSource(source, density)?.let { return Repacked(it, emptyMap()) }
+    fun addSourceRepacking(source: Source, density: Float = 1f): TextureReference? =
+        StoredTextureReference().takeIf { placeRepacking(it, source, density) }
 
-        // Only the space of removed regions is worth a repack, which replaces regions and uploads them again: an
+    /**
+     * Adds [source] as [addSourceRepacking] does, placing the given [reference] where it's stored.
+     */
+    internal fun placeRepacking(reference: StoredTextureReference, source: Source, density: Float): Boolean = synchronized(lock) {
+        if (place(reference, source, density)) return true
+
+        // Only the space of removed regions is worth a repack, which moves regions and uploads them again: an
         // atlas regions were only added to is full.
         val gutter = 2f * regionPadding
         if (removedArea < (source.width + gutter) * (source.height + gutter)) {
-            return null
+            return false
         }
 
-        val sizes = regions.map { it.source.width to it.source.height } + (source.width to source.height)
-        val packed = packingAlgorithm.pack(sizes, width, height, regionPadding) ?: return null
+        val regions = references.map { it.region!! }
+        val sizes = regions.map { it.width to it.height } + (source.width to source.height)
+        val packed = packingAlgorithm.pack(sizes, width, height, regionPadding) ?: return false
 
-        val replaced = HashMap<Region, Region>()
-        val packedRegions = ArrayList<Region>(regions.size + 1)
-
-        for (i in regions.indices) {
+        for (i in references.indices) {
             val old = regions[i]
             val position = packed.positions[i]
 
             if (position.x == old.x && position.y == old.y) {
-                packedRegions += old
                 continue
             }
 
-            val moved = Region(this, old.source, position.x, position.y, old.source.width, old.source.height, old.density)
-            old.isReleased = true
-            replaced[old] = moved
-            packedRegions += moved
-            pendingUploads.remove(old)
-            pendingUploads += moved
+            val moved = references[i]
+            moved.region = Region(this, old.source, position.x, position.y, old.width, old.height, old.density)
+            if (moved !in pendingUploads) {
+                pendingUploads += moved
+            }
         }
 
         val position = packed.positions.last()
-        val region = Region(this, source, position.x, position.y, source.width, source.height, density)
-        packedRegions += region
-        pendingUploads += region
+        reference.region = Region(this, source, position.x, position.y, source.width, source.height, density)
+        references += reference
+        pendingUploads += reference
 
-        regions.clear()
-        regions += packedRegions
         removedArea = 0f
         freeRegionsInitialized = true
         freeRegions.clear()
         freeRegions += packed.freeRegions
-
-        Repacked(region, replaced)
+        true
     }
-
-    /**
-     * What [addSourceRepacking] did: the [region] of the source added, and the regions it [replaced] by their
-     * replacement.
-     */
-    class Repacked(val region: Region, val replaced: Map<Region, Region>)
 
     //endregion
 
 
     /**
-     * Removes the specified [region] from the texture and releases it, see [Region.isReleased]. Its space is
+     * Removes the specified [reference] from the texture, leaving it empty, see [TextureReference.region]. Its space is
      * returned to the free space: the other regions don't move, [addSourceRepacking] packs them again when a
      * source needs the space.
      */
-    fun removeRegion(region: Region) = synchronized(lock) {
-        if (regions.remove(region)) {
-            region.isReleased = true
-            pendingUploads.remove(region)
-            ensureFreeRegions()
-            // The removed rectangle was a used one, and MaxRects keeps free rectangles disjoint from used ones, so giving it back cannot create overlaps.
-            val padding = regionPadding.toFloat()
-            freeRegions += Vec4(region.x - padding, region.y - padding, region.x + region.width + padding, region.y + region.height + padding)
-            removedArea += (region.width + 2 * padding) * (region.height + 2 * padding)
+    fun removeRegion(reference: TextureReference) = synchronized(lock) {
+        if (reference is StoredTextureReference && free(reference)) {
+            reference.region = null
         }
     }
 
     /**
-     * A copy of the regions of the texture, for the debug tools.
+     * Returns the space of [reference] without emptying it, for a region about to be placed again: until then it's still
+     * drawn where it was. Returns whether it was a region of the texture.
      */
-    internal fun regionSnapshot(): List<Region> = synchronized(lock) { regions.toList() }
+    internal fun free(reference: StoredTextureReference): Boolean = synchronized(lock) {
+        if (!references.remove(reference)) {
+            return false
+        }
+
+        val region = reference.region!!
+        pendingUploads.remove(reference)
+        ensureFreeRegions()
+        // The removed rectangle was a used one, and MaxRects keeps free rectangles disjoint from used ones, so giving it back cannot create overlaps.
+        val padding = regionPadding.toFloat()
+        freeRegions += Vec4(region.x - padding, region.y - padding, region.x + region.width + padding, region.y + region.height + padding)
+        removedArea += (region.width + 2 * padding) * (region.height + 2 * padding)
+        true
+    }
 
     /**
-     * Removes and releases every region of the texture, for when it's disposed along with them.
+     * A copy of the regions of the texture and where they are, for the debug tools.
+     */
+    internal fun regionSnapshot(): Map<TextureReference, Region> = synchronized(lock) { references.associateWith { it.region!! } }
+
+    /**
+     * Removes every region of the texture, leaving them empty, for when it's disposed along with them.
      */
     fun removeAllRegions() = synchronized(lock) {
-        for (region in regions) {
-            region.isReleased = true
+        for (reference in references) {
+            reference.region = null
         }
-        regions.clear()
+        references.clear()
         pendingUploads.clear()
         freeRegions.clear()
         freeRegionsInitialized = false
@@ -228,12 +237,12 @@ abstract class Texture : GPUResource() {
 
 
     /**
-     * Writes the pixels of [region]'s source again the next time the texture is bound, for a source
+     * Writes the pixels of [reference]'s source again the next time the texture is bound, for a source
      * whose pixels changed, e.g. a video frame. Can be called from any thread.
      */
-    fun invalidateRegion(region: Region) = synchronized(lock) {
-        if (region in regions && region !in pendingUploads) {
-            pendingUploads += region
+    fun invalidateRegion(reference: TextureReference) = synchronized(lock) {
+        if (reference is StoredTextureReference && reference in references && reference !in pendingUploads) {
+            pendingUploads += reference
         }
     }
 
@@ -244,7 +253,7 @@ abstract class Texture : GPUResource() {
 
             // The texture storage was (re)created, so every region must be uploaded again.
             pendingUploads.clear()
-            pendingUploads += regions
+            pendingUploads += references
         }
 
         onTextureCreated()
@@ -271,11 +280,13 @@ abstract class Texture : GPUResource() {
         contentVersion++
 
         // Regions whose source isn't ready yet are kept, they're uploaded on a later bind.
-        var waiting: MutableList<Region>? = null
+        var waiting: MutableList<StoredTextureReference>? = null
 
-        for (region in pendingUploads) {
+        for (reference in pendingUploads) {
+            val region = reference.region!!
+
             if (!region.source.isReady) {
-                (waiting ?: mutableListOf<Region>().also { waiting = it }) += region
+                (waiting ?: mutableListOf<StoredTextureReference>().also { waiting = it }) += reference
                 continue
             }
 
@@ -329,96 +340,83 @@ abstract class Texture : GPUResource() {
 
 
     /**
-     * Represents a rectangular region within the texture that is associated with a specific source.
-     * This class holds information about the position and size of the region, as well as the
-     * texture coordinates (u0, v0, u1, v1) for rendering.
+     * The rectangle of a [texture] an image is in. It never changes: an image that moves gets another one, so what outlives a frame keeps
+     * its [TextureReference] instead.
      */
-    open class Region(
+    class Region(
 
         /**
-         * The texture to which this region belongs.
+         * The texture the image is in.
          */
         val texture: Texture,
 
         /**
-         * The source associated with this region, which provides the texture data.
+         * The source of the image.
          */
         val source: Source,
 
         /**
-         * The x-coordinate of the region's position within the texture.
+         * The x-coordinate of the image within the texture.
          */
-        val x: Float = 0f,
+        val x: Float,
 
         /**
-         * The y-coordinate of the region's position within the texture.
+         * The y-coordinate of the image within the texture.
          */
-        val y: Float = 0f,
+        val y: Float,
 
         /**
-         * The width of the region within the texture.
+         * The width of the image within the texture.
          */
-        val width: Float = 0f,
+        val width: Float,
 
         /**
-         * The height of the region within the texture.
+         * The height of the image within the texture.
          */
-        val height: Float = 0f,
+        val height: Float,
 
         /**
-         * How many pixels of the texture make one pixel of the size the region is shown at, e.g. 2 for an
+         * How many pixels of the texture make one pixel of the size the image is shown at, e.g. 2 for an
          * image made at twice the resolution (an `@2x` one). [width] and [height] stay in texture pixels.
          */
         val density: Float = 1f
     ) {
 
         /**
-         * Whether the region was taken out of its texture: removed, replaced by a repack, or its texture disposed.
-         * Its rectangle may hold another region's pixels by now, so it's never drawn: whoever holds a region
-         * directly should look it up again instead (a [com.reco1l.verktex.texture.TextureReference.Lookup]).
-         */
-        var isReleased = false
-            internal set
-
-        // Whether drawing it once released was already warned about.
-        internal var warnedReleased = false
-
-        /**
-         * The width the region is shown at, [width] divided by [density].
+         * The width the image is shown at, [width] divided by [density].
          */
         val displayWidth: Float
             get() = width / density
 
         /**
-         * The height the region is shown at, [height] divided by [density].
+         * The height the image is shown at, [height] divided by [density].
          */
         val displayHeight: Float
             get() = height / density
 
         /**
-         * The u-coordinate of the top-left corner of the region in texture space (normalized).
+         * The u-coordinate of the left edge of the image in texture space (normalized).
          */
         val u0: Float
             get() = x / texture.width
 
         /**
-         * The v-coordinate of the top-left corner of the region in texture space (normalized).
+         * The v-coordinate of the top edge of the image in texture space (normalized).
          */
         val v0: Float
             get() = y / texture.height
 
         /**
-         * The u-coordinate of the bottom-right corner of the region in texture space (normalized).
+         * The u-coordinate of the right edge of the image in texture space (normalized).
          */
         val u1: Float
             get() = (x + width) / texture.width
 
         /**
-         * The v-coordinate of the bottom-right corner of the region in texture space (normalized).
+         * The v-coordinate of the bottom edge of the image in texture space (normalized).
          */
         val v1: Float
             get() = (y + height) / texture.height
-
     }
 
     /**
@@ -464,16 +462,4 @@ abstract class Texture : GPUResource() {
          */
         fun write(x: Int, y: Int, width: Int, height: Int, pixels: PixelBuffer)
     }
-}
-
-
-
-/**
- * Warns, once for each region, that a released region was about to be drawn: whoever drew it holds it directly
- * instead of looking it up again (see [Texture.Region.isReleased]), so it's drawn as nothing.
- */
-internal fun warnReleased(region: Texture.Region) {
-    if (region.warnedReleased) return
-    region.warnedReleased = true
-    Logger.w("Texture", "A released texture region (${region.width.toInt()}x${region.height.toInt()}) was drawn: it's held directly instead of being looked up, so it's not drawn.")
 }

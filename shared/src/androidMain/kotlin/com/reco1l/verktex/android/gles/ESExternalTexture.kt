@@ -7,11 +7,12 @@ import android.opengl.GLES20
 import android.view.Surface
 import com.reco1l.verktex.android.AndroidExternalTexture
 import com.reco1l.verktex.graphics.Texture
+import com.reco1l.verktex.texture.FixedTextureReference
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * A texture backed by a [SurfaceTexture] (`GL_TEXTURE_EXTERNAL_OES`), fed by a producer such as a
- * `MediaPlayer` drawing into [surface]. It has no storage or sources of its own, only [region]
+ * `MediaPlayer` drawing into [surface]. It has no storage or sources of its own, only [reference]
  * covering it whole, and is sampled with `BuiltIn.Shaders.Video` through [transform].
  *
  * Create it with `Renderer.createExternalTexture` so it is registered with the renderer;
@@ -35,7 +36,7 @@ open class ESExternalTexture(
         0f, 0f, 0f, 1f
     )
 
-    override val region = Region(this, EmptySource, 0f, 0f, width, height)
+    override val reference = FixedTextureReference(Region(this, EmptySource, 0f, 0f, width, height))
 
     // The SurfaceTexture receiving the frames, null until the texture is loaded.
     @Volatile
@@ -91,12 +92,6 @@ open class ESExternalTexture(
      * Always false, an external texture is filled by its [surface] and holds no sources.
      */
     override fun fitsSource(source: Source) = false
-
-    /**
-     * Always null, an upload into the external texture's name would be invalid.
-     */
-    override fun addSource(source: Source, density: Float): Region? = null
-    override fun addSourceRepacking(source: Source, density: Float): Repacked? = null
 
     // Nothing is written, there are no sources.
     override fun onWritePixels(x: Int, y: Int, width: Int, height: Int, pixels: PixelBuffer) = Unit

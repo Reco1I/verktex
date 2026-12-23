@@ -13,6 +13,9 @@ import kotlin.math.min
  * another store's, so a store is unloaded all at once ([unloadAll]) by releasing its atlases, e.g. the textures
  * of a skin when another one is chosen.
  *
+ * Each key has one [TextureReference] for as long as the store lasts, whoever holds it follows the key: it draws
+ * whichever texture was loaded under it last, and nothing once it's unloaded, until another one is loaded.
+ *
  * Stores are obtained from [Textures], whose [Textures.default] store is used wherever none is given.
  */
 class TextureStore internal constructor(
@@ -26,7 +29,9 @@ class TextureStore internal constructor(
 
     private val atlases = mutableListOf<Texture>()
     private val standaloneTextures = mutableListOf<Texture>()
-    private val textureRegions = mutableMapOf<String, Texture.Region>()
+
+    // The reference of each key ever asked for, empty while it has no texture.
+    private val references = mutableMapOf<String, StoredTextureReference>()
 
     // Textures are loaded from any thread (e.g. while a play loads) while the update thread looks them up.
     private val lock = SynchronizedObject()
@@ -39,7 +44,7 @@ class TextureStore internal constructor(
     internal fun forget() = synchronized(lock) {
         atlases.clear()
         standaloneTextures.clear()
-        textureRegions.clear()
+        references.values.forEach { it.region = null }
         Textures.onChanged()
     }
 
@@ -53,7 +58,7 @@ class TextureStore internal constructor(
      * @param isInternal A boolean indicating whether the file path is internal to the application.
      * @param density How many pixels of the image make one pixel of the size it's shown at, see
      * [Texture.Region.density], e.g. 2 for an `@2x` image.
-     * @return A [Texture.Region] representing the loaded texture.
+     * @return The key's [TextureReference], or null if the texture couldn't be loaded.
      */
     fun load(
         key: String,
@@ -61,7 +66,7 @@ class TextureStore internal constructor(
         isInternal: Boolean = false,
         destinationAtlas: Texture? = null,
         density: Float = 1f
-    ): Texture.Region? {
+    ): TextureReference? {
 
         val textureSource = Platform.provider.createTextureSource(path, !isInternal)
             ?: run {
@@ -73,8 +78,8 @@ class TextureStore internal constructor(
     }
 
     /**
-     * Loads a texture from an already created source and stores it under the specified key, replacing any
-     * previous region with the same key.
+     * Loads a texture from an already created source and stores it under the specified key, in place of the
+     * previous one, if any: the key's reference is the same, see [reference].
      *
      * @param key A unique key to associate with the loaded texture.
      * @param source The texture source to upload.
@@ -83,8 +88,8 @@ class TextureStore internal constructor(
      * @param destinationAtlas The atlas to store the source in, if any.
      * @param density How many pixels of the source make one pixel of the size it's shown at, see
      * [Texture.Region.density].
-     * @return A [Texture.Region] representing the loaded texture, or null if the source exceeds the
-     * maximum texture size.
+     * @return The key's [TextureReference], or null if the source exceeds the maximum texture size or doesn't fit
+     * [destinationAtlas].
      */
     fun load(
         key: String,
@@ -92,50 +97,55 @@ class TextureStore internal constructor(
         standalone: Boolean = false,
         destinationAtlas: Texture? = null,
         density: Float = 1f
-    ): Texture.Region? = synchronized(lock) {
+    ): TextureReference? = synchronized(lock) {
 
-        val existingRegion = textureRegions.remove(key)
-        if (existingRegion != null) {
-            Logger.w(TAG, "Texture with key '$key' already exists in '$name'. Overwriting...")
-            release(existingRegion)
-            Textures.onChanged()
-        }
+        val reference = references.getOrPut(key) { StoredTextureReference() }
+
+        // Its space is free for the new texture, but the reference shows the old one until it's placed.
+        val oldTexture = reference.region?.texture
+        oldTexture?.free(reference)
 
         // A source fits an atlas with the gutter around it, so one exactly as large as an atlas (e.g. a
         // 2048 pixels wide background) doesn't.
-        val region = if (destinationAtlas == null && (standalone || !fitsEmptyAtlas(source))) {
-            storeStandalone(source, density) ?: run {
-                Logger.w(TAG, "Texture '$key' (${source.width}x${source.height}) exceeds the maximum texture size.")
-                return null
-            }
+        val isStored = if (destinationAtlas == null && (standalone || !fitsEmptyAtlas(source))) {
+            storeStandalone(reference, source, density)
         } else {
-            storeOnTextureAtlas(source, destinationAtlas, density)
+            storeOnTextureAtlas(reference, source, destinationAtlas, density)
         }
-        textureRegions[key] = region
+
+        if (!isStored) {
+            reference.region = null
+        }
+        oldTexture?.let(::disposeStandalone)
         Textures.onChanged()
-        region
+
+        if (!isStored) {
+            Logger.w(TAG, "Texture '$key' (${source.width}x${source.height}) doesn't fit " + if (destinationAtlas != null) "the atlas given." else "the maximum texture size.")
+            return null
+        }
+        reference
     }
 
     /**
-     * Unloads a texture region associated with the specified key and removes it from its texture atlas.
-     *
-     * @param key The key associated with the texture region to unload.
+     * Unloads the texture stored under [key], leaving its [reference] empty.
      */
     fun unload(key: String): Unit = synchronized(lock) {
-        val region = textureRegions.remove(key) ?: run {
+        val reference = references[key]
+        val texture = reference?.region?.texture ?: run {
             Logger.w(TAG, "Texture region with key '$key' not found in '$name'. Cannot unload.")
             return
         }
 
-        release(region)
+        texture.removeRegion(reference)
+        disposeStandalone(texture)
         Textures.onChanged()
     }
 
     /**
-     * Unloads a texture region and removes it from its texture atlas.
+     * Unloads the texture of a reference of the store, leaving it empty.
      */
-    fun unload(region: Texture.Region): Unit = synchronized(lock) {
-        val key = textureRegions.entries.find { it.value == region }?.key ?: run {
+    fun unload(reference: TextureReference): Unit = synchronized(lock) {
+        val key = references.entries.find { it.value === reference }?.key ?: run {
             Logger.w(TAG, "Texture region not found in '$name'. Cannot unload.")
             return
         }
@@ -143,11 +153,11 @@ class TextureStore internal constructor(
     }
 
     /**
-     * Unloads the texture regions that match the specified predicate and removes them from their texture atlases.
+     * Unloads the textures that match the specified predicate, leaving their references empty.
      * The atlases are kept for the textures loaded next.
      */
-    fun unloadAll(predicate: (key: String, region: Texture.Region) -> Boolean) = synchronized(lock) {
-        val keysToUnload = textureRegions.filter { predicate(it.key, it.value) }.keys.toList()
+    fun unloadAll(predicate: (key: String, reference: TextureReference) -> Boolean) = synchronized(lock) {
+        val keysToUnload = references.filter { it.value.region != null && predicate(it.key, it.value) }.keys.toList()
 
         for (key in keysToUnload) {
             unload(key)
@@ -155,7 +165,8 @@ class TextureStore internal constructor(
     }
 
     /**
-     * Unloads every texture of the store at once, releasing its atlases and standalone textures.
+     * Unloads every texture of the store at once, releasing its atlases and standalone textures. Its references are
+     * left empty.
      */
     fun unloadAll() = synchronized(lock) {
         val textures = atlases + standaloneTextures
@@ -165,15 +176,12 @@ class TextureStore internal constructor(
         }
 
         // Regions stored in an atlas given to load (destinationAtlas), which the store doesn't own.
-        for (region in textureRegions.values) {
-            if (!region.isReleased) {
-                region.texture.removeRegion(region)
-            }
+        for (reference in references.values) {
+            reference.region?.texture?.removeRegion(reference)
         }
 
         atlases.clear()
         standaloneTextures.clear()
-        textureRegions.clear()
         Textures.onChanged()
 
         if (textures.isNotEmpty()) {
@@ -189,13 +197,9 @@ class TextureStore internal constructor(
     }
 
     /**
-     * Detaches [region] from its texture, and disposes the texture if it is a standalone one.
+     * Disposes [texture], which its region was taken out of, if it's a standalone one.
      */
-    private fun release(region: Texture.Region) {
-        val texture = region.texture
-
-        texture.removeRegion(region)
-
+    private fun disposeStandalone(texture: Texture) {
         if (standaloneTextures.remove(texture)) {
             Verktex.scheduleOnDraw {
                 texture.dispose()
@@ -212,21 +216,29 @@ class TextureStore internal constructor(
      * What the store holds now, for the debug tools.
      */
     internal fun snapshot(): Snapshot = synchronized(lock) {
-        Snapshot(atlases.toList(), standaloneTextures.toList(), textureRegions.entries.associate { it.value to it.key })
+        Snapshot(atlases.toList(), standaloneTextures.toList(), references.entries.filter { it.value.region != null }.associate { it.value to it.key })
     }
 
     /**
      * What a store held when [snapshot] was called: its atlases, its standalone textures, and the key of each
      * of their regions.
      */
-    internal class Snapshot(val atlases: List<Texture>, val standaloneTextures: List<Texture>, val keys: Map<Texture.Region, String>)
+    internal class Snapshot(val atlases: List<Texture>, val standaloneTextures: List<Texture>, val keys: Map<TextureReference, String>)
 
-    operator fun contains(key: String): Boolean = synchronized(lock) {
-        textureRegions.containsKey(key)
+    operator fun contains(key: String): Boolean = get(key) != null
+
+    /**
+     * The reference of the texture stored under [key], or null while there's none, see [reference] for one to hold before.
+     */
+    operator fun get(key: String): TextureReference? = synchronized(lock) {
+        references[key]?.takeIf { it.region != null }
     }
 
-    operator fun get(key: String): Texture.Region? = synchronized(lock) {
-        textureRegions[key]
+    /**
+     * The reference of [key], whether a texture is stored under it or not: it's empty until one is.
+     */
+    fun reference(key: String): TextureReference = synchronized(lock) {
+        references.getOrPut(key) { StoredTextureReference() }
     }
 
     //endregion
@@ -236,7 +248,7 @@ class TextureStore internal constructor(
      * Returns the keys of every texture currently in the store.
      */
     fun getTextureKeys(): Set<String> = synchronized(lock) {
-        textureRegions.keys.toSet()
+        references.filterValues { it.region != null }.keys.toSet()
     }
 
 
@@ -248,29 +260,28 @@ class TextureStore internal constructor(
     }
 
     /**
-     * Stores a [Texture.Source] larger than an atlas on a texture of exactly its own size.
-     * Returns null when the source exceeds the device's maximum texture size.
+     * Stores a [Texture.Source] larger than an atlas on a texture of exactly its own size, placing [reference] there.
+     * Returns false when the source exceeds the device's maximum texture size.
      */
-    private fun storeStandalone(source: Texture.Source, density: Float): Texture.Region? {
+    private fun storeStandalone(reference: StoredTextureReference, source: Texture.Source, density: Float): Boolean {
         val maxSize = Verktex.graphics.device.capabilities.maxTextureSize
 
         if (source.width > maxSize || source.height > maxSize) {
-            return null
+            return false
         }
 
         val texture = Verktex.graphics.createTexture(width = source.width, height = source.height)
         // The region fills the texture, there's no room for a gutter and clamping to the edge does its job.
         texture.regionPadding = 0
-        val region = texture.addSource(source, density)
 
-        if (region == null) {
+        if (!texture.place(reference, source, density)) {
             texture.dispose()
             Verktex.graphics.unregisterResource(texture)
-            return null
+            return false
         }
 
         standaloneTextures += texture
-        return region
+        return true
     }
 
     private fun createNewAtlas(): Texture {
@@ -287,36 +298,18 @@ class TextureStore internal constructor(
     }
 
     /**
-     * Stores a [Texture.Source] in an atlas of the store: in the free space of one, otherwise in one where it fits
-     * once its regions are packed again (the space removed ones left), otherwise in a new one.
+     * Stores a [Texture.Source] in an atlas of the store, placing [reference] there: in the free space of one, otherwise
+     * in one where it fits once its regions are packed again (the space removed ones left), otherwise in a new one.
+     * Returns false when it doesn't fit [destinationAtlas], if one is given.
      */
-    private fun storeOnTextureAtlas(source: Texture.Source, destinationAtlas: Texture?, density: Float): Texture.Region {
-
+    private fun storeOnTextureAtlas(reference: StoredTextureReference, source: Texture.Source, destinationAtlas: Texture?, density: Float): Boolean {
         if (destinationAtlas != null) {
-            return destinationAtlas.addSource(source, density)
-                ?: throw IllegalArgumentException("The specified destination atlas cannot accommodate the source.")
+            return destinationAtlas.place(reference, source, density)
         }
 
-        for (atlas in atlases) {
-            if (atlas.fitsSource(source)) {
-                return atlas.addSource(source, density) ?: continue
-            }
-        }
-
-        for (atlas in atlases) {
-            val repacked = atlas.addSourceRepacking(source, density) ?: continue
-
-            if (repacked.replaced.isNotEmpty()) {
-                for (entry in textureRegions.entries) {
-                    repacked.replaced[entry.value]?.let { entry.setValue(it) }
-                }
-            }
-            return repacked.region
-        }
-
-        val newAtlas = createNewAtlas()
-
-        return newAtlas.addSource(source, density) ?: throw IllegalStateException("Failed to allocate texture source on new atlas.")
+        return atlases.any { it.place(reference, source, density) }
+            || atlases.any { it.placeRepacking(reference, source, density) }
+            || createNewAtlas().place(reference, source, density)
     }
 
 

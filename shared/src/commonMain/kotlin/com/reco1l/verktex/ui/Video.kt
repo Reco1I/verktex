@@ -53,7 +53,7 @@ class Video(path: String) : Sprite() {
                     return@scheduleOnUpdate
                 }
 
-                textureRegion = decoder.region
+                texture = decoder.reference
                 width = decoder.width.toFloat().px
                 height = decoder.height.toFloat().px
 
@@ -69,7 +69,7 @@ class Video(path: String) : Sprite() {
      * component took it.
      */
     fun setOnReady(callback: () -> Unit) {
-        if (textureRegion != null && videoWidth > 0) {
+        if (texture != null && videoWidth > 0) {
             Verktex.scheduleOnUpdate(callback)
         } else {
             onReady = callback
@@ -105,7 +105,7 @@ class Video(path: String) : Sprite() {
 
         Verktex.scheduleOnUpdate {
             removeSelf()
-            textureRegion = null
+            texture = null
             decoder?.release()
         }
     }

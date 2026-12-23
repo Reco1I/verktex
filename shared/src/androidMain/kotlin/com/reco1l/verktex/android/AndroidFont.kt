@@ -90,7 +90,7 @@ class AndroidFont(
             height = height,
             bearingX = bearingX,
             bearingY = bearingY,
-            region = addGlyphSource(AndroidTextureSource(bitmap)),
+            reference = addGlyphSource(AndroidTextureSource(bitmap)),
         )
     }
 

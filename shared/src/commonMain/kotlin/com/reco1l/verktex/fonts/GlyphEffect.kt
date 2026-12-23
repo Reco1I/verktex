@@ -169,7 +169,7 @@ internal class EffectFont(private val base: Font, private val effect: GlyphEffec
             pixels[i * 4 + 3] = value
         }
 
-        val region = try {
+        val reference = try {
             addGlyphSource(PixelsSource(width, height, pixels))
         } catch (_: IllegalStateException) {
             // Larger than a page: the glyph goes without its effect.
@@ -183,7 +183,7 @@ internal class EffectFont(private val base: Font, private val effect: GlyphEffec
             bearingY = (coverage.top - padding).toFloat(),
             width = width.toFloat(),
             height = height.toFloat(),
-            region = region,
+            reference = reference,
         )
     }
 

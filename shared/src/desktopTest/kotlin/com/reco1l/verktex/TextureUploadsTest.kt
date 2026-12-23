@@ -3,7 +3,6 @@ package com.reco1l.verktex
 import com.reco1l.verktex.graphics.GPUResource
 import com.reco1l.verktex.graphics.Texture
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -47,7 +46,7 @@ class TextureUploadsTest {
     @Test
     fun flushUploadsLoadsAndWritesWithoutBinding() {
         val texture = RecordingTexture()
-        val region = texture.addSource(SolidSource(8))!!
+        val region = texture.addSource(SolidSource(8))!!.region!!
 
         texture.flushUploads()
 
@@ -60,8 +59,8 @@ class TextureUploadsTest {
     @Test
     fun regionsKeepAGutterAndItRepeatsTheirEdges() {
         val texture = RecordingTexture()
-        val first = texture.addSource(SolidSource(8))!!
-        val second = texture.addSource(SolidSource(8))!!
+        val first = texture.addSource(SolidSource(8))!!.region!!
+        val second = texture.addSource(SolidSource(8))!!.region!!
 
         val gap = maxOf(second.x - (first.x + first.width), second.y - (first.y + first.height), first.x - (second.x + second.width), first.y - (second.y + second.height))
         assertEquals(2f, gap)
@@ -102,7 +101,7 @@ class TextureUploadsTest {
                 target.write(x, y + 4, 8, 4, java.nio.ByteBuffer.allocateDirect(8 * 4 * 4))
             }
         }
-        val region = texture.addSource(halves)!!
+        val region = texture.addSource(halves)!!.region!!
         texture.flushUploads()
 
         val x = region.x.toInt()
@@ -141,28 +140,25 @@ class TextureUploadsTest {
         val texture = RecordingTexture()
         val first = texture.addSource(SolidSource(8))!!
         val second = texture.addSource(SolidSource(8))!!
-        val x = second.x
-        val y = second.y
+        val region = second.region
 
         texture.removeRegion(first)
 
-        assertTrue(first.isReleased)
-        assertFalse(second.isReleased)
-        assertEquals(x, second.x)
-        assertEquals(y, second.y)
+        assertNull(first.region)
+        assertSame(region, second.region)
     }
 
     @Test
-    fun aSourceFittingOnlyOnceRepackedReplacesTheMovedRegions() {
+    fun aSourceFittingOnlyOnceRepackedMovesTheRegions() {
         val texture = RecordingTexture()
         // Four 30 pixel regions (32 with their gutter) fill the 64 pixel texture.
-        val regions = List(4) { texture.addSource(SolidSource(30))!! }
+        val references = List(4) { texture.addSource(SolidSource(30))!! }
 
         // Two diagonal ones removed leave two 32 pixel holes, too small for a 62 pixel wide source, unless the
         // two left are packed side by side.
-        val removed = listOf(regions[0], regions[3])
+        val removed = listOf(references[0], references[3])
         removed.forEach(texture::removeRegion)
-        val kept = regions - removed.toSet()
+        val kept = references - removed.toSet()
 
         val wide = object : Texture.Source {
             override val width = 62f
@@ -171,25 +167,36 @@ class TextureUploadsTest {
         }
         assertNull(texture.addSource(wide))
 
-        val repacked = texture.addSourceRepacking(wide)!!
+        texture.flushUploads()
+        texture.writes.clear()
+        val before = kept.map { it.region!! }
 
-        assertFalse(repacked.region.isReleased)
-        for (region in kept) {
-            val replacement = repacked.replaced[region] ?: continue
-            assertTrue(region.isReleased)
-            assertSame(region.source, replacement.source)
+        val added = texture.addSourceRepacking(wide)!!
+
+        val after = kept.map { it.region!! }
+        assertEquals(before.map { it.source }, after.map { it.source })
+        val moved = before.zip(after).count { (old, new) -> old !== new }
+        assertTrue(moved > 0)
+
+        // The moved ones are written again where they are now.
+        texture.flushUploads()
+        assertEquals(moved, texture.writes.size)
+
+        // None is over another.
+        val all = after + added.region!!
+        for (a in all) for (b in all) {
+            assertTrue(a === b || a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y)
         }
-        assertTrue(repacked.replaced.isNotEmpty())
     }
 
     @Test
-    fun removingAllRegionsReleasesThem() {
+    fun removingAllRegionsEmptiesThem() {
         val texture = RecordingTexture()
-        val region = texture.addSource(SolidSource(8))!!
+        val reference = texture.addSource(SolidSource(8))!!
 
         texture.removeAllRegions()
 
-        assertTrue(region.isReleased)
+        assertNull(reference.region)
         texture.flushUploads()
         assertEquals(0, texture.writes.size)
     }

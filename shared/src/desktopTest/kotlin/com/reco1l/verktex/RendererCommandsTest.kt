@@ -444,8 +444,8 @@ class RendererCommandsTest {
         val region = Texture.Region(texture, FakeSource, 0f, 0f, 16f, 16f)
 
         renderer.begin()
-        renderer.drawTexture(texture, region, 0f, 0f, 16f, 16f)
-        renderer.drawTexture(texture, region, 16f, 0f, 16f, 16f)
+        renderer.drawTexture(region, 0f, 0f, 16f, 16f)
+        renderer.drawTexture(region, 16f, 0f, 16f, 16f)
         renderer.end()
 
         assertEquals(1, renderer.commands.size)

@@ -18,6 +18,7 @@ import com.reco1l.verktex.graphics.Texture
 import com.reco1l.verktex.input.InputEvent
 import com.reco1l.verktex.input.PointerEvent
 import com.reco1l.verktex.math.toFixed
+import com.reco1l.verktex.texture.TextureReference
 import com.reco1l.verktex.texture.Textures
 import com.reco1l.verktex.ui.Canvas
 import com.reco1l.verktex.ui.Component
@@ -58,7 +59,7 @@ internal class TextureAtlasTab(private val tools: DebugTools) : LinearContainer(
     /**
      * A texture listed, under the [group] of its store or font, with the key of each region when it's a store's.
      */
-    class Entry(val texture: Texture, val group: String, val name: String, val keys: Map<Texture.Region, String>)
+    class Entry(val texture: Texture, val group: String, val name: String, val keys: Map<TextureReference, String>)
 
     private val list = LinearContainer()
 
@@ -72,7 +73,7 @@ internal class TextureAtlasTab(private val tools: DebugTools) : LinearContainer(
 
     private var selectedEntry: Entry? = null
 
-    private var selectedRegion: Texture.Region? = null
+    private var selectedReference: TextureReference? = null
 
 
     init {
@@ -131,7 +132,7 @@ internal class TextureAtlasTab(private val tools: DebugTools) : LinearContainer(
 
         // A texture gone since (its store unloaded) is deselected.
         val selected = selectedEntry?.let { old -> newEntries.find { it.texture === old.texture } }
-        if (selected == null) selectedRegion = null
+        if (selected == null) selectedReference = null
         selectedEntry = selected
 
         val palette = Verktex.theme.palette
@@ -139,7 +140,7 @@ internal class TextureAtlasTab(private val tools: DebugTools) : LinearContainer(
             val row = rows[entry.texture] ?: continue
             val regions = entry.texture.regionSnapshot()
             val area = entry.texture.width * entry.texture.height
-            val used = regions.sumOf { (it.width * it.height).toDouble() }.toFloat()
+            val used = regions.values.sumOf { (it.width * it.height).toDouble() }.toFloat()
 
             row.spans {
                 color(if (entry === selected) palette.accent else palette.contentPrimary) { append(entry.name) }
@@ -164,7 +165,7 @@ internal class TextureAtlasTab(private val tools: DebugTools) : LinearContainer(
             val group = "Store: ${store.name}"
             snapshot.atlases.forEachIndexed { index, atlas -> add(Entry(atlas, group, "Atlas ${index + 1}", snapshot.keys)) }
             snapshot.standaloneTextures.forEach { texture ->
-                val key = snapshot.keys.entries.find { it.key.texture === texture }?.value
+                val key = snapshot.keys.entries.find { it.key.region?.texture === texture }?.value
                 add(Entry(texture, group, key ?: "Standalone", snapshot.keys))
             }
         }
@@ -203,7 +204,7 @@ internal class TextureAtlasTab(private val tools: DebugTools) : LinearContainer(
                 padding = Padding(6f.dip, 2f.dip)
                 onActionUp = {
                     selectedEntry = entry
-                    selectedRegion = null
+                    selectedReference = null
                     refresh()
                 }
 
@@ -235,16 +236,17 @@ internal class TextureAtlasTab(private val tools: DebugTools) : LinearContainer(
         }
 
         val texture = entry.texture
-        val region = selectedRegion?.takeUnless { it.isReleased }
+        val reference = selectedReference
+        val region = reference?.region?.takeIf { it.texture === texture }
 
         info.text = buildString {
             append("${entry.group} · ${entry.name}\n")
             append("${texture.width.toInt()}x${texture.height.toInt()}, ${texture.regionSnapshot().size} regions, ")
             append("${users[texture] ?: 0} components drawing it, ${texture.state.name.lowercase()}, gutter ${texture.regionPadding}px")
 
-            if (region != null) {
+            if (reference != null && region != null) {
                 append("\n")
-                append(entry.keys[region] ?: "Region")
+                append(entry.keys[reference] ?: "Region")
                 append(": ${region.x.toInt()}, ${region.y.toInt()}  ${region.width.toInt()}x${region.height.toInt()}")
                 if (region.density != 1f) append(" @${region.density.toFixed(2)}x")
             } else {
@@ -261,12 +263,12 @@ internal class TextureAtlasTab(private val tools: DebugTools) : LinearContainer(
 
         var entry: Entry? = null
             set(value) {
-                if (field?.texture !== value?.texture) wholeRegion = null
+                if (field?.texture !== value?.texture) whole = null
                 field = value
             }
 
-        // A region covering the whole texture to draw it with, never added to it.
-        private var wholeRegion: Texture.Region? = null
+        // The whole texture, to draw it with.
+        private var whole: Texture.Region? = null
 
         // Where the texture was drawn last, in local space: x, y, width, height.
         private var drawn = Vec4.Zero
@@ -293,14 +295,14 @@ internal class TextureAtlasTab(private val tools: DebugTools) : LinearContainer(
 
             // A disposed texture (its store unloaded since the last refresh) would be created again by drawing it.
             if (texture.state == GPUResource.State.Loaded) {
-                val region = wholeRegion ?: Texture.Region(texture, EmptySource, 0f, 0f, texture.width, texture.height).also { wholeRegion = it }
-                renderer.drawTexture(texture, region, left, top, width, height, color = Color4.White, uv = Vec4(0f, 0f, 1f, 1f))
+                val region = whole ?: Texture.Region(texture, EmptySource, 0f, 0f, texture.width, texture.height).also { whole = it }
+                renderer.drawTexture(region, left, top, width, height, color = Color4.White, uv = Vec4(0f, 0f, 1f, 1f))
             }
 
             val accent = Verktex.theme.palette.accent
             val outline = accent.alpha(0.5f)
-            for (region in texture.regionSnapshot()) {
-                val isSelected = region === selectedRegion
+            for ((reference, region) in texture.regionSnapshot()) {
+                val isSelected = reference === selectedReference
                 renderer.drawRect(
                     left + region.x * scale, top + region.y * scale,
                     region.width * scale, region.height * scale,
@@ -338,7 +340,8 @@ internal class TextureAtlasTab(private val tools: DebugTools) : LinearContainer(
 
                 val x = (local.x - drawn.x) / scale
                 val y = (local.y - drawn.y) / scale
-                selectedRegion = texture.regionSnapshot().find { x >= it.x && y >= it.y && x < it.x + it.width && y < it.y + it.height }
+                selectedReference = texture.regionSnapshot().entries
+                    .find { (_, it) -> x >= it.x && y >= it.y && x < it.x + it.width && y < it.y + it.height }?.key
                 refresh()
                 return true
             }

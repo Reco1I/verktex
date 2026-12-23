@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui
 
+import com.reco1l.verktex.time.FrameClock
 import com.reco1l.verktex.ui.debug.DebugProperties
 import com.reco1l.verktex.graphics.Texture
 import com.reco1l.verktex.ui.text.codePointToString
@@ -99,6 +100,18 @@ open class Icon(iconCode: Int = FAIcon.Question) : Canvas() {
     }
 
 
+    // The width the texture was measured with.
+    private var textureWidth = 0f
+
+    override fun onUpdate(clock: FrameClock) {
+        // The image of its region may have changed, or have been loaded, since.
+        val texture = texture
+        if (texture != null && texture.widthFor(iconSize.toPixels()) != textureWidth) {
+            invalidateMeasure()
+        }
+        super.onUpdate(clock)
+    }
+
     override fun onMeasure(
         parentConstraints: LayoutConstraints,
         contentConstraints: LayoutConstraints
@@ -106,7 +119,8 @@ open class Icon(iconCode: Int = FAIcon.Question) : Canvas() {
         val texture = texture
         if (texture != null) {
             val size = iconSize.toPixels()
-            return parentConstraints.constrain(Vec2(texture.widthFor(size), size).expand(measurePadding))
+            textureWidth = texture.widthFor(size)
+            return parentConstraints.constrain(Vec2(textureWidth, size).expand(measurePadding))
         }
 
         val font = iconFamily[iconSize]
@@ -124,12 +138,11 @@ open class Icon(iconCode: Int = FAIcon.Question) : Canvas() {
 
         val texture = texture
         if (texture != null) {
-            val region = texture.texture.resolve() ?: return
+            val region = texture.texture.region ?: return
             val height = iconSize.toPixels()
             val width = texture.widthFor(height)
 
             renderer.drawTexture(
-                texture = region.texture,
                 region = region,
                 x = layoutPadding.x + (contentWidth - width) / 2f,
                 y = layoutPadding.y + (contentHeight - height) / 2f,
@@ -174,7 +187,7 @@ open class Icon(iconCode: Int = FAIcon.Question) : Canvas() {
         super.collectDrawnTextures(out)
         val texture = texture
         if (texture != null) {
-            texture.texture.resolve()?.let { out += it.texture }
+            texture.texture.region?.let { out += it.texture }
             return
         }
         out += font.pages

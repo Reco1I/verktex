@@ -217,7 +217,7 @@ class DesktopFont(
             height = (glyph.height + 2 * BORDER).toFloat(),
             bearingX = (glyph.left - BORDER).toFloat(),
             bearingY = (glyph.top - BORDER).toFloat(),
-            region = addGlyphSource(glyph.toTextureSource()),
+            reference = addGlyphSource(glyph.toTextureSource()),
         )
     }
 

@@ -111,7 +111,6 @@ internal class BlurCapture {
         val region = region ?: return
 
         renderer.drawTexture(
-            texture = texture,
             region = region,
             x = 0f,
             y = 0f,
@@ -144,7 +143,6 @@ internal class BlurCapture {
         // Opaque, it stands for everything drawn behind including the background.
         renderer.pushBlendMode(BlendMode.Opaque)
         renderer.drawTexture(
-            texture = texture,
             region = region,
             x = 0f,
             y = 0f,

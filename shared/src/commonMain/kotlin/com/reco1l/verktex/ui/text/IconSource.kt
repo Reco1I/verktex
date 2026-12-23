@@ -6,7 +6,6 @@ import com.reco1l.verktex.fonts.Font
 import com.reco1l.verktex.fonts.FontFamily
 import com.reco1l.verktex.graphics.Texture
 import com.reco1l.verktex.texture.TextureReference
-import com.reco1l.verktex.texture.reference
 
 /**
  * An icon shown by a component, e.g. next to the text of a button: a glyph of an icon font ([GlyphIcon]) or a
@@ -40,13 +39,11 @@ data class GlyphIcon(
  */
 data class TextureIcon(val texture: TextureReference) : IconSource {
 
-    constructor(region: Texture.Region) : this(region.reference)
-
     /**
      * The width of the icon when it's [height] high, 0 while its texture isn't loaded.
      */
     internal fun widthFor(height: Float): Float {
-        val region = texture.resolve() ?: return 0f
+        val region = texture.region ?: return 0f
         return if (region.height > 0f) height * region.width / region.height else 0f
     }
 }

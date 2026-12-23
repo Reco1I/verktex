@@ -2,6 +2,7 @@ package com.reco1l.verktex.android
 
 import android.view.Surface
 import com.reco1l.verktex.graphics.Texture
+import com.reco1l.verktex.texture.TextureReference
 
 /**
  * What producers (e.g. a video player) see of a texture made with `Renderer.createExternalTexture`
@@ -12,7 +13,7 @@ interface AndroidExternalTexture {
     /**
      * The region covering the whole texture.
      */
-    val region: Texture.Region
+    val reference: TextureReference
 
     /**
      * The [Surface] producers draw into, null until the texture is loaded.

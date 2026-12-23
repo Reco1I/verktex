@@ -1,9 +1,8 @@
 package com.reco1l.verktex.ui
 
+import com.reco1l.verktex.data.Lookup
 import com.reco1l.verktex.graphics.Texture
-import com.reco1l.verktex.texture.FramesReference
 import com.reco1l.verktex.texture.TextureReference
-import com.reco1l.verktex.texture.reference
 import com.reco1l.verktex.time.FrameClock
 import com.reco1l.verktex.ui.container.Container
 
@@ -15,64 +14,68 @@ inline fun Container.animatedSprite(builder: AnimatedSprite.() -> Unit): Animate
 /**
  * Sprite that plays a sequence of texture regions as an animation.
  *
- * Its [animation] can be frames given directly or ones an application looks up its own way
- * ([FramesReference.Lookup]), which the sprite follows as they change, frame count included.
+ * Its [frames] are given directly, or looked up by an application its own way ([framesLookup]) when how many there are
+ * may change, e.g. a skin's.
  */
-open class AnimatedSprite(animation: FramesReference? = null) : Sprite() {
+open class AnimatedSprite(frames: List<TextureReference> = emptyList()) : Sprite() {
 
-    constructor(frames: List<Texture.Region>) : this(frames.reference)
-
-    /**
-     * Creates an animated sprite playing [animation] at [framesPerSecond]. When it is 0 the amount of
-     * frames is used instead, so the whole animation takes one second, whatever amount it has.
-     */
-    constructor(animation: FramesReference?, framesPerSecond: Float) : this(animation) {
-        if (framesPerSecond > 0f) {
-            frameTime = 1f / framesPerSecond
-        } else {
-            isOneSecondLong = true
-            fitToOneSecond()
-        }
+    constructor(frames: Lookup<List<TextureReference>>) : this() {
+        framesLookup = frames
     }
 
-    constructor(frames: List<Texture.Region>, framesPerSecond: Float) : this(frames.reference, framesPerSecond)
+    /**
+     * Creates an animated sprite playing [frames] at [framesPerSecond]. When it is 0 the amount of
+     * frames is used instead, so the whole animation takes one second, whatever amount it has.
+     */
+    constructor(frames: List<TextureReference>, framesPerSecond: Float) : this(frames) {
+        setFrameRate(framesPerSecond)
+    }
+
+    constructor(frames: Lookup<List<TextureReference>>, framesPerSecond: Float) : this(frames) {
+        setFrameRate(framesPerSecond)
+    }
 
 
     /**
-     * The frames of the animation.
+     * The frames of the animation, the ones [framesLookup] finds now if there's one. Setting it stops following the
+     * lookup.
      *
      * Changing this value will restart the animation from the first frame.
      */
-    var animation: FramesReference? = animation
+    var frames: List<TextureReference> = frames
+        get() = framesLookup?.value ?: field
         set(value) {
-            if (field != value) {
+            if (framesLookup != null || field != value) {
+                framesLookup = null
                 field = value
-                elapsedSec = 0f
-                frameIndex = 0
-                onFramesChanged()
+                restart()
             }
         }
 
     /**
-     * The frames [animation] resolves to now. Setting it is a shorthand for setting [animation] to
-     * the frames themselves.
+     * Where the [frames] are looked up, followed as they change.
+     *
+     * Changing this value will restart the animation from the first frame.
      */
-    var frames: List<Texture.Region>
-        get() = animation?.resolve() ?: emptyList()
+    var framesLookup: Lookup<List<TextureReference>>? = null
         set(value) {
-            animation = value.reference
+            if (field !== value) {
+                field = value
+                restart()
+            }
         }
 
     // Whether the frame time follows the amount of frames, so the animation takes one second.
     private var isOneSecondLong = false
 
     // The frames the frame time was last fitted to.
-    private var fittedFrames: List<Texture.Region>? = null
+    private var fittedFrames: List<TextureReference>? = null
 
-    // The sprite draws whichever frame is current, resolved again whenever the sprite is.
+    // Whichever frame is current.
     private inner class CurrentFrame : TextureReference() {
-        // Until the next update, the frames may have shrunk below the current index.
-        override fun resolve() = frames.let { it.getOrNull(frameIndex.coerceAtMost(it.lastIndex)) }
+        override val region: Texture.Region?
+            // Until the next update, the frames may have shrunk below the current index.
+            get() = this@AnimatedSprite.frames.let { it.getOrNull(frameIndex.coerceAtMost(it.lastIndex)) }?.region
     }
 
     init {
@@ -119,6 +122,15 @@ open class AnimatedSprite(animation: FramesReference? = null) : Sprite() {
         get() = frames.size * frameTime
 
 
+    private fun setFrameRate(framesPerSecond: Float) {
+        if (framesPerSecond > 0f) {
+            frameTime = 1f / framesPerSecond
+        } else {
+            isOneSecondLong = true
+            fitToOneSecond()
+        }
+    }
+
     private fun fitToOneSecond() {
         val frames = frames
         fittedFrames = frames
@@ -128,7 +140,10 @@ open class AnimatedSprite(animation: FramesReference? = null) : Sprite() {
         }
     }
 
-    private fun onFramesChanged() {
+    private fun restart() {
+        elapsedSec = 0f
+        frameIndex = 0
+
         if (isOneSecondLong) {
             fitToOneSecond()
         }

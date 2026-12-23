@@ -56,7 +56,7 @@ class FontPagesTest {
             advance = glyphSize,
             width = glyphSize,
             height = glyphSize,
-            region = addGlyphSource(FakeSource(glyphSize, glyphSize)),
+            reference = addGlyphSource(FakeSource(glyphSize, glyphSize)),
         )
 
         override fun getKerning(first: Int, second: Int) = 0f
@@ -69,7 +69,7 @@ class FontPagesTest {
         val firstFour = (0 until 4).map { font['a'.code + it] }
 
         assertEquals(1, font.pages.size)
-        firstFour.forEach { assertSame(font.pages[0], it.region!!.texture) }
+        firstFour.forEach { assertSame(font.pages[0], it.reference!!.region!!.texture) }
     }
 
     @Test
@@ -77,14 +77,14 @@ class FontPagesTest {
         val font = FakeFont(pageSize = 4f, glyphSize = 2f)
 
         val firstFour = (0 until 4).map { font['a'.code + it] }
-        val placements = firstFour.map { it.region!!.x to it.region!!.y }
+        val regions = firstFour.map { it.reference!!.region!!.x to it.reference!!.region!!.y }
 
         val fifth = font['e'.code]
 
         assertEquals(2, font.pages.size)
-        assertSame(font.pages[1], fifth.region!!.texture)
-        assertEquals(placements, firstFour.map { it.region!!.x to it.region!!.y })
-        firstFour.forEach { assertSame(font.pages[0], it.region!!.texture) }
+        assertSame(font.pages[1], fifth.reference!!.region!!.texture)
+        assertEquals(regions, firstFour.map { it.reference!!.region!!.x to it.reference!!.region!!.y })
+        firstFour.forEach { assertSame(font.pages[0], it.reference!!.region!!.texture) }
     }
 
     @Test

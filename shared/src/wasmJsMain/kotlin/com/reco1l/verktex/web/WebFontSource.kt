@@ -86,7 +86,7 @@ class WebFontSource private constructor(
                 height = glyph.height.toFloat(),
                 bearingX = (glyph.left - BORDER).toFloat(),
                 bearingY = (glyph.top - BORDER).toFloat(),
-                region = addGlyphSource(source),
+                reference = addGlyphSource(source),
             )
         }
 

@@ -1,6 +1,7 @@
 package com.reco1l.verktex.video
 
 import com.reco1l.verktex.graphics.Texture
+import com.reco1l.verktex.texture.TextureReference
 
 /**
  * Decodes a video file, without its sound, into a texture. Each platform has its own, created with
@@ -13,7 +14,7 @@ interface VideoDecoder {
     /**
      * The region showing the current frame, null until the size of the video is known.
      */
-    val region: Texture.Region?
+    val reference: TextureReference?
 
     /**
      * The width of the video in pixels, 0 until it's known.

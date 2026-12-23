@@ -11,6 +11,7 @@ import android.view.Surface
 import com.reco1l.verktex.android.AndroidExternalTexture
 import com.reco1l.verktex.graphics.Texture
 import com.reco1l.verktex.graphics.PixelBuffer
+import com.reco1l.verktex.texture.FixedTextureReference
 import com.reco1l.verktex.vulkan.VKContext
 import com.reco1l.verktex.vulkan.VKExternalFrames
 import com.reco1l.verktex.vulkan.VKNative
@@ -47,7 +48,7 @@ class VKExternalTexture internal constructor(
         0f, 0f, 0f, 1f
     )
 
-    override val region = Region(this, EmptySource, 0f, 0f, width, height)
+    override val reference = FixedTextureReference(Region(this, EmptySource, 0f, 0f, width, height))
 
     @Volatile
     override var surface: Surface? = null
@@ -171,9 +172,6 @@ class VKExternalTexture internal constructor(
      * Always false, an external texture is filled by its [surface] and holds no sources.
      */
     override fun fitsSource(source: Source) = false
-
-    override fun addSource(source: Source, density: Float): Region? = null
-    override fun addSourceRepacking(source: Source, density: Float): Repacked? = null
 
     override fun onBindTexture() = Unit
     override fun onWritePixels(x: Int, y: Int, width: Int, height: Int, pixels: PixelBuffer) = Unit

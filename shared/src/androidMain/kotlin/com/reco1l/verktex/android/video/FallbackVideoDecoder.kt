@@ -3,6 +3,7 @@ package com.reco1l.verktex.android.video
 import android.content.Context
 import com.reco1l.verktex.Logger
 import com.reco1l.verktex.graphics.Texture
+import com.reco1l.verktex.texture.TextureReference
 import com.reco1l.verktex.video.VideoDecoder
 import com.reco1l.verktex.video.ffmpeg.FFmpeg
 import com.reco1l.verktex.video.ffmpeg.FFmpegVideoDecoder
@@ -27,8 +28,8 @@ class FallbackVideoDecoder(context: Context, private val path: String) : VideoDe
     @Volatile
     private var current: VideoDecoder = ExoPlayerVideoDecoder(context, path, ::switchToFFmpeg).also { exoPlayer = it }
 
-    override val region: Texture.Region?
-        get() = current.region
+    override val reference: TextureReference?
+        get() = current.reference
 
     override val width: Int
         get() = current.width

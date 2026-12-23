@@ -198,11 +198,17 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   colours with an alpha of 0 and is recorded as an alpha one, so the two share commands. See `docs/texture-blending.md`.
 - Textures are kept in `TextureStore`s (`Textures.store(name)`, `Textures.default` when none is given), each
   with atlases of its own, so a store is unloaded at once by releasing them (`unloadAll()`); sounds likewise
-  in `SoundStore`s. `Texture.Region`s are immutable: removing one never moves the others, and an atlas that
-  needs the space removed regions left packs again into new regions, releasing the old ones
-  (`Region.isReleased`, never drawn). Whatever outlives a texture refers to it through a
-  `TextureReference.Lookup` (e.g. `storedTexture(key, store)`), which `Sprite`, `AnimatedSprite`,
-  `TextureText` and `ParticleSystem` follow.
+  in `SoundStore`s. Components draw a `TextureReference`, which lasts: a store keeps one per
+  key (`store.reference(key)`, loaded or not), and what changes is its `region`, the immutable `Texture.Region` the
+  image is in now, or null while there's none (unloaded, or not loaded yet), which draws nothing. Loading a key again,
+  unloading it or an atlas packing itself again only change regions, so never keep a `Texture.Region`: keep the
+  reference, and read its `region` once per draw.
+- An application choosing its textures its own way (e.g. a skin's) makes a reference with
+  `lookupTexture(revision) { … }`, which draws whichever one is chosen now, looked up again only as `revision` changes.
+  It's made with `Lookup(revision) { … }` (`data`), a cached value of anything: an `AnimatedSprite` takes one of its
+  list of frames, whose number may change too.
+- To show a part of a texture use the sprite's `scaleType` (`Crop`, or `None` to keep its size) with its `gravity`, or
+  a clipping container with `limitsChildren = false`, rather than another region.
 - `Provider.createTextureSource` decodes an image scaled down to fit a `maxWidth` x `maxHeight`, keeping only its scaled
   pixels (Android samples it as it decodes, desktop resizes with stb_image_resize, the web decodes to a canvas of that
   size), and `Provider.writeImage` writes a source it decoded as a JPEG, for a cache of thumbnails (false on the web).

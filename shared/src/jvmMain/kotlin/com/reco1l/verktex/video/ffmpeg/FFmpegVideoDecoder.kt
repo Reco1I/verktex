@@ -3,6 +3,7 @@ package com.reco1l.verktex.video.ffmpeg
 import com.reco1l.verktex.Logger
 import com.reco1l.verktex.Verktex
 import com.reco1l.verktex.graphics.Texture
+import com.reco1l.verktex.texture.TextureReference
 import com.reco1l.verktex.video.VideoDecoder
 import com.sun.jna.Memory
 import com.sun.jna.Native
@@ -29,7 +30,7 @@ class FFmpegVideoDecoder(private val path: String) : VideoDecoder {
         private set
 
     @Volatile
-    override var region: Texture.Region? = null
+    override var reference: TextureReference? = null
         private set
 
     private var texture: Texture? = null
@@ -62,7 +63,7 @@ class FFmpegVideoDecoder(private val path: String) : VideoDecoder {
     override fun setOnSizeKnown(callback: () -> Unit) {
         onSizeKnown.set(callback)
 
-        if (region != null) {
+        if (reference != null) {
             onSizeKnown.getAndSet(null)?.invoke()
         }
     }
@@ -264,7 +265,7 @@ class FFmpegVideoDecoder(private val path: String) : VideoDecoder {
 
             this@FFmpegVideoDecoder.width = width
             this@FFmpegVideoDecoder.height = height
-            region = texture.addSource(FrameSource(width, height))
+            reference = texture.addSource(FrameSource(width, height))
 
             onSizeKnown.getAndSet(null)?.invoke()
             return true
@@ -385,8 +386,8 @@ class FFmpegVideoDecoder(private val path: String) : VideoDecoder {
             }
 
             val texture = texture ?: return
-            val region = region ?: return
-            texture.invalidateRegion(region)
+            val reference = reference ?: return
+            texture.invalidateRegion(reference)
         }
 
         override fun close() {

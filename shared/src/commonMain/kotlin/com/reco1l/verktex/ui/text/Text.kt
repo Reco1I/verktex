@@ -22,6 +22,7 @@ import com.reco1l.verktex.fonts.Fonts
 import com.reco1l.verktex.fonts.GlyphEffect
 import com.reco1l.verktex.time.FrameClock
 import com.reco1l.verktex.data.Color4
+import kotlin.math.abs
 import kotlin.math.max
 
 
@@ -337,6 +338,11 @@ open class Text : Canvas() {
     )
 
     private var lines = listOf<TextLine>()
+        set(value) {
+            field = value
+            iconFragments = value.flatMap { line -> line.fragments.filter { it.icon != null } }
+        }
+    private var iconFragments = listOf<Fragment>()
     private var lineGap = 0f
     private var textHeight = 0f
 
@@ -657,14 +663,14 @@ open class Text : Canvas() {
                     renderer.drawText(fragment.text, fragment.font, x, y, color)
                 }
             } else {
-                val region = fragment.icon?.texture?.resolve()
+                val region = fragment.icon?.texture?.region
                 if (region != null) {
                     val iconY = lineY + (lineHeight - fragment.iconHeight) / 2f
                     val iconColor = fragment.color
                     if (iconColor != null) {
-                        renderer.drawTexture(region.texture, region, x, iconY, fragment.width, fragment.iconHeight, iconColor)
+                        renderer.drawTexture(region, x, iconY, fragment.width, fragment.iconHeight, iconColor)
                     } else {
-                        renderer.drawTexture(region.texture, region, x, iconY, fragment.width, fragment.iconHeight, color)
+                        renderer.drawTexture(region, x, iconY, fragment.width, fragment.iconHeight, color)
                     }
                 }
             }
@@ -744,7 +750,14 @@ open class Text : Canvas() {
         }
     }
 
+    // The image of an icon's region may have changed, or have been loaded, since the text was measured with it.
+    private fun isAnyIconResized() = iconFragments.any { abs(it.icon!!.widthFor(it.iconHeight) - it.width) > ICON_WIDTH_TOLERANCE }
+
     override fun onUpdate(clock: FrameClock) {
+
+        if (iconFragments.isNotEmpty() && isAnyIconResized()) {
+            invalidateMeasure()
+        }
 
         // Waits at the start, scrolls to the end, waits there and starts over.
         if (autoScrollAxes != Axis.None && autoScrollDistance > 0f) {
@@ -792,7 +805,7 @@ open class Text : Canvas() {
             for (fragment in line.fragments) {
                 val icon = fragment.icon
                 if (icon != null) {
-                    icon.texture.resolve()?.let { out += it.texture }
+                    icon.texture.region?.let { out += it.texture }
                     continue
                 }
                 out += fragment.font.pages
@@ -813,6 +826,9 @@ private const val CELL_NEWLINE = 2
 
 // How far, in pixels, a line can go past the available width before it breaks.
 private const val LINE_BREAK_TOLERANCE = 0.01f
+
+// The rounding of a fragment's width, taken from where it starts and ends.
+private const val ICON_WIDTH_TOLERANCE = 0.01f
 
 // How much a glow multiplies the coverage of the blurred glyphs.
 private const val GLOW_GAIN = 2f

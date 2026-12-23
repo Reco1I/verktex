@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui
 
+import com.reco1l.verktex.texture.TextureReference
 import com.reco1l.verktex.ui.debug.DebugProperties
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.data.Vec2
@@ -8,9 +9,6 @@ import com.reco1l.verktex.graphics.Texture
 import com.reco1l.verktex.data.Anchor
 import com.reco1l.verktex.data.ScaleType
 import com.reco1l.verktex.data.LayoutConstraints
-import com.reco1l.verktex.texture.TextureReference
-import com.reco1l.verktex.texture.reference
-import com.reco1l.verktex.texture.storedTexture
 import com.reco1l.verktex.time.FrameClock
 import com.reco1l.verktex.ui.container.Container
 
@@ -22,12 +20,9 @@ inline fun Container.sprite(builder: Sprite.() -> Unit): Sprite {
 /**
  * Sprite that allows to change texture once created.
  *
- * Its [texture] can be a region given directly or one stored in [com.reco1l.verktex.texture.Textures]
- * under a key ([storedTexture]), which the sprite follows as it's replaced.
+ * It has the size of its [texture] unless given another, and is measured again as another image takes its place.
  */
 open class Sprite(texture: TextureReference? = null) : Canvas() {
-
-    constructor(region: Texture.Region?) : this(region?.reference)
 
     /**
      * Whether the texture should be flipped horizontally.
@@ -40,27 +35,17 @@ open class Sprite(texture: TextureReference? = null) : Canvas() {
     var flippedVertical = false
 
     /**
-     * The texture of the sprite.
+     * What the sprite draws.
      */
     var texture: TextureReference? = texture
         set(value) {
-            if (field == value) return
+            if (field === value) return
             field = value
             refresh()
         }
 
-    // The region the texture resolved to, the one the sprite is measured and drawn with.
-    private var resolvedRegion: Texture.Region? = texture?.resolve()
-
-    /**
-     * The texture region the sprite draws. Setting it is a shorthand for setting [texture] to the
-     * region itself.
-     */
-    var textureRegion: Texture.Region?
-        get() = texture?.resolve()
-        set(value) {
-            texture = value?.reference
-        }
+    // Where the image was last seen, the one the sprite is measured and drawn with.
+    private var region: Texture.Region? = texture?.region
 
     /**
      * The scale type of the sprite.
@@ -77,13 +62,16 @@ open class Sprite(texture: TextureReference? = null) : Canvas() {
 
 
     /**
-     * Resolves the texture again, measuring the sprite again if its region changed.
+     * Takes the region the image is in now, measuring the sprite again if its size changed.
      */
     private fun refresh() {
-        val region = texture?.resolve()
+        val current = texture?.region
+        val previous = region
 
-        if (region !== resolvedRegion) {
-            resolvedRegion = region
+        if (current === previous) return
+        region = current
+
+        if (current?.displayWidth != previous?.displayWidth || current?.displayHeight != previous?.displayHeight) {
             invalidateMeasure()
         }
     }
@@ -99,45 +87,43 @@ open class Sprite(texture: TextureReference? = null) : Canvas() {
     ): Vec2 {
         refresh()
 
-        val textureSize = resolvedRegion?.let { region ->
+        val textureSize = region?.let {
             Vec2(
-                x = region.displayWidth,
-                y = region.displayHeight
+                x = it.displayWidth,
+                y = it.displayHeight
             )
         } ?: Vec2.Zero
 
         return parentConstraints.constrain(textureSize)
     }
 
-    // The rectangle and texture coordinates the region is drawn with, see ScaleType.place.
-    private val placement = FloatArray(8)
+    // The rectangle and texture coordinates the image is drawn with, see ScaleType.place.
+    private val drawn = FloatArray(8)
 
     override fun onDraw(renderer: Renderer) {
 
-        // A region replaced after this sprite was updated this frame is released, never draw it.
+        // The image may have moved since this sprite was updated this frame.
         refresh()
 
-        val region = resolvedRegion ?: return
-        val p = placement
+        val region = region ?: return
+        val p = drawn
 
         if (!scaleType.place(region, bounds.width, bounds.height, gravity, flippedHorizontal, flippedVertical, p)) {
             return
         }
 
-        renderer.drawTexture(region.texture, region, p[0], p[1], p[2], p[3], color = color, uv = Vec4(p[4], p[5], p[6], p[7]))
+        renderer.drawTexture(region, p[0], p[1], p[2], p[3], color = color, uv = Vec4(p[4], p[5], p[6], p[7]))
     }
 
 
     override fun describe(properties: DebugProperties) {
         super.describe(properties)
         properties.section("Sprite") {
-            add("Texture", texture)
-            val region = resolvedRegion
+            val region = region
             if (region != null) {
                 add("Region", "${region.x.toInt()}, ${region.y.toInt()}  ${region.width.toInt()}x${region.height.toInt()}")
                 add("Density", region.density)
                 add("Atlas", "${region.texture.width.toInt()}x${region.texture.height.toInt()}")
-                add("Released", region.isReleased)
             }
             add("Scale type", scaleType)
             anchor("Gravity", gravity)
@@ -146,7 +132,7 @@ open class Sprite(texture: TextureReference? = null) : Canvas() {
 
     override fun collectDrawnTextures(out: MutableCollection<Texture>) {
         super.collectDrawnTextures(out)
-        resolvedRegion?.let { out += it.texture }
+        region?.let { out += it.texture }
     }
 }
 

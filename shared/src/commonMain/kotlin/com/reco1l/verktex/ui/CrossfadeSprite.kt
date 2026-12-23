@@ -3,6 +3,7 @@ package com.reco1l.verktex.ui
 import com.reco1l.verktex.data.fill
 import com.reco1l.verktex.data.ScaleType
 import com.reco1l.verktex.graphics.Texture
+import com.reco1l.verktex.texture.TextureReference
 import com.reco1l.verktex.ui.container.Container
 
 inline fun Container.crossfadeSprite(builder: CrossfadeSprite.() -> Unit): CrossfadeSprite {
@@ -13,8 +14,8 @@ inline fun Container.crossfadeSprite(builder: CrossfadeSprite.() -> Unit): Cross
  * A sprite that fades between textures instead of swapping them, e.g. for backgrounds.
  *
  * It alternates between two sprites on each [crossfadeTo], the one showing the previous texture
- * keeps it until the fade ends. A region released meanwhile would be drawn released, so textures
- * loaded under a key should alternate between two keys as well.
+ * keeps it until the fade ends. Loading a texture under a key changes what every sprite drawing that key's region shows,
+ * the one fading out as well, so textures loaded under a key should alternate between two keys.
  */
 open class CrossfadeSprite : Container() {
 
@@ -45,8 +46,8 @@ open class CrossfadeSprite : Container() {
     /**
      * The texture shown, or being faded to. Setting it fades to it in [crossfadeDuration].
      */
-    var textureRegion: Texture.Region?
-        get() = sprites[frontIndex].textureRegion
+    var texture: TextureReference?
+        get() = sprites[frontIndex].texture
         set(value) = crossfadeTo(value)
 
 
@@ -56,9 +57,9 @@ open class CrossfadeSprite : Container() {
 
 
     /**
-     * Fades from the texture shown to [region] in [duration] seconds, zero to swap them.
+     * Fades from the texture shown to [texture] in [duration] seconds, zero to swap them.
      */
-    fun crossfadeTo(region: Texture.Region?, duration: Float = crossfadeDuration) {
+    fun crossfadeTo(texture: TextureReference?, duration: Float = crossfadeDuration) {
         val backIndex = 1 - frontIndex
         val front = sprites[frontIndex]
         val back = sprites[backIndex]
@@ -67,7 +68,7 @@ open class CrossfadeSprite : Container() {
         front.clearTransforms()
         back.clearTransforms()
 
-        back.textureRegion = region
+        back.texture = texture
 
         // The second sprite is drawn above the first one, so it fades in over it or out from it.
         // Once it's covered, the old one is hidden: an alpha given to this container is multiplied into each

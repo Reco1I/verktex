@@ -22,13 +22,18 @@ enum class ScaleType {
     /**
      * Stretch the texture to fill the entire area, ignoring its aspect ratio.
      */
-    Stretch;
+    Stretch,
+
+    /**
+     * Keep the size the texture is shown at, cropping what doesn't fit in the area.
+     */
+    None;
 
 
     /**
-     * Places [region] in an area of [width] by [height] pixels, aligned by [gravity] where it doesn't
+     * Places the image at [region] in an area of [width] by [height] pixels, aligned by [gravity] where it doesn't
      * fill it, and writes the rectangle it's drawn in (x, y, width, height) then the texture
-     * coordinates it shows (u0, v0, u1, v1) to [out]. Returns false if the region has no size.
+     * coordinates it shows (u0, v0, u1, v1) to [out]. Returns false if the image has no size.
      */
     fun place(
         region: Texture.Region,
@@ -72,6 +77,15 @@ enum class ScaleType {
             }
 
             Stretch -> {}
+
+            None -> {
+                drawnWidth = min(width, region.displayWidth)
+                drawnHeight = min(height, region.displayHeight)
+                visibleX = drawnWidth / region.displayWidth
+                visibleY = drawnHeight / region.displayHeight
+                x = (width - drawnWidth) * gravity.x
+                y = (height - drawnHeight) * gravity.y
+            }
         }
 
         val uStart = region.u0 + (region.u1 - region.u0) * (1f - visibleX) * gravity.x

@@ -1,5 +1,6 @@
 package com.reco1l.verktex.ui.text
 
+import com.reco1l.verktex.texture.TextureReference
 import com.reco1l.verktex.ui.debug.DebugProperties
 import com.reco1l.verktex.data.wrap
 import com.reco1l.verktex.data.LayoutConstraints
@@ -7,26 +8,22 @@ import com.reco1l.verktex.data.Vec2
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.graphics.Texture
 import com.reco1l.verktex.localization.Localized
-import com.reco1l.verktex.texture.TextureReference
 import com.reco1l.verktex.time.FrameClock
 import com.reco1l.verktex.ui.Canvas
 import kotlin.math.*
 
 /**
- * A text component that uses textures for each character, each one a [TextureReference] followed as it changes
- * (e.g. a skin's, see [com.reco1l.verktex.texture.TextureReference.Lookup]).
+ * A text component that uses textures for each character, measured again as their images change. A character without a
+ * region isn't shown.
  */
-open class TextureText(private val references: Map<Char, TextureReference?>) : Canvas() {
+open class TextureText(val characters: Map<Char, TextureReference?>) : Canvas() {
 
-    /**
-     * The regions the characters resolved to, the ones the text is measured and drawn with.
-     */
-    val characters: Map<Char, Texture.Region?>
-        field = HashMap<Char, Texture.Region?>().also { map ->
-            for ((char, reference) in references) {
-                map[char] = reference?.resolve()
-            }
+    // Where the image of each character was last seen, the ones the text is measured and drawn with.
+    private val regions = HashMap<Char, Texture.Region?>().also { map ->
+        for ((char, reference) in characters) {
+            map[char] = reference?.region
         }
+    }
 
     /**
      * The spacing between glyphs.
@@ -122,20 +119,21 @@ open class TextureText(private val references: Map<Char, TextureReference?>) : C
     }
 
 
-    // Resolves the characters again, measuring the text again if a region changed.
+    // Takes the images the regions have now, measuring the text again if a size changed.
     private fun refresh() {
-        var changed = false
+        var isResized = false
 
-        for ((char, reference) in references) {
-            val region = reference?.resolve()
+        for ((char, reference) in characters) {
+            val current = reference?.region
+            val previous = regions[char]
 
-            if (region !== characters[char]) {
-                characters[char] = region
-                changed = true
+            if (current !== previous) {
+                regions[char] = current
+                isResized = isResized || current?.displayWidth != previous?.displayWidth || current?.displayHeight != previous?.displayHeight
             }
         }
 
-        if (changed) {
+        if (isResized) {
             invalidateMeasure()
         }
     }
@@ -166,7 +164,7 @@ open class TextureText(private val references: Map<Char, TextureReference?>) : C
         var glyphs = 0
 
         for (char in text) {
-            val region = characters[char] ?: continue
+            val region = regions[char] ?: continue
             width += cellWidth(char, region)
             glyphs++
         }
@@ -177,12 +175,15 @@ open class TextureText(private val references: Map<Char, TextureReference?>) : C
 
     override fun onMeasure(parentConstraints: LayoutConstraints, contentConstraints: LayoutConstraints): Vec2 {
         val measured = measureText ?: displayedText
-        val height = measured.maxOfOrNull { char -> characters[char]?.displayHeight ?: 0f } ?: 0f
+        val height = measured.maxOfOrNull { char -> regions[char]?.displayHeight ?: 0f } ?: 0f
 
         return parentConstraints.constrain(Vec2(measureWidth(measured), height * textureScaleY))
     }
 
     override fun onDraw(renderer: Renderer) {
+        // An image may have moved since this text was updated this frame.
+        refresh()
+
         var offsetX = when (textAlign) {
             TextAlign.Left -> 0f
             TextAlign.Center -> 0.5f
@@ -190,12 +191,11 @@ open class TextureText(private val references: Map<Char, TextureReference?>) : C
         } * (bounds.width - measureWidth(displayedText))
 
         for (char in displayedText) {
-            val region = characters[char] ?: continue
+            val region = regions[char] ?: continue
             val textureWidth = region.displayWidth * textureScaleX
             val cellWidth = cellWidth(char, region)
 
             renderer.drawTexture(
-                region.texture,
                 region,
                 offsetX + (cellWidth - textureWidth) / 2f,
                 0f,
@@ -221,7 +221,7 @@ open class TextureText(private val references: Map<Char, TextureReference?>) : C
 
     override fun collectDrawnTextures(out: MutableCollection<Texture>) {
         super.collectDrawnTextures(out)
-        for (region in characters.values) {
+        for (region in regions.values) {
             if (region != null) out += region.texture
         }
     }
