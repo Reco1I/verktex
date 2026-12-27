@@ -3,7 +3,7 @@
 precision highp float;
 
 in vec2 vUV;
-in vec4 vColor;
+in mediump vec4 vColor;
 
 uniform samplerExternalOES uTexture;
 uniform mat4 uTransform;

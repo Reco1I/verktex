@@ -118,6 +118,12 @@ data class DrawCommand(
 ) {
 
     /**
+     * The shader the command is executed with, the cheapest variant of [shader] that draws it: see [Shader.variantFor].
+     */
+    val executedShader: Shader?
+        get() = shader?.variantFor(clip)
+
+    /**
      * The number of vertices this command draws from [firstVertex].
      */
     fun drawnVertexCount(): Int {

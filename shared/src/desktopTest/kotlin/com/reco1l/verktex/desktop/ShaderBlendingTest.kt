@@ -3,6 +3,7 @@ package com.reco1l.verktex.desktop
 import com.reco1l.verktex.desktop.gl.GLSL330Translator
 import com.reco1l.verktex.desktop.gl.toGL
 import com.reco1l.verktex.graphics.BlendMode
+import com.reco1l.verktex.graphics.Shader
 import com.reco1l.verktex.shaders.expandShaderImports
 import org.junit.AfterClass
 import org.junit.Assert.assertTrue
@@ -94,7 +95,8 @@ class ShaderBlendingTest {
 
     /**
      * Clears to [background], draws a quad covering the viewport with [fragment] (over main.vert) under [mode],
-     * and returns the pixel in its middle.
+     * and returns the pixel in its middle, checking that the shader's variants give the same one, see
+     * [Shader.variantFor].
      */
     private fun draw(
         fragment: String,
@@ -105,7 +107,25 @@ class ShaderBlendingTest {
         background: IntArray = this.background,
         uScrim: FloatArray = floatArrayOf(0f, 0f, 0f, 0f),
     ): IntArray {
-        val program = program("main.vert", fragment)
+        val pixel = drawVariant(fragment, vertexColor, mode, texture, uColor, background, uScrim)
+        assertPixel(pixel, drawVariant(fragment, vertexColor, mode, texture, uColor, background, uScrim, "NO_CLIP"))
+        if (uScrim.all { it == 0f }) {
+            assertPixel(pixel, drawVariant(fragment, vertexColor, mode, texture, uColor, background, uScrim, "NO_CLIP", "NO_SCRIM"))
+        }
+        return pixel
+    }
+
+    private fun drawVariant(
+        fragment: String,
+        vertexColor: IntArray,
+        mode: BlendMode,
+        texture: IntArray?,
+        uColor: FloatArray,
+        background: IntArray,
+        uScrim: FloatArray,
+        vararg defines: String,
+    ): IntArray {
+        val program = program("main.vert", fragment, defines)
         glUseProgram(program)
         glUniform2f(glGetUniformLocation(program, "uViewportSize"), SIZE.toFloat(), SIZE.toFloat())
         glUniform4f(glGetUniformLocation(program, "uColor"), uColor[0], uColor[1], uColor[2], uColor[3])
@@ -166,10 +186,14 @@ class ShaderBlendingTest {
         return IntArray(4) { read.get(it).toInt() and 0xFF }
     }
 
-    private fun program(vertex: String, fragment: String): Int {
+    private fun program(vertex: String, fragment: String, defines: Array<out String>): Int {
         val program = glCreateProgram()
         for ((name, stage) in listOf(vertex to GL_VERTEX_SHADER, fragment to GL_FRAGMENT_SHADER)) {
-            val source = GLSL330Translator.translate(expandShaderImports(SHADERS, File(SHADERS, name)).source)
+            var expanded = expandShaderImports(SHADERS, File(SHADERS, name)).source
+            if (stage == GL_FRAGMENT_SHADER && defines.isNotEmpty()) {
+                expanded = Shader.Source("", expanded).defining(*defines).fragment
+            }
+            val source = GLSL330Translator.translate(expanded)
             val shader = glCreateShader(stage)
             glShaderSource(shader, source)
             glCompileShader(shader)

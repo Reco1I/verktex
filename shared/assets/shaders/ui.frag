@@ -4,18 +4,18 @@ precision highp float;
 // A rounded box like box.frag with its parameters per vertex, or a textured quad (text).
 
 in vec2 vUV;
-in vec4 vColor;
+in mediump vec4 vColor;
 // Width, height, border width, and the mode plus 4 times the fade flags.
 flat in vec4 vBox;
 // The radius of the top left, top right, bottom right and bottom left corners.
 flat in vec4 vRadii;
 // The colors of each side of the border. For soft boxes, vBorderTop holds the softness and inset.
 flat in vec4 vBorderTop;
-flat in vec4 vBorderRight;
-flat in vec4 vBorderBottom;
-flat in vec4 vBorderLeft;
+flat in mediump vec4 vBorderRight;
+flat in mediump vec4 vBorderBottom;
+flat in mediump vec4 vBorderLeft;
 
-uniform vec4 uColor;
+uniform mediump vec4 uColor;
 uniform sampler2D uTexture;
 
 out vec4 fragColor;
@@ -39,15 +39,16 @@ bool hasFlag(float flags, float bit) {
 #import "lib/clip.glsl"
 
 // The color of the border at the given point, in pixels from the top left corner of the box.
-vec4 borderColor(vec2 pixel, vec2 size, float flags) {
+mediump vec4 borderColor(vec2 pixel, vec2 size, float flags) {
     bool fadeTop = hasFlag(flags, 1.0);
     bool fadeRight = hasFlag(flags, 2.0);
     bool fadeBottom = hasFlag(flags, 4.0);
     bool fadeLeft = hasFlag(flags, 8.0);
 
     vec2 uv = pixel / size;
-    vec4 vertical = mix(vBorderTop, vBorderBottom, uv.y);
-    vec4 horizontal = mix(vBorderLeft, vBorderRight, uv.x);
+    mediump vec4 borderTop = vBorderTop;
+    mediump vec4 vertical = mix(borderTop, vBorderBottom, uv.y);
+    mediump vec4 horizontal = mix(vBorderLeft, vBorderRight, uv.x);
 
     if (fadeLeft && fadeRight) {
         return vertical;
@@ -63,13 +64,13 @@ vec4 borderColor(vec2 pixel, vec2 size, float flags) {
     float toLeft = pixel.x;
     float toRight = size.x - pixel.x;
 
-    vec4 top = fadeTop ? horizontal : vBorderTop;
-    vec4 bottom = fadeBottom ? horizontal : vBorderBottom;
-    vec4 left = fadeLeft ? vertical : vBorderLeft;
-    vec4 right = fadeRight ? vertical : vBorderRight;
+    mediump vec4 top = fadeTop ? horizontal : borderTop;
+    mediump vec4 bottom = fadeBottom ? horizontal : vBorderBottom;
+    mediump vec4 left = fadeLeft ? vertical : vBorderLeft;
+    mediump vec4 right = fadeRight ? vertical : vBorderRight;
 
-    vec4 nearestRow = toTop < toBottom ? top : bottom;
-    vec4 nearestColumn = toLeft < toRight ? left : right;
+    mediump vec4 nearestRow = toTop < toBottom ? top : bottom;
+    mediump vec4 nearestColumn = toLeft < toRight ? left : right;
     float rowDistance = min(toTop, toBottom);
     float columnDistance = min(toLeft, toRight);
 
@@ -79,7 +80,7 @@ vec4 borderColor(vec2 pixel, vec2 size, float flags) {
 }
 
 void main() {
-    float clip = clipCoverage();
+    mediump float clip = clipCoverage();
 
     float flags = floor((vBox.w + 0.5) / 4.0);
     float mode = vBox.w - flags * 4.0;
@@ -106,7 +107,7 @@ void main() {
     float dist = roundedBoxSDF(p, boxSize * 0.5, radii);
     float aa = max(fwidth(dist), 0.0001);
 
-    float alpha = softness > 0.0
+    mediump float alpha = softness > 0.0
         ? 1.0 - smoothstep(-softness, softness, dist)
         : clamp(0.5 - dist / aa, 0.0, 1.0);
 
@@ -116,14 +117,14 @@ void main() {
         alpha = (1.0 - smoothstep(0.0, softness, dist)) * clamp(0.5 + dist / aa, 0.0, 1.0);
     }
 
-    vec4 fill = uColor * vColor;
+    mediump vec4 fill = uColor * vColor;
 
     if (borderWidth > 0.0 && !isSoft) {
-        float borderMask = clamp(0.5 + (dist + borderWidth) / aa, 0.0, 1.0);
+        mediump float borderMask = clamp(0.5 + (dist + borderWidth) / aa, 0.0, 1.0);
 
         // The border goes over the fill, so a translucent border tints it instead of showing
         // what is behind the box.
-        vec4 border = borderColor(vUV * vBox.xy, vBox.xy, flags) * borderMask;
+        mediump vec4 border = borderColor(vUV * vBox.xy, vBox.xy, flags) * borderMask;
         fill = border + fill * (1.0 - border.a);
     }
 

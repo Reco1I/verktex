@@ -5,9 +5,9 @@ precision highp float;
 // the per pixel cost of the UI shader adds up.
 
 in vec2 vUV;
-in vec4 vColor;
+in mediump vec4 vColor;
 
-uniform vec4 uColor;
+uniform mediump vec4 uColor;
 
 out vec4 fragColor;
 

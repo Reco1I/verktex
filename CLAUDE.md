@@ -225,6 +225,12 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   box of one color covering the window (a dim) isn't drawn, the renderer folds it into the draws recorded under it
   and the frame's clear color (`Renderer.foldScrim`), as the box over them gives the same pixels, saving a
   full-screen layer. A shader that doesn't apply it keeps such boxes drawn. See `docs/plans/shaders.md`.
+- A command is executed with the cheapest variant of its shader (`DrawCommand.executedShader`, `Shader.variantFor`): the
+  built-in ones importing `lib/clip.glsl` are compiled again with `NO_CLIP`, and with `NO_CLIP` and `NO_SCRIM`, one variant a
+  frame, the whole shader drawing until they're loaded. Colours in fragment shaders are `mediump`, coordinates and distances
+  `highp`. A shader's cost is that of all of its code, run or not (the registers each pixel takes), so what few draws need goes
+  in a shader of its own (`texture_rounded.frag`), and the inside of a box over an eighth of the window is drawn by the
+  color shader (`Renderer.isLargeFill`).
 - What a large opaque box covers isn't shaded (`Renderer.cullsOccluded`, `graphics/Occluders.kt`): its inside is written
   to the depth buffer before the frame is drawn, and each command is tested at a depth of its own (`DrawCommand.depth`, the
   viewport's depth range, so shaders don't know of it). It stops at the first command using the depth buffer (3D, paths),

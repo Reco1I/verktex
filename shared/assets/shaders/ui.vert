@@ -38,6 +38,10 @@ vec4 unpackColor(vec2 bits) {
 
 #import "lib/viewport.glsl"
 
+// The inside of a large box is drawn by another shader than its edges (Renderer.addSlicedUIBox): their vertices must
+// be at the very same place, or there would be a gap between them.
+invariant gl_Position;
+
 void main() {
     gl_Position = vec4(toNDC(aPosition, uViewportSize), 0.0, 1.0);
 

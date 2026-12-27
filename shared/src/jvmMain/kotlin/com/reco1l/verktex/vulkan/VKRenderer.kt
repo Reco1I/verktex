@@ -86,7 +86,7 @@ class VKRenderer(
         }
 
         val buffer = command.buffer ?: return
-        val shader = command.shader as? VKShader ?: return
+        val shader = command.executedShader as? VKShader ?: return
 
         if (buffer.isEmpty()) {
             return

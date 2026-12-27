@@ -681,7 +681,24 @@ abstract class Renderer {
             val source = Platform.provider.createShaderSource(program.vertexPath, program.fragmentPath, isExternal = false)
                 ?: throw IllegalStateException("Failed to load the built-in shader ${program.vertexPath} + ${program.fragmentPath}")
 
-            program.store(createShader(source))
+            val shader = createShader(source)
+            if ("uniform vec4 ${ShaderClip.TRANSLATION}" in source.fragment) {
+                shader.withoutClip = createShader(source.defining("NO_CLIP"))
+                shader.plain = createShader(source.defining("NO_CLIP", "NO_SCRIM"))
+                clippedShaders += shader
+            }
+            program.store(shader)
+        }
+    }
+
+    // The built-in shaders with variants, see Shader.variantFor.
+    private val clippedShaders = ArrayList<Shader>()
+
+    // One a frame, as compiling them takes a while: until then the shaders themselves are used. After a context loss they
+    // load again.
+    private fun loadNextShaderVariant() {
+        for (i in clippedShaders.indices) {
+            if (clippedShaders[i].loadNextVariant()) return
         }
     }
 
@@ -986,11 +1003,18 @@ abstract class Renderer {
         addUIBoxPartIfAny(buffer, transform, x, y, width, height, band, height - bottom, left, height - band, color)
 
         if (isInsideDrawn) {
-            setUIBoxMode(UI_MODE_FILL.toFloat())
-            addUIBoxPart(buffer, transform, x, y, width, height, left, band, width - right, height - band, color)
-            addUIBoxPartIfAny(buffer, transform, x, y, width, height, band, top, left, height - bottom, color)
-            addUIBoxPartIfAny(buffer, transform, x, y, width, height, width - right, top, width - band, height - bottom, color)
-            setUIBoxMode(boxFlags)
+            if (isLargeFill(insideArea * scale * scale)) {
+                setState(shader = BuiltIn.Shaders.Color, texture = null, uniformSet = EMPTY_UNIFORMS)
+                addFill(transform, x + left, y + band, x + width - right, y + height - band, color)
+                addFill(transform, x + band, y + top, x + left, y + height - bottom, color)
+                addFill(transform, x + width - right, y + top, x + width - band, y + height - bottom, color)
+            } else {
+                setUIBoxMode(UI_MODE_FILL.toFloat())
+                addUIBoxPart(buffer, transform, x, y, width, height, left, band, width - right, height - band, color)
+                addUIBoxPartIfAny(buffer, transform, x, y, width, height, band, top, left, height - bottom, color)
+                addUIBoxPartIfAny(buffer, transform, x, y, width, height, width - right, top, width - band, height - bottom, color)
+                setUIBoxMode(boxFlags)
+            }
 
             // Noted after what it could hide, in the order of the commands.
             addCovered(transform, x, y, width, height)
@@ -999,6 +1023,41 @@ abstract class Renderer {
             }
         }
         return true
+    }
+
+    // How many boxes of this frame had their inside drawn by the color shader, see isLargeFill.
+    private var largeFills = 0
+
+    /**
+     * Whether the inside of a box, of the given area in pixels, is so large that the color shader draws it: it costs
+     * several times less a pixel than the UI one, which is worth the commands it splits the batch in.
+     */
+    private fun isLargeFill(area: Float): Boolean {
+        if (shaderStack.isNotEmpty() || largeFills >= MAX_LARGE_FILLS) return false
+        if (area < window.windowWidth.toFloat() * window.windowHeight * MIN_LARGE_FILL) return false
+        largeFills++
+        return true
+    }
+
+    // A rectangle of one color for the color shader, unless it's empty.
+    private fun addFill(transform: Mat2, left: Float, top: Float, right: Float, bottom: Float, color: Int) {
+        if (right <= left || bottom <= top) return
+
+        val p = points
+        transform.transform(left, top, p, 0)
+        transform.transform(right, top, p, 2)
+        transform.transform(right, bottom, p, 4)
+        transform.transform(left, bottom, p, 6)
+
+        geometryBuffer().apply {
+            putVertex(p[0], p[1], 0f, 0f, color)
+            putVertex(p[2], p[3], 1f, 0f, color)
+            putVertex(p[4], p[5], 1f, 1f, color)
+
+            putVertex(p[0], p[1], 0f, 0f, color)
+            putVertex(p[4], p[5], 1f, 1f, color)
+            putVertex(p[6], p[7], 0f, 1f, color)
+        }
     }
 
     // A part of a box as addUIBoxPart, unless it's empty, as the corners' squares are without a radius.
@@ -1819,7 +1878,7 @@ abstract class Renderer {
         val externalTransform = texture.transform
         val isRounded = radiusTopLeft > 0f || radiusTopRight > 0f || radiusBottomRight > 0f || radiusBottomLeft > 0f
 
-        // The texture shader only reads the uniforms for rounded corners, so plain textures share
+        // Only the shader for rounded corners has uniforms, so plain textures share
         // an empty set and consecutive ones from the same texture end up in one draw call.
         val uniformSet = if (texture.isExternal && externalTransform != null) {
             // External textures are sampled through their transform, which the draw reads by reference
@@ -1842,7 +1901,11 @@ abstract class Renderer {
 
         // A pushed shader replaces the video one too, see pushShader.
         setState(
-            shader = if (texture.isExternal) BuiltIn.Shaders.Video else BuiltIn.Shaders.TextureQuad,
+            shader = when {
+                texture.isExternal -> BuiltIn.Shaders.Video
+                uniformSet === EMPTY_UNIFORMS -> BuiltIn.Shaders.TextureQuad
+                else -> BuiltIn.Shaders.RoundedTexture
+            },
             uniformSet = uniformSet,
             texture = texture
         )
@@ -2007,6 +2070,7 @@ abstract class Renderer {
         dropRecorded()
         buffersUsed = 0
         commandsStarted = 0
+        largeFills = 0
     }
 
     // Forgets what was recorded so far, which nothing will show.
@@ -2393,6 +2457,7 @@ abstract class Renderer {
             releaseBuffers(command)
         }
         occluders.clear()
+        loadNextShaderVariant()
         PerformanceStats.submitTime = (monotonicNanos() - submitStartNanos) / 1_000_000f
         buffersUsed = 0
         PerformanceStats.onFrameDrawn()
@@ -2435,6 +2500,11 @@ abstract class Renderer {
         private const val MIN_COMMAND_OCCLUDER = 1f / 16f
         private const val MAX_COMMANDS_STARTED = 8
         private const val MAX_OCCLUDED_COMMANDS = 16384
+
+        // The part of the window the inside of a box has to cover to be drawn by the color shader, up to a number of
+        // them in a frame. See isLargeFill.
+        private const val MIN_LARGE_FILL = 1f / 8f
+        private const val MAX_LARGE_FILLS = 8
 
         private val OCCLUDER_DEPTH = DepthState(enabled = true, writeEnabled = true, function = CompareFunction.Less)
         private val OCCLUDED_DEPTH = DepthState(enabled = true, writeEnabled = false, function = CompareFunction.LessEqual)

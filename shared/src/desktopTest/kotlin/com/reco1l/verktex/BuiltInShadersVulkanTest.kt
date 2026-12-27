@@ -1,6 +1,7 @@
 package com.reco1l.verktex
 
 import com.reco1l.verktex.BuiltIn
+import com.reco1l.verktex.graphics.Shader
 import com.reco1l.verktex.shaders.GLSL450VulkanTranslator
 import com.reco1l.verktex.shaders.GLSL450VulkanTranslator.Stage
 import com.reco1l.verktex.shaders.expandShaderImports
@@ -20,8 +21,13 @@ import java.io.File
  */
 class BuiltInShadersVulkanTest {
 
-    private fun translate(path: String, stage: Stage) =
-        GLSL450VulkanTranslator.translate(expandShaderImports(File("assets/shaders"), File("assets", path)).source, stage)
+    private fun translate(path: String, stage: Stage, vararg defines: String): GLSL450VulkanTranslator.Result {
+        val source = expandShaderImports(File("assets/shaders"), File("assets", path)).source
+        return GLSL450VulkanTranslator.translate(if (defines.isEmpty()) source else Shader.Source("", source).defining(*defines).fragment, stage)
+    }
+
+    // The defines of the variants of a fragment shader, see Shader.variantFor.
+    private val variants = listOf(emptyArray(), arrayOf("NO_CLIP"), arrayOf("NO_CLIP", "NO_SCRIM"))
 
     @Test
     fun everyProgramTranslatesAndLinks() {
@@ -42,9 +48,10 @@ class BuiltInShadersVulkanTest {
 
         val errors = BuiltIn.Shaders.Programs.flatMap { listOf(it.vertexPath to Stage.Vertex, it.fragmentPath to Stage.Fragment) }
             .distinct()
-            .mapNotNull { (path, stage) ->
+            .flatMap { (path, stage) -> (if (stage == Stage.Fragment) variants else variants.take(1)).map { Triple(path, stage, it) } }
+            .mapNotNull { (path, stage, defines) ->
                 try {
-                    val spirv = VKNative.compileShader(translate(path, stage).source, isFragment = stage == Stage.Fragment)
+                    val spirv = VKNative.compileShader(translate(path, stage, *defines).source, isFragment = stage == Stage.Fragment)
                     assertTrue("$path compiled to nothing", spirv.size > 20)
                     null
                 } catch (e: IllegalArgumentException) {

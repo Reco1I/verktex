@@ -19,6 +19,7 @@ import com.reco1l.verktex.graphics.GPUContext
 import com.reco1l.verktex.graphics.Device
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.graphics.Shader
+import com.reco1l.verktex.graphics.ShaderClip
 import com.reco1l.verktex.graphics.Texture
 import com.reco1l.verktex.graphics.Window
 import com.reco1l.verktex.graphics.VertexLayout
@@ -283,9 +284,10 @@ class RendererCommandsTest {
         val clear = renderer.clearColor
         renderer.end()
 
-        assertEquals(1, renderer.commands.size)
+        // Each large box is its edges, with what was drawn before, and its inside.
+        assertEquals(4, renderer.commands.size)
         assertTrue(renderer.commands[0].buffer!!.position > 2 * 4 * Renderer.UI_VERTEX_STRIDE)
-        assertNull(renderer.commands[0].clip)
+        assertTrue(renderer.commands.all { it.clip == null })
         assertEquals(listOf(0f, 0f, 0f, 1f), clear)
     }
 
@@ -300,7 +302,8 @@ class RendererCommandsTest {
         renderer.drawRect(0f, 0f, 1280f, 720f, Color4(1f, 0f, 0f, 0.5f))
         renderer.end()
 
-        assertEquals(3, renderer.commands.size)
+        // The box is its edges and its inside.
+        assertEquals(4, renderer.commands.size)
         assertNull(renderer.commands[0].clip)
 
         renderer.begin()
@@ -309,9 +312,10 @@ class RendererCommandsTest {
         renderer.end()
 
         // The shader's command and the box.
-        assertEquals(5, renderer.commands.size)
-        assertNull(renderer.commands[3].clip)
-        assertSame(BuiltIn.Shaders.UI, renderer.commands[4].shader)
+        assertEquals(7, renderer.commands.size)
+        assertNull(renderer.commands[4].clip)
+        assertSame(BuiltIn.Shaders.UI, renderer.commands[5].shader)
+        assertSame(BuiltIn.Shaders.Color, renderer.commands[6].shader)
     }
 
     @Test
@@ -762,13 +766,13 @@ class RendererCommandsTest {
     fun whatAnOpaqueBoxCoversIsTestedAgainstItsDepth() {
         val commands = RecordingRenderer().panelFrame()
 
-        assertEquals(3, commands.size)
-        val (occluder, image, panel) = commands
+        assertEquals(4, commands.size)
+        val (occluder, image, edges, panel) = commands
         assertTrue(occluder.isDepthOnly)
         assertTrue(occluder.depthState.enabled && occluder.depthState.writeEnabled)
 
-        // The image is behind, the panel at its own depth, and neither writes it.
-        assertTrue(image.depth > occluder.depth)
+        // The image is behind, then the panel's edges, its inside at its own depth, and none writes it.
+        assertTrue(image.depth > edges.depth && edges.depth > occluder.depth)
         assertEquals(occluder.depth, panel.depth, 0f)
         assertTrue(image.depthState.enabled && !image.depthState.writeEnabled)
         assertTrue(panel.depthState.enabled && !panel.depthState.writeEnabled)
@@ -819,11 +823,11 @@ class RendererCommandsTest {
             popDepthState()
         })
 
-        // The occluder, the image, the panel, the clear and the draw, as it was recorded.
-        assertEquals(5, commands.size)
-        assertTrue(commands[3].clearDepth)
-        assertEquals(depth, commands[4].depthState)
-        assertTrue(commands[4].depth < 0f)
+        // The occluder, the image, the panel's edges and inside, the clear and the draw, as it was recorded.
+        assertEquals(6, commands.size)
+        assertTrue(commands[4].clearDepth)
+        assertEquals(depth, commands[5].depthState)
+        assertTrue(commands[5].depth < 0f)
     }
 
     @Test
@@ -846,5 +850,48 @@ class RendererCommandsTest {
 
         assertEquals(1, commands.size)
         assertEquals(listOf(0f, 1f, 0f, 1f), renderer.clearColor)
+    }
+
+    @Test
+    fun theInsideOfALargeBoxIsDrawnByTheColorShader() {
+        val renderer = RecordingRenderer()
+
+        renderer.begin()
+        renderer.drawRect(0f, 0f, 800f, 600f, Color4(0f, 0f, 1f, 0.5f), radius = 20f)
+        renderer.drawRect(0f, 0f, 200f, 200f, Color4(0f, 0f, 1f, 0.5f), radius = 20f)
+        renderer.end()
+
+        // The edges, the inside, then the small box, all of it in the UI shader.
+        assertEquals(listOf(BuiltIn.Shaders.UI, BuiltIn.Shaders.Color, BuiltIn.Shaders.UI), renderer.commands.map { it.shader })
+        // A column between the corners and one at each side.
+        assertEquals(3 * 6 * Renderer.VERTEX_2D_STRIDE, renderer.commands[1].buffer!!.position)
+    }
+
+    @Test
+    fun commandsTakeTheVariantWithoutWhatTheyDoNotUseOnceItIsLoaded() {
+        val shader = FakeShader()
+        val withoutClip = FakeShader()
+        val plain = FakeShader()
+        shader.withoutClip = withoutClip
+        shader.plain = plain
+
+        val scrim = ShaderClip.NONE.withScrim(0f, 0f, 0f, 0.5f)
+        val clip = ShaderClip(Vec4(1f, 0f, 0f, 1f), Vec4(0f, 0f, 0f, 1f), Vec4(0f, 0f, 9f, 9f), Vec4.Zero)
+        fun executed() = listOf(null, scrim, clip).map { DrawCommand(shader = shader, clip = it).executedShader }
+
+        // Not used yet, neither are its variants loaded.
+        assertFalse(shader.loadNextVariant())
+        shader.load()
+        assertEquals(listOf(shader, shader, shader), executed())
+
+        assertTrue(shader.loadNextVariant())
+        assertEquals(listOf(plain, shader, shader), executed())
+        assertTrue(shader.loadNextVariant())
+        assertEquals(listOf(plain, withoutClip, shader), executed())
+        assertFalse(shader.loadNextVariant())
+
+        // Lost with the context, it's drawn by the whole shader again.
+        plain.markContextLost()
+        assertEquals(listOf(shader, withoutClip, shader), executed())
     }
 }

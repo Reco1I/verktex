@@ -43,6 +43,12 @@ class ShaderClip(
 ) {
 
     /**
+     * Whether it clips, or only carries a scrim, see [NONE].
+     */
+    val isClipping: Boolean
+        get() = translation.w != 0f
+
+    /**
      * This clip with [color] (premultiplied) at [alpha] drawn over what's under it after its own scrim.
      */
     fun withScrim(red: Float, green: Float, blue: Float, alpha: Float): ShaderClip {

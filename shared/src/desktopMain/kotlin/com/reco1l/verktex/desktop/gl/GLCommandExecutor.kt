@@ -207,7 +207,7 @@ class GLCommandExecutor {
         }
 
         val buffer = command.buffer ?: return
-        val shader = command.shader ?: return
+        val shader = command.executedShader ?: return
         if (buffer.isEmpty()) return
 
         // Scissor test, the scissor is in window space (top-left origin) while GL expects bottom-left.

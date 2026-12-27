@@ -36,6 +36,11 @@ object BuiltIn {
         lateinit var TextureQuad: Shader
 
         /**
+         * A shader for rendering textured quads cut by rounded corners.
+         */
+        lateinit var RoundedTexture: Shader
+
+        /**
          * A shader for rendering external (video) textures, sampled through their transform.
          */
         lateinit var Video: Shader
@@ -83,6 +88,7 @@ object BuiltIn {
             Program("shaders/main.vert", "shaders/color.frag") { Color = it },
             Program("shaders/ui.vert", "shaders/ui.frag") { UI = it },
             Program("shaders/main.vert", "shaders/texture.frag") { TextureQuad = it },
+            Program("shaders/main.vert", "shaders/texture_rounded.frag") { RoundedTexture = it },
             Program("shaders/main.vert", "shaders/video.frag") { Video = it },
             Program("shaders/main.vert", "shaders/blur.frag") { Blur = it },
             Program("shaders/main.vert", "shaders/downsample.frag") { Downsample = it },

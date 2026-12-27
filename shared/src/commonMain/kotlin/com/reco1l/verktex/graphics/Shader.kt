@@ -27,6 +27,39 @@ abstract class Shader : GPUResource() {
 
 
     /**
+     * This shader without the clip, and without the clip nor the scrim, null when it has none. See [variantFor].
+     */
+    internal var withoutClip: Shader? = null
+    internal var plain: Shader? = null
+
+    /**
+     * The shader to draw with under [clip] instead of this one: a variant without the code of what the draw doesn't
+     * use. Most draws have no clip, and the code they don't run still costs them: a GPU gives each pixel the registers
+     * of the whole shader, so fewer are drawn at once.
+     *
+     * It's this one, which draws the same, until the variant is loaded, see [loadNextVariant].
+     */
+    fun variantFor(clip: ShaderClip?): Shader {
+        val variant = when {
+            clip == null -> plain
+            !clip.isClipping -> withoutClip
+            else -> null
+        }
+        return if (variant != null && variant.state == State.Loaded) variant else this
+    }
+
+    /**
+     * Loads one of the variants that aren't, if this shader was already used. Returns false when there was none to load.
+     */
+    internal fun loadNextVariant(): Boolean {
+        if (state != State.Loaded) return false
+        val variant = plain?.takeIf { it.state != State.Loaded } ?: withoutClip?.takeIf { it.state != State.Loaded } ?: return false
+        variant.load()
+        return true
+    }
+
+
+    /**
      * Applies the given [uniformSet] to the shader program, setting the values of the uniform variables.
      */
     abstract fun applyUniforms(uniformSet: UniformSet)
@@ -65,6 +98,23 @@ abstract class Shader : GPUResource() {
          */
         val fragmentFiles: List<String> = emptyList(),
     ) {
+
+        /**
+         * This source with the given names defined in its fragment shader, for the preprocessor.
+         */
+        internal fun defining(vararg names: String): Source {
+            val versionEnd = fragment.indexOf('\n', fragment.indexOf("#version")) + 1
+            val defines = names.joinToString("") { "#define $it\n" }
+            // Errors keep pointing to the lines of the file.
+            val line = fragment.take(versionEnd).count { it == '\n' } + 1
+
+            return Source(
+                vertex,
+                fragment.take(versionEnd) + defines + "#line $line 0\n" + fragment.drop(versionEnd),
+                vertexFiles,
+                fragmentFiles,
+            )
+        }
 
         /**
          * Describes the files of a stage for a compile error, whose lines are prefixed with the source

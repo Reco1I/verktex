@@ -3,10 +3,15 @@
 // window again, the renderer applies it to every draw under the box, and to the color the frame is cleared
 // to. uScrim is the box's premultiplied color (C * a, a), zero for none.
 //
-// Fragment shaders only: every built-in one passes its output through applyScrim.
+// Fragment shaders only: every built-in one passes its output through applyScrim. A draw without one usually takes
+// the shader's variant with NO_SCRIM defined, see Shader.variantFor.
 
-uniform vec4 uScrim;
+uniform mediump vec4 uScrim;
 
-vec4 applyScrim(vec4 color) {
+mediump vec4 applyScrim(mediump vec4 color) {
+#ifdef NO_SCRIM
+    return color;
+#else
     return vec4(color.rgb * (1.0 - uScrim.a) + uScrim.rgb * color.a, color.a);
+#endif
 }
