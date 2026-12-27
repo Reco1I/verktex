@@ -2438,6 +2438,15 @@ abstract class Renderer {
 
     //endregion
 
+    /**
+     * Whether what's drawn under a rounded clip is drawn without it between its corners, where it cuts nothing, see
+     * [ClipSplitter].
+     */
+    var splitsClips = true
+
+    private val clipSplitter = ClipSplitter()
+    private val drawPiece: (DrawCommand) -> Unit = { drawCommand(it) }
+
     // The command was executed (or dropped), its buffers can be rewritten.
     private fun releaseBuffers(command: DrawCommand) {
         command.buffer?.isRecorded = false
@@ -2453,9 +2462,14 @@ abstract class Renderer {
             if (untilDepthClear-- == 0 && !command.clearDepth) {
                 drawCommand(DrawCommand(clearDepth = true))
             }
-            drawCommand(command)
+            if (splitsClips) {
+                clipSplitter.draw(command, framebufferOrigin, window.windowWidth, window.windowHeight, drawPiece)
+            } else {
+                drawCommand(command)
+            }
             releaseBuffers(command)
         }
+        clipSplitter.clear()
         occluders.clear()
         loadNextShaderVariant()
         PerformanceStats.submitTime = (monotonicNanos() - submitStartNanos) / 1_000_000f

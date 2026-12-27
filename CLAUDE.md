@@ -231,6 +231,9 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   `highp`. A shader's cost is that of all of its code, run or not (the registers each pixel takes), so what few draws need goes
   in a shader of its own (`texture_rounded.frag`), and the inside of a box over an eighth of the window is drawn by the
   color shader (`Renderer.isLargeFill`).
+- What's drawn under a rounded clip is drawn without it where it cuts nothing (`Renderer.splitsClips`, `ClipSplitter`), as
+  commands are executed: a command between the clip's corners at once, a large one that reaches them in pieces, each in a
+  scissor of its own. It needs the clip to be axis aligned.
 - What a large opaque box covers isn't shaded (`Renderer.cullsOccluded`, `graphics/Occluders.kt`): its inside is written
   to the depth buffer before the frame is drawn, and each command is tested at a depth of its own (`DrawCommand.depth`, the
   viewport's depth range, so shaders don't know of it). It stops at the first command using the depth buffer (3D, paths),

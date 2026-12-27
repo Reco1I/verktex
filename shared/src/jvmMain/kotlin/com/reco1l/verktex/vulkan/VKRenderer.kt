@@ -4,6 +4,7 @@ import com.reco1l.verktex.Logger
 import com.reco1l.verktex.PerformanceStats
 import com.reco1l.verktex.graphics.BlendFactor
 import com.reco1l.verktex.graphics.BlendMode
+import com.reco1l.verktex.graphics.Buffer
 import com.reco1l.verktex.graphics.DefaultUniforms
 import com.reco1l.verktex.graphics.DrawCommand
 import com.reco1l.verktex.graphics.GPUBackend
@@ -71,7 +72,14 @@ class VKRenderer(
         super.begin()
         skippedCommands = 0
         encodedDepth = -1f
+        copiedBuffer = null
     }
+
+    // The vertices last written to the frame's ring and where.
+    private var copiedBuffer: Buffer? = null
+    private var copiedFirstVertex = 0
+    private var copiedVertexCount = 0
+    private var copiedOffset = 0
 
     override fun drawCommand(command: DrawCommand) {
         if (command.clearDepth) {
@@ -126,11 +134,16 @@ class VKRenderer(
         // Only the drawn vertices are copied, a range draw then starts at the ring offset.
         val vertexCount = command.drawnVertexCount()
         val strideWords = command.vertexLayout.stride / 4
-        val vertexOffset = if (command.vertexCount >= 0) {
-            ring.writeWords(buffer.words, command.firstVertex * strideWords, vertexCount * strideWords)
-        } else {
-            ring.writeWords(buffer.words, buffer.wordCount)
+        // The pieces of a command (see ClipSplitter) come one after the other and share their copy.
+        val vertexOffset = when {
+            buffer === copiedBuffer && command.firstVertex == copiedFirstVertex && vertexCount == copiedVertexCount -> copiedOffset
+            command.vertexCount >= 0 -> ring.writeWords(buffer.words, command.firstVertex * strideWords, vertexCount * strideWords)
+            else -> ring.writeWords(buffer.words, buffer.wordCount)
         }
+        copiedBuffer = buffer
+        copiedFirstVertex = command.firstVertex
+        copiedVertexCount = vertexCount
+        copiedOffset = vertexOffset
 
         val instanceBuffer = command.instanceBuffer
         val instanceOffset = if (instanceBuffer != null) ring.writeWords(instanceBuffer.words, instanceBuffer.wordCount) else 0

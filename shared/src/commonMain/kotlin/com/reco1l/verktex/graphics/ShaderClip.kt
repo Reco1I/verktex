@@ -49,6 +49,19 @@ class ShaderClip(
         get() = translation.w != 0f
 
     /**
+     * What's left of it where it covers every pixel whole: its scrim alone, or null without one.
+     */
+    val withoutClipping: ShaderClip?
+        get() {
+            if (scrimOnly == null && scrim != Vec4.Zero) {
+                scrimOnly = ShaderClip(NONE.transform, NONE.translation, NONE.rect, NONE.radii, scrim)
+            }
+            return scrimOnly
+        }
+
+    private var scrimOnly: ShaderClip? = null
+
+    /**
      * This clip with [color] (premultiplied) at [alpha] drawn over what's under it after its own scrim.
      */
     fun withScrim(red: Float, green: Float, blue: Float, alpha: Float): ShaderClip {
