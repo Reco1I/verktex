@@ -55,6 +55,36 @@ class ESContext(
      */
     private val hasPresentationTime: Boolean
 
+    // Whether the age of the surface's buffer can be read, EGL_EXT_buffer_age's, which EGL_KHR_partial_update has too.
+    private val hasBufferAge: Boolean
+
+    // Made the first time a part of the window is drawn, null where the device doesn't have it.
+    private val damageRegion: EGLDamageRegion? by lazy(LazyThreadSafetyMode.NONE) {
+        if (hasPartialUpdate) EGLDamageRegion.create() else null
+    }
+    private val hasPartialUpdate: Boolean
+    private var damageRegionFailed = false
+
+    private val queried = IntArray(1)
+
+    override val bufferAge: Int
+        get() {
+            if (!hasBufferAge || !EGL14.eglQuerySurface(display, surface, EGL_BUFFER_AGE, queried, 0)) return 0
+            return queried[0].coerceAtLeast(0)
+        }
+
+    /**
+     * Tells the GPU that the frame draws only in [rects], after reading [bufferAge] and before drawing, see
+     * [EGLDamageRegion]. Where it can't be told nothing changes, drawing is limited to them anyway.
+     */
+    fun setDamageRegion(rects: IntArray, windowHeight: Int) {
+        val region = damageRegion ?: return
+        if (rects.isNotEmpty() && !region.set(display, surface, rects, windowHeight) && !damageRegionFailed) {
+            damageRegionFailed = true
+            Logger.w("ESContext", "Couldn't set the damage region, error: ${EGL14.eglGetError()}")
+        }
+    }
+
     override val supportsLowLatencyVSync: Boolean
         get() = hasPresentationTime
 
@@ -104,9 +134,11 @@ class ESContext(
         context = created.second
         esVersion = createdVersion
 
-        hasPresentationTime = EGL14.eglQueryString(display, EGL14.EGL_EXTENSIONS)
-            ?.split(' ')
-            ?.contains("EGL_ANDROID_presentation_time") == true
+        val extensions = EGL14.eglQueryString(display, EGL14.EGL_EXTENSIONS)?.split(' ').orEmpty()
+        hasPresentationTime = "EGL_ANDROID_presentation_time" in extensions
+        hasPartialUpdate = "EGL_KHR_partial_update" in extensions
+        hasBufferAge = hasPartialUpdate || "EGL_EXT_buffer_age" in extensions
+        Logger.i("ESContext", "Buffer age: $hasBufferAge, partial update: $hasPartialUpdate")
     }
 
     private fun tryCreate(version: ESVersion): Pair<EGLConfig, EGLContext>? {
@@ -254,6 +286,11 @@ class ESContext(
     }
 
     private companion object {
+
+        /**
+         * `EGL_BUFFER_AGE_KHR`, the same value as `EGL_BUFFER_AGE_EXT`.
+         */
+        const val EGL_BUFFER_AGE = 0x313D
 
         /**
          * `NATIVE_WINDOW_TIMESTAMP_AUTO` of `system/window.h`: frames are stamped with the time they're queued at,

@@ -46,7 +46,7 @@ data class DrawCommand(
 
     /**
      * Whether this command clears the depth buffer instead of drawing. A clear command carries no
-     * buffer or shader and is never merged with other commands.
+     * buffer or shader and is never merged with other commands. Only the [scissor] is cleared when it has one.
      */
     val clearDepth: Boolean = false,
 

@@ -25,6 +25,13 @@ interface GPUContext {
     fun acquireFrame(): Boolean
 
     /**
+     * How many frames ago the frame that the window's buffer still has was presented, from 1 for the last one, or 0 when it's
+     * unknown, or has nothing to keep. Read once per frame, before drawing anything on the window.
+     */
+    val bufferAge: Int
+        get() = 0
+
+    /**
      * Displays the frame rendered since [acquireFrame] on the window.
      */
     fun present()

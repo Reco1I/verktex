@@ -1,5 +1,6 @@
 package com.reco1l.verktex.desktop.gl
 
+import com.reco1l.verktex.data.Vec4
 import com.reco1l.verktex.graphics.BlendMode
 import com.reco1l.verktex.graphics.DefaultUniforms
 import com.reco1l.verktex.graphics.DrawCommand
@@ -71,6 +72,8 @@ class GLCommandExecutor {
 
         glDisable(GL_SCISSOR_TEST)
         scissorEnabled = false
+        // Clearing a part of the window set another one.
+        scissorWidth = -1
 
         glDisable(GL_DEPTH_TEST)
         glDepthMask(false)
@@ -109,6 +112,21 @@ class GLCommandExecutor {
             scissorWidth = width
             scissorHeight = height
         }
+    }
+
+    // The scissor is in window space (top-left origin) while GL expects bottom-left.
+    private fun setScissor(scissor: Vec4?, viewportHeight: Int) {
+        if (scissor == null) {
+            setScissor(false)
+            return
+        }
+        setScissor(
+            true,
+            scissor.x.toInt(),
+            (viewportHeight - scissor.y - scissor.w).toInt(),
+            scissor.z.toInt().coerceAtLeast(0),
+            scissor.w.toInt().coerceAtLeast(0)
+        )
     }
 
     private fun setDepth(enabled: Boolean, function: Int, write: Boolean) {
@@ -184,7 +202,7 @@ class GLCommandExecutor {
 
         if (command.clearDepth) {
             // glClear honours the scissor test and the depth mask, either may be left over from the previous command.
-            setScissor(false)
+            setScissor(command.scissor, viewportHeight)
             if (!depthWrite) {
                 glDepthMask(true)
                 depthWrite = true
@@ -210,19 +228,7 @@ class GLCommandExecutor {
         val shader = command.executedShader ?: return
         if (buffer.isEmpty()) return
 
-        // Scissor test, the scissor is in window space (top-left origin) while GL expects bottom-left.
-        val scissor = command.scissor
-        if (scissor != null) {
-            setScissor(
-                true,
-                scissor.x.toInt(),
-                (viewportHeight - scissor.y - scissor.w).toInt(),
-                scissor.z.toInt().coerceAtLeast(0),
-                scissor.w.toInt().coerceAtLeast(0)
-            )
-        } else {
-            setScissor(false)
-        }
+        setScissor(command.scissor, viewportHeight)
 
         setColorMasked(command.isDepthOnly)
         setFragmentDepth(command.depth)

@@ -244,6 +244,13 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   the window lose its picture must call `Renderer.invalidateFrame()`. A backend skips by calling `skipFrame()` as its `end()`
   starts; Vulkan draws every frame, having acquired its image already. The draw worker then waits a refresh itself
   (`LoopWorker.delayNextLoop`), as it's presenting that waits under vsync. Videos are always drawn.
+- Of a frame that changed, only what changed is drawn (`Renderer.redrawsChangesOnly`, `graphics/FrameDamage.kt`): its commands
+  are compared with the last frame's, down to each quad, giving up to four rectangles (`DamageRects`), joined with those of the
+  frames the window's buffer missed, as `GPUContext.bufferAge` tells (EGL's on Android, GLX's on Linux, 0 elsewhere, which draws
+  it all; Vulkan and the web don't have it). Each command is executed once per rectangle it reaches, in a scissor. A frame with
+  a capture or a `DrawCommand.target` and the next one are drawn whole, as is one changing most of the window. Vertices of
+  `VertexLayout.Default` and `UI` must be in window pixels, whatever the shader: that's how what a command covers is known.
+  `PerformanceStats.redrawnPart` is the part drawn (REDRAWN in the performance overlay).
 - `Background.Blur` is made on a copy of the window a quarter of its size, drawing into textures (`DrawCommand.target`,
   where `Renderer.supportsRenderTargets`: every OpenGL backend; Vulkan still blurs over the window at full size).
 - UI tests are `UITestSuite`s (`commonMain/.../testing/`), browsed by `UITestActivity` on Android,

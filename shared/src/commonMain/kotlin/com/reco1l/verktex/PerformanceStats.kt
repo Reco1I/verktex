@@ -72,6 +72,17 @@ object PerformanceStats {
     var drawCommands = 0
 
     /**
+     * The part of the window drawn per frame lately, from 0 to 1, see
+     * [com.reco1l.verktex.graphics.Renderer.redrawsChangesOnly]. A frame that isn't drawn counts as 0.
+     */
+    var redrawnPart = 1f
+        private set
+
+    internal fun onRedrawn(part: Float) {
+        redrawnPart += (part - redrawnPart) * REDRAWN_WEIGHT
+    }
+
+    /**
      * How many frames weren't drawn since the engine started, as the window already showed them, see
      * [com.reco1l.verktex.graphics.Renderer.skipsRepeatedFrames].
      */
@@ -278,6 +289,9 @@ object PerformanceStats {
     }
 
     private const val MEMORY_WINDOW_NANOS = 2_000_000_000L
+
+    // Of each frame in the average, about half a second of them.
+    private const val REDRAWN_WEIGHT = 1f / 30f
 
     private const val TAG = "PerformanceStats"
 }

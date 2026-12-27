@@ -61,6 +61,8 @@ class GLRenderer(
         // Something reads the frame back before it's presented.
         if (skipFrame(mustDraw = context.onBeforePresent != null)) return
 
+        val redrawn = findRedrawn()
+
         // Textures and glyphs were uploaded while recording, the cached state is stale.
         executor.resetState()
 
@@ -70,7 +72,16 @@ class GLRenderer(
         // The executor sets its state again from its first command, a clear only follows these two.
         glDisable(GL_SCISSOR_TEST)
         glDepthMask(true)
-        glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT or GL_STENCIL_BUFFER_BIT)
+        if (redrawn == null) {
+            glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT or GL_STENCIL_BUFFER_BIT)
+        } else if (redrawn.isNotEmpty()) {
+            glEnable(GL_SCISSOR_TEST)
+            for (i in redrawn.indices step 4) {
+                glScissor(redrawn[i], window.windowHeight - redrawn[i + 3], redrawn[i + 2] - redrawn[i], redrawn[i + 3] - redrawn[i + 1])
+                glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT or GL_STENCIL_BUFFER_BIT)
+            }
+            glDisable(GL_SCISSOR_TEST)
+        }
 
         super.end()
         executor.finishFrame(window.windowWidth, window.windowHeight)

@@ -2419,7 +2419,7 @@ abstract class Renderer {
             var last = first
             while (last < occluders.count && occluders.commandAt(last) == index) last++
 
-            drawCommand(DrawCommand(
+            drawRedrawn(DrawCommand(
                 buffer = buffer,
                 shader = BuiltIn.Shaders.Color,
                 depthState = OCCLUDER_DEPTH,
@@ -2427,7 +2427,7 @@ abstract class Renderer {
                 vertexCount = (last - first) * Occluders.VERTICES,
                 depth = depthOf(index),
                 isDepthOnly = true,
-            ))
+            ), -1)
             first = last
         }
 
@@ -2475,7 +2475,84 @@ abstract class Renderer {
      * Has the next frame drawn even if it's the same as the last one, for when the window may not show it anymore. From
      * any thread.
      */
-    fun invalidateFrame() = frameRepeat.invalidate()
+    fun invalidateFrame() {
+        frameRepeat.invalidate()
+        frameDamage.invalidate()
+    }
+
+    /**
+     * Whether only what changed is drawn, over a buffer of the window that still has one of the last frames. A frame with a
+     * capture (a blur) is drawn whole, as is one in which most of the window changed. It needs the backend to tell which
+     * frame the buffer has, see [GPUContext.bufferAge].
+     */
+    var redrawsChangesOnly = true
+
+    private val frameDamage = FrameDamage()
+
+    // What's drawn of this frame, null for all of it. See FrameDamage.
+    private var redrawn: DamageRects? = null
+
+    /**
+     * Finds what has to be drawn of the frame recorded, over what the window's buffer has. To be called by the backends as
+     * [end] starts, before anything is drawn. Returns the rectangles to clear and draw as the left, top, right and bottom of
+     * each, from the window's top left corner, or null for the whole window. There may be none.
+     */
+    protected fun findRedrawn(): IntArray? {
+        val age = if (redrawsChangesOnly) context.bufferAge else 0
+        val rects = frameDamage.next(commandBatch, frameClearColor, window.windowWidth, window.windowHeight, framebufferOrigin, age)
+        redrawn = rects
+
+        val windowArea = window.windowWidth.toFloat() * window.windowHeight
+        PerformanceStats.onRedrawn(if (rects == null) 1f else rects.area / windowArea)
+
+        if (rects == null) return null
+        return IntArray(rects.count * 4) {
+            when (it % 4) {
+                0 -> rects.left(it / 4)
+                1 -> rects.top(it / 4)
+                2 -> rects.right(it / 4)
+                else -> rects.bottom(it / 4)
+            }
+        }
+    }
+
+    // Executes a command in what's redrawn of the window, index being the one it was recorded at or -1 for the renderer's own.
+    private fun drawRedrawn(command: DrawCommand, index: Int) {
+        val rects = redrawn
+        if (rects == null) {
+            drawSplit(command)
+            return
+        }
+
+        val bounds = if (index < 0) null else frameDamage
+        val left = bounds?.boundsOf(index, 0) ?: 0
+        val top = bounds?.boundsOf(index, 1) ?: 0
+        val right = bounds?.boundsOf(index, 2) ?: window.windowWidth
+        val bottom = bounds?.boundsOf(index, 3) ?: window.windowHeight
+
+        for (i in 0 until rects.count) {
+            val x0 = max(left, rects.left(i))
+            val y0 = max(top, rects.top(i))
+            val x1 = min(right, rects.right(i))
+            val y1 = min(bottom, rects.bottom(i))
+            if (x1 <= x0 || y1 <= y0) continue
+
+            // All of it is in this rectangle, and none in the others.
+            if (x0 == left && y0 == top && x1 == right && y1 == bottom && !command.clearDepth) {
+                drawSplit(command)
+                return
+            }
+            drawSplit(command.copy(scissor = Vec4(x0.toFloat(), y0.toFloat(), (x1 - x0).toFloat(), (y1 - y0).toFloat())))
+        }
+    }
+
+    private fun drawSplit(command: DrawCommand) {
+        if (splitsClips) {
+            clipSplitter.draw(command, framebufferOrigin, window.windowWidth, window.windowHeight, drawPiece)
+        } else {
+            drawCommand(command)
+        }
+    }
 
     /**
      * Drops the frame recorded if the window already shows it, to be called by the backends that can as [end] starts: with
@@ -2498,6 +2575,7 @@ abstract class Renderer {
         loadNextShaderVariant()
         PerformanceStats.submitTime = (monotonicNanos() - startNanos) / 1_000_000f
         PerformanceStats.skippedFrames++
+        PerformanceStats.onRedrawn(0f)
         PerformanceStats.onFrameDrawn()
         return true
     }
@@ -2505,21 +2583,19 @@ abstract class Renderer {
     open fun end() {
         val submitStartNanos = monotonicNanos()
         var untilDepthClear = drawOccluders()
+        var index = 0
         while (commandBatch.isNotEmpty()) {
             val command = commandBatch.removeFirst()
             // What comes from here on expects the depth buffer as the frame started.
             if (untilDepthClear-- == 0 && !command.clearDepth) {
-                drawCommand(DrawCommand(clearDepth = true))
+                drawRedrawn(DrawCommand(clearDepth = true), -1)
             }
-            if (splitsClips) {
-                clipSplitter.draw(command, framebufferOrigin, window.windowWidth, window.windowHeight, drawPiece)
-            } else {
-                drawCommand(command)
-            }
+            drawRedrawn(command, index++)
             releaseBuffers(command)
         }
         clipSplitter.clear()
         occluders.clear()
+        redrawn = null
         loadNextShaderVariant()
         PerformanceStats.submitTime = (monotonicNanos() - submitStartNanos) / 1_000_000f
         buffersUsed = 0

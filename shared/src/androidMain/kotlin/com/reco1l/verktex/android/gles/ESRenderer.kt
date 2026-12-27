@@ -70,6 +70,9 @@ abstract class ESRenderer(
 
         onFrameBegin()
 
+        val redrawn = findRedrawn()
+        if (redrawn != null) context.setDamageRegion(redrawn, window.windowHeight)
+
         // Textures and glyphs were uploaded while recording, the cached state is stale.
         executor.resetState()
 
@@ -79,7 +82,16 @@ abstract class ESRenderer(
         // The executor sets its state again from its first command, a clear only follows these two.
         GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
         GLES20.glDepthMask(true)
-        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT or GLES20.GL_STENCIL_BUFFER_BIT)
+        if (redrawn == null) {
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT or GLES20.GL_STENCIL_BUFFER_BIT)
+        } else if (redrawn.isNotEmpty()) {
+            GLES20.glEnable(GLES20.GL_SCISSOR_TEST)
+            for (i in redrawn.indices step 4) {
+                GLES20.glScissor(redrawn[i], window.windowHeight - redrawn[i + 3], redrawn[i + 2] - redrawn[i], redrawn[i + 3] - redrawn[i + 1])
+                GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT or GLES20.GL_STENCIL_BUFFER_BIT)
+            }
+            GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
+        }
 
         super.end()
         executor.finishFrame(window.windowWidth, window.windowHeight)

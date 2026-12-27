@@ -71,6 +71,7 @@ class PerformanceOverlay : ClickableContainer() {
     private val allocationText = statValue()
     private val collectionText = statValue()
     private val drawAllocationText = statValue()
+    private val redrawnText = statValue()
 
     // Fixed once the engine is initialized.
     private val backendName by lazy { Verktex.graphics.backend?.displayName ?: "Unknown" }
@@ -188,6 +189,8 @@ class PerformanceOverlay : ClickableContainer() {
                 +stat("GC", collectionText)
                 +stat("DRAW ALLOC", drawAllocationText)
             }
+
+            +stat("REDRAWN", redrawnText)
         }
     }
 
@@ -254,6 +257,8 @@ class PerformanceOverlay : ClickableContainer() {
             }
             allocationText.text = PerformanceStats.allocationRate.let { if (it >= 0f) "${it.toFixed(1)} MB/s" else "n/a" }
             collectionText.text = PerformanceStats.collectionRate.let { if (it >= 0f) "${it.toFixed(0)} /min" else "n/a" }
+            // The part of the window drawn, the overlay itself included.
+            redrawnText.text = "${(PerformanceStats.redrawnPart * 100f).toFixed(0)}%"
             drawAllocationText.text = PerformanceStats.drawAllocation.let { if (it >= 0f) "${it.toFixed(1)} KB/f" else "n/a" }
         }
 

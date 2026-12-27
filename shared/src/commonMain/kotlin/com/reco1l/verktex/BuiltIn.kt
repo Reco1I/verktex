@@ -65,6 +65,8 @@ object BuiltIn {
          */
         lateinit var Path: Shader
 
+        internal fun isPath(shader: Shader?) = ::Path.isInitialized && shader === Path
+
         /**
          * A shader for 3D meshes, see [com.reco1l.verktex.ui.scene3d.Viewport3D].
          */

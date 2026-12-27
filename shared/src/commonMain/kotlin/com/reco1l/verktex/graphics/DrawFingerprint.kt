@@ -27,7 +27,6 @@ internal object DrawFingerprint {
             val texture = command.texture
             if (texture != null) {
                 if (texture.isExternal || texture.state != GPUResource.State.Loaded || texture.hasPendingUploads) return 0L
-                result = mix(mix(result, texture.hashCode()), texture.contentVersion)
             }
 
             val written = command.captureTexture ?: command.target
@@ -35,31 +34,42 @@ internal object DrawFingerprint {
                 if (written.state != GPUResource.State.Loaded || isReadBeforeWritten(commands, index, written)) return 0L
                 result = mix(result, written.hashCode())
             }
-            result = mix(result, (if (command.clearDepth) 1 else 0) or (if (command.captureTexture != null) 2 else 0) or (if (command.isQuads) 4 else 0))
-
-            result = mix(result, command.shader.hashCode())
-            result = mix(result, command.blendMode.hashCode())
-            result = mix(result, command.depthState.hashCode())
-            result = mix(result, command.scissor)
-            result = mix(result, command.vertexLayout.hashCode())
-            result = mix(result, command.instanceLayout.hashCode())
-            result = mix(mix(mix(result, command.instanceCount), command.firstVertex), command.vertexCount)
-
-            for ((name, value) in command.uniformSet.entries) {
-                result = mixUniform(mix(result, name.hashCode()), value)
-            }
-
-            val clip = command.clip
-            if (clip == null) {
-                result = mix(result, 0)
-            } else {
-                result = mix(mix(mix(result, clip.transform), clip.translation), clip.rect)
-                result = mix(mix(result, clip.radii), clip.scrim)
-            }
-
+            result = ofState(command, result)
             result = mix(result, command.buffer?.contentHash() ?: 0L)
-            result = mix(result, command.instanceBuffer?.contentHash() ?: 0L)
         }
+        return if (result == 0L) 1L else result
+    }
+
+    /**
+     * [hash] with everything [command] draws with mixed in but the vertices of its buffer, never 0.
+     */
+    fun ofState(command: DrawCommand, hash: Long): Long {
+        var result = hash
+        val texture = command.texture
+        if (texture != null) result = mix(mix(result, texture.hashCode()), texture.contentVersion)
+
+        result = mix(result, (if (command.clearDepth) 1 else 0) or (if (command.captureTexture != null) 2 else 0) or (if (command.isQuads) 4 else 0))
+
+        result = mix(result, command.shader.hashCode())
+        result = mix(result, command.blendMode.hashCode())
+        result = mix(result, command.depthState.hashCode())
+        result = mix(result, command.scissor)
+        result = mix(result, command.vertexLayout.hashCode())
+        result = mix(result, command.instanceLayout.hashCode())
+        result = mix(mix(mix(result, command.instanceCount), command.firstVertex), command.vertexCount)
+
+        for ((name, value) in command.uniformSet.entries) {
+            result = mixUniform(mix(result, name.hashCode()), value)
+        }
+
+        val clip = command.clip
+        if (clip == null) {
+            result = mix(result, 0)
+        } else {
+            result = mix(mix(mix(result, clip.transform), clip.translation), clip.rect)
+            result = mix(mix(result, clip.radii), clip.scrim)
+        }
+        result = mix(result, command.instanceBuffer?.contentHash() ?: 0L)
         return if (result == 0L) 1L else result
     }
 

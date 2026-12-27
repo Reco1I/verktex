@@ -4,9 +4,14 @@ import com.reco1l.verktex.desktop.DesktopGPUContext
 import com.reco1l.verktex.graphics.VSyncMode
 import com.reco1l.verktex.desktop.DesktopWindow
 import org.lwjgl.glfw.GLFW.*
+import org.lwjgl.glfw.GLFWNativeGLX
+import org.lwjgl.glfw.GLFWNativeX11
 import org.lwjgl.opengl.GL
+import org.lwjgl.opengl.GLX13
+import org.lwjgl.opengl.GLXEXTBufferAge
 import org.lwjgl.opengl.GL33.*
 import org.lwjgl.system.MemoryUtil.NULL
+import org.lwjgl.system.Platform
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -51,6 +56,7 @@ class GLContext private constructor(override val window: DesktopWindow) : Deskto
 
             val glVersion: String? = glGetString(GL_VERSION)
             version = if (glVersion != null) "OpenGL $glVersion" else "OpenGL"
+            findBufferAge()
             isCurrent = true
             onCurrent?.invoke()
         }
@@ -64,6 +70,27 @@ class GLContext private constructor(override val window: DesktopWindow) : Deskto
         // Minimised, there's nothing to draw to.
         return window.windowWidth > 0 && window.windowHeight > 0
     }
+
+    // The X11 display and window the age of the buffer is read from, 0 where it can't be (other systems, Wayland).
+    private var glxDisplay = 0L
+    private var glxWindow = 0L
+
+    private fun findBufferAge() {
+        if (Platform.get() != Platform.LINUX || glfwGetPlatform() != GLFW_PLATFORM_X11) return
+        val display = GLFWNativeX11.glfwGetX11Display()
+        // The extension is of the display's GLX, not of the context.
+        if (display == NULL || !GL.createCapabilitiesGLX(display).GLX_EXT_buffer_age) return
+        glxDisplay = display
+        glxWindow = GLFWNativeGLX.glfwGetGLXWindow(window.handle)
+    }
+
+    override val bufferAge: Int
+        get() {
+            if (glxDisplay == 0L || glxWindow == 0L) return 0
+            val age = IntArray(1)
+            GLX13.glXQueryDrawable(glxDisplay, glxWindow, GLXEXTBufferAge.GLX_BACK_BUFFER_AGE_EXT, age)
+            return age[0].coerceAtLeast(0)
+        }
 
     override fun present() {
         onBeforePresent?.invoke()
