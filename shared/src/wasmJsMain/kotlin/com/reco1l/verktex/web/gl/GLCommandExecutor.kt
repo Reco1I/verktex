@@ -199,14 +199,18 @@ class GLCommandExecutor {
 
         val captureTexture = command.captureTexture
         if (captureTexture != null) {
-            // Copies the framebuffer drawn so far, bottom-left origin. The scissor doesn't apply to it.
+            // Copies the framebuffer drawn so far, bottom-left origin. The canvas has no alpha, so WebGL refuses to
+            // copy it into an RGBA texture (glCopyTexSubImage2D): it's blitted, which the scissor applies to.
             gl.activeTexture(GL.TEXTURE0)
             captureTexture.bind()
-            gl.copyTexSubImage2D(
-                GL.TEXTURE_2D, 0, 0, 0, 0, 0,
-                minOf(captureTexture.width.toInt(), viewportWidth),
-                minOf(captureTexture.height.toInt(), viewportHeight)
-            )
+            setScissor(false)
+            gl.bindFramebuffer(GL.DRAW_FRAMEBUFFER, ensureFramebuffer())
+            gl.framebufferTexture2D(GL.DRAW_FRAMEBUFFER, GL.COLOR_ATTACHMENT0, GL.TEXTURE_2D, (captureTexture as GLTexture).id, 0)
+
+            val width = minOf(captureTexture.width.toInt(), viewportWidth)
+            val height = minOf(captureTexture.height.toInt(), viewportHeight)
+            gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, GL.COLOR_BUFFER_BIT, GL.NEAREST)
+            gl.bindFramebuffer(GL.DRAW_FRAMEBUFFER, null)
             return
         }
 

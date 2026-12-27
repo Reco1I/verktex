@@ -30,6 +30,7 @@ external class WebGL2RenderingContext : JsAny {
 
     fun createFramebuffer(): JsAny?
     fun isFramebuffer(framebuffer: JsAny?): Boolean
+    fun blitFramebuffer(srcX0: Int, srcY0: Int, srcX1: Int, srcY1: Int, dstX0: Int, dstY0: Int, dstX1: Int, dstY1: Int, mask: Int, filter: Int)
     fun bindFramebuffer(target: Int, framebuffer: JsAny?)
     fun framebufferTexture2D(target: Int, attachment: Int, textarget: Int, texture: WebGLTexture?, level: Int)
 
@@ -85,7 +86,6 @@ external class WebGL2RenderingContext : JsAny {
     fun texParameteri(target: Int, pname: Int, param: Int)
     fun texStorage2D(target: Int, levels: Int, internalformat: Int, width: Int, height: Int)
     fun texSubImage2D(target: Int, level: Int, xoffset: Int, yoffset: Int, width: Int, height: Int, format: Int, type: Int, pixels: ArrayBufferView?)
-    fun copyTexSubImage2D(target: Int, level: Int, xoffset: Int, yoffset: Int, x: Int, y: Int, width: Int, height: Int)
     fun readPixels(x: Int, y: Int, width: Int, height: Int, format: Int, type: Int, pixels: ArrayBufferView?)
 }
 
@@ -137,6 +137,7 @@ object GL {
 
     const val VERSION = 0x1F02
 
+    const val NEAREST = 0x2600
     const val LINEAR = 0x2601
     const val TEXTURE_MAG_FILTER = 0x2800
     const val TEXTURE_MIN_FILTER = 0x2801
@@ -149,6 +150,7 @@ object GL {
 
     const val COLOR_ATTACHMENT0 = 0x8CE0
     const val FRAMEBUFFER = 0x8D40
+    const val DRAW_FRAMEBUFFER = 0x8CA9
 
     const val ARRAY_BUFFER = 0x8892
     const val ELEMENT_ARRAY_BUFFER = 0x8893
