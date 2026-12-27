@@ -36,7 +36,12 @@ class ESContext(
     // The window surface only exists while the Android surface is valid, so it is created lazily on
     // the draw thread instead of when the context is constructed.
     private var surface: EGLSurface = EGL14.EGL_NO_SURFACE
-    private var surfaceGeneration = -1
+
+    /**
+     * Changes each time the surface is made again, as an application comes back to the foreground or it's resized.
+     */
+    var surfaceGeneration = -1
+        private set
 
     override val version: String
         get() = EGL14.eglQueryString(display, EGL14.EGL_VERSION)
@@ -55,6 +60,12 @@ class ESContext(
 
     // The mode of the frame being drawn, read once in acquireFrame so a frame is presented as it was started.
     private var frameMode = VSyncMode.On
+
+    /**
+     * Whether the last [present] could show its frame.
+     */
+    var isPresented = false
+        private set
 
     // The swap interval set on the surface, -1 until one is set on it.
     private var swapInterval = -1
@@ -227,7 +238,7 @@ class ESContext(
             isPresentationTimeSet = false
         }
 
-        EGL14.eglSwapBuffers(display, surface)
+        isPresented = EGL14.eglSwapBuffers(display, surface)
 
         if (mode == VSyncMode.LowLatency) {
             val waiter = vsyncWaiter ?: VSyncWaiter().also { vsyncWaiter = it }

@@ -72,6 +72,13 @@ object PerformanceStats {
     var drawCommands = 0
 
     /**
+     * How many frames weren't drawn since the engine started, as the window already showed them, see
+     * [com.reco1l.verktex.graphics.Renderer.skipsRepeatedFrames].
+     */
+    var skippedFrames = 0L
+        internal set
+
+    /**
      * Megabytes per second the whole process allocated over the last sampling window, or -1 when
      * the platform can't tell.
      */

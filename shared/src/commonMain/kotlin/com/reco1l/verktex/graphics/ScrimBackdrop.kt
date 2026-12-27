@@ -94,68 +94,18 @@ internal class ScrimBackdrop {
     }
 
     /**
-     * A hash of everything [commands] draw with, or 0 when it can't be told from them: a video's frames, or pixels
-     * still to be uploaded to a texture.
+     * A hash of everything [commands] draw with, or 0 when it can't be told, see [DrawFingerprint].
      */
     private fun fingerprint(commands: List<DrawCommand>, fill: Int, width: Int, height: Int): Long {
-        var hash = mix(mix(mix(SEED, fill), width), height)
-
+        // The depth buffer isn't in the picture, and what's over the scrim could test against it.
         for (command in commands) {
-            // The depth buffer isn't in the picture, and what's over the scrim could test against it.
             if (command.clearDepth || command.depthState.enabled) return 0L
-
-            val texture = command.texture
-            if (texture != null) {
-                if (texture.isExternal || texture.hasPendingUploads) return 0L
-                hash = mix(mix(hash, texture.hashCode()), texture.contentVersion)
-            }
-
-            hash = mix(hash, command.shader.hashCode())
-            hash = mix(hash, command.blendMode.hashCode())
-            hash = mix(hash, command.scissor.hashCode())
-            hash = mix(hash, command.vertexLayout.hashCode())
-            hash = mix(hash, command.instanceLayout.hashCode())
-            hash = mix(mix(mix(hash, command.instanceCount), command.firstVertex), command.vertexCount)
-
-            for ((name, value) in command.uniformSet.entries) {
-                hash = mix(hash, name.hashCode())
-                // An array is kept by reference, its values are what's drawn with.
-                hash = mix(hash, if (value is FloatArray) value.contentHashCode() else value.hashCode())
-            }
-
-            command.clip?.let {
-                hash = mix(mix(hash, it.transform.hashCode()), it.translation.hashCode())
-                hash = mix(mix(mix(hash, it.rect.hashCode()), it.radii.hashCode()), it.scrim.hashCode())
-            }
-
-            hash = mix(hash, command.buffer)
-            hash = mix(hash, command.instanceBuffer)
         }
-        return if (hash == 0L) 1L else hash
-    }
-
-    private fun mix(hash: Long, buffer: Buffer?): Long {
-        if (buffer == null) return mix(hash, 0)
-
-        val words = buffer.words
-        val count = buffer.wordCount
-        var result = mix(hash, count)
-        for (i in 0 until count) {
-            result = (result xor words[i].toLong()) * PRIME
-        }
-        return result xor (result ushr 32)
-    }
-
-    private fun mix(hash: Long, value: Int): Long {
-        val result = (hash xor value.toLong()) * PRIME
-        return result xor (result ushr 32)
+        return DrawFingerprint.of(commands, DrawFingerprint.mix(DrawFingerprint.mix(DrawFingerprint.mix(DrawFingerprint.SEED, fill), width), height))
     }
 
 
     private companion object {
-        private const val SEED = -3750763034362895579L
-        private const val PRIME = -7046029254386353131L
-
         private const val MIN_COMMANDS = 4
         private const val STABLE_FRAMES = 10
         private const val UNUSED_FRAMES = 120

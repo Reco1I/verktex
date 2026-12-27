@@ -23,6 +23,9 @@ abstract class ThreadLoopWorker(
         }
     private var lastLoopNanos = 0L
 
+    // The least time from this loop to the next one alone, see delayNextLoop.
+    private var nextIntervalNanos = 0L
+
     @Volatile private var running = true
     @Volatile private var paused = false
 
@@ -59,7 +62,8 @@ abstract class ThreadLoopWorker(
     }
 
     private fun waitForInterval() {
-        val minimumIntervalNanos = minimumIntervalNanos
+        val minimumIntervalNanos = maxOf(minimumIntervalNanos, nextIntervalNanos)
+        nextIntervalNanos = 0L
         if (minimumIntervalNanos <= 0) return
 
         // Loops are scheduled from the previous deadline rather than from when the previous loop
@@ -79,6 +83,10 @@ abstract class ThreadLoopWorker(
             // running a burst of loops to catch up.
             else -> monotonicNanos()
         }
+    }
+
+    override fun delayNextLoop(interval: Duration) {
+        nextIntervalNanos = interval.inWholeNanoseconds
     }
 
     override fun start() {

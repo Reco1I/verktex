@@ -658,10 +658,13 @@ abstract class Renderer {
      * Resources are registered from the update worker while the GL thread marks them, so the list is
      * locked while it is iterated.
      */
-    fun markContextLoss() = synchronized(gpuResourcesLock) {
-        for (resource in gpuResources) {
-            resource.markContextLost()
+    fun markContextLoss() {
+        synchronized(gpuResourcesLock) {
+            for (resource in gpuResources) {
+                resource.markContextLost()
+            }
         }
+        invalidateFrame()
     }
 
     /**
@@ -2451,6 +2454,52 @@ abstract class Renderer {
     private fun releaseBuffers(command: DrawCommand) {
         command.buffer?.isRecorded = false
         command.instanceBuffer?.isRecorded = false
+    }
+
+    /**
+     * Whether a frame that would draw what the window already shows is dropped instead, without executing nor presenting
+     * it: the window goes on showing the last one, and the GPU does nothing. Backends that can't (Vulkan) draw every
+     * frame.
+     */
+    var skipsRepeatedFrames = true
+
+    private val frameRepeat = FrameRepeat()
+
+    /**
+     * Whether the last frame was dropped, see [skipsRepeatedFrames].
+     */
+    var isFrameSkipped = false
+        private set
+
+    /**
+     * Has the next frame drawn even if it's the same as the last one, for when the window may not show it anymore. From
+     * any thread.
+     */
+    fun invalidateFrame() = frameRepeat.invalidate()
+
+    /**
+     * Drops the frame recorded if the window already shows it, to be called by the backends that can as [end] starts: with
+     * true, there's nothing to execute nor present. Never with [mustDraw].
+     */
+    protected fun skipFrame(mustDraw: Boolean = false): Boolean {
+        if (mustDraw || !skipsRepeatedFrames) {
+            // What the window will show isn't kept track of.
+            frameRepeat.invalidate()
+            isFrameSkipped = false
+            return false
+        }
+
+        val startNanos = monotonicNanos()
+        isFrameSkipped = frameRepeat.isRepeated(commandBatch, frameClearColor, window.windowWidth, window.windowHeight)
+        if (!isFrameSkipped) return false
+
+        dropRecorded()
+        buffersUsed = 0
+        loadNextShaderVariant()
+        PerformanceStats.submitTime = (monotonicNanos() - startNanos) / 1_000_000f
+        PerformanceStats.skippedFrames++
+        PerformanceStats.onFrameDrawn()
+        return true
     }
 
     open fun end() {

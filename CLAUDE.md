@@ -238,6 +238,12 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   to the depth buffer before the frame is drawn, and each command is tested at a depth of its own (`DrawCommand.depth`, the
   viewport's depth range, so shaders don't know of it). It stops at the first command using the depth buffer (3D, paths),
   a capture or a `DrawCommand.target`. An opaque box over the whole window drops everything recorded under it.
+- A frame that would draw what the window already shows isn't executed nor presented (`Renderer.skipsRepeatedFrames`,
+  `graphics/FrameRepeat.kt`; `PerformanceStats.skippedFrames` counts them): it's recorded as always, and a hash of all its
+  commands (`DrawFingerprint`) compared with the last one's. What a command draws with must be in that hash, and what makes
+  the window lose its picture must call `Renderer.invalidateFrame()`. A backend skips by calling `skipFrame()` as its `end()`
+  starts; Vulkan draws every frame, having acquired its image already. The draw worker then waits a refresh itself
+  (`LoopWorker.delayNextLoop`), as it's presenting that waits under vsync. Videos are always drawn.
 - `Background.Blur` is made on a copy of the window a quarter of its size, drawing into textures (`DrawCommand.target`,
   where `Renderer.supportsRenderTargets`: every OpenGL backend; Vulkan still blurs over the window at full size).
 - UI tests are `UITestSuite`s (`commonMain/.../testing/`), browsed by `UITestActivity` on Android,

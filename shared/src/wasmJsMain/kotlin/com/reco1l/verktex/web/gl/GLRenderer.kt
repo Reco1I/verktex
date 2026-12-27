@@ -50,6 +50,9 @@ class GLRenderer(
     }
 
     override fun end() {
+        // The canvas keeps what it shows when nothing is drawn to it in an animation frame.
+        if (skipFrame(mustDraw = context.onBeforePresent != null)) return
+
         // Textures and glyphs were uploaded while recording, the cached state is stale.
         executor.resetState()
 

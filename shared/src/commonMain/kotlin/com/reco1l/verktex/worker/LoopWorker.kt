@@ -17,6 +17,12 @@ interface LoopWorker {
     var minimumInterval: Duration
 
     /**
+     * Has the next loop start at least [interval] after this one did, whatever the [minimumInterval]. From the loop itself.
+     * Ignored where the platform paces the loops, as [minimumInterval] is.
+     */
+    fun delayNextLoop(interval: Duration) = Unit
+
+    /**
      * Starts the worker thread, initiating its execution.
      */
     fun start()

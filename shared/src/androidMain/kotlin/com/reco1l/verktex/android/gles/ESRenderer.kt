@@ -39,8 +39,16 @@ abstract class ESRenderer(
 
     private var capabilitiesRefreshed = false
 
+    private var drawnSurfaceGeneration = -1
+
     override fun prepareFrame(): Boolean {
         if (!context.acquireFrame()) return false
+
+        // A new surface has nothing to show yet.
+        if (context.surfaceGeneration != drawnSurfaceGeneration) {
+            drawnSurfaceGeneration = context.surfaceGeneration
+            invalidateFrame()
+        }
 
         // The context is current on the draw thread from here on, the device was created without one.
         if (!capabilitiesRefreshed) {
@@ -54,12 +62,14 @@ abstract class ESRenderer(
     override fun begin() {
         super.begin()
 
-        onFrameBegin()
-
         GLES20.glViewport(0, 0, window.windowWidth, window.windowHeight)
     }
 
     override fun end() {
+        if (skipFrame()) return
+
+        onFrameBegin()
+
         // Textures and glyphs were uploaded while recording, the cached state is stale.
         executor.resetState()
 
@@ -77,6 +87,7 @@ abstract class ESRenderer(
         onFrameExecuted()
 
         context.present()
+        if (!context.isPresented) invalidateFrame()
     }
 
     override fun drawCommand(command: DrawCommand) {
@@ -90,7 +101,7 @@ abstract class ESRenderer(
     protected open fun onContextReady() = Unit
 
     /**
-     * Called at the start of every frame, before the window is cleared.
+     * Called before a frame's commands are executed and the window is cleared, not for skipped ones.
      */
     protected open fun onFrameBegin() = Unit
 

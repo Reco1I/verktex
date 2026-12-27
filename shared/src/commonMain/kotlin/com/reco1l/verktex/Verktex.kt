@@ -20,6 +20,7 @@ import com.reco1l.verktex.fonts.Fonts
 import com.reco1l.verktex.texture.Textures
 import com.reco1l.verktex.graphics.FrameSync
 import com.reco1l.verktex.graphics.Renderer
+import com.reco1l.verktex.graphics.VSyncMode
 import com.reco1l.verktex.input.Input
 import com.reco1l.verktex.input.InputEvent
 import com.reco1l.verktex.input.KeyboardEvent
@@ -369,6 +370,10 @@ object Verktex {
         }
         graphics.end()
 
+        // Under vsync it's presenting that waits for the display. Without it the next frame waits as long as a refresh.
+        if (graphics.isFrameSkipped && graphics.context.vsyncMode != VSyncMode.Off) {
+            drawWorker.delayNextLoop(1.seconds / graphics.window.refreshRate.toDouble().coerceAtLeast(1.0))
+        }
     }
 
     /**
@@ -644,6 +649,8 @@ object Verktex {
 
         paused = false
 
+        // The window may have lost what it showed.
+        graphics.invalidateFrame()
         drawWorker.resume()
         applyUpdateInterval()
         scheduleOnUpdate { isActive.value = true }

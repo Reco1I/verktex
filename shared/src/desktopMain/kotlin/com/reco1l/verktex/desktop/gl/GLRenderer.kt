@@ -58,6 +58,9 @@ class GLRenderer(
     }
 
     override fun end() {
+        // Something reads the frame back before it's presented.
+        if (skipFrame(mustDraw = context.onBeforePresent != null)) return
+
         // Textures and glyphs were uploaded while recording, the cached state is stale.
         executor.resetState()
 

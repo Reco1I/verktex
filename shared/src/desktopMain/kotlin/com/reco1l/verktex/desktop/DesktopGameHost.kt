@@ -236,7 +236,11 @@ abstract class DesktopGameHost(
         glfwSetFramebufferSizeCallback(handle) { _, w, h ->
             window.windowWidth = w
             window.windowHeight = h
+            Verktex.graphics.invalidateFrame()
         }
+
+        // The window was uncovered, without a compositor what it showed is lost.
+        glfwSetWindowRefreshCallback(handle) { Verktex.graphics.invalidateFrame() }
 
         glfwSetWindowPosCallback(handle) { _, _, _ -> window.updateRefreshRate() }
 

@@ -61,6 +61,23 @@ abstract class Buffer : GPUResource() {
     var clearCount = 0
         private set
 
+    // The hash of the data as it was at hashedClearCount and hashedWordCount.
+    private var hash = 0L
+    private var hashedClearCount = -1
+    private var hashedWordCount = -1
+
+    /**
+     * A hash of the data written, taken again only when it changed.
+     */
+    internal fun contentHash(): Long {
+        if (hashedClearCount != clearCount || hashedWordCount != _wordCount) {
+            hash = DrawFingerprint.of(_words, _wordCount)
+            hashedClearCount = clearCount
+            hashedWordCount = _wordCount
+        }
+        return hash
+    }
+
     /**
      * Discards the written data, so the buffer can be filled again.
      */

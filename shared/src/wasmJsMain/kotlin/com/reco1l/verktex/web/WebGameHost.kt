@@ -142,6 +142,8 @@ abstract class WebGameHost(
                 resizeCanvas(canvas, density.toFloat())
                 context.window.windowWidth = canvas.width
                 context.window.windowHeight = canvas.height
+                // Setting the canvas' size clears it, even back to the size it had.
+                Verktex.graphics.invalidateFrame()
             },
             onPointer = ::onPointer,
             onHover = { x, y -> Input.dispatchHover(x.toFloat(), y.toFloat()) },
