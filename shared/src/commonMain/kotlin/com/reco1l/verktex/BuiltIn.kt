@@ -46,6 +46,11 @@ object BuiltIn {
         lateinit var Blur: Shader
 
         /**
+         * A shader shrinking a texture to a half or a quarter of its size, which is then blurred with [Blur].
+         */
+        lateinit var Downsample: Shader
+
+        /**
          * A shader for rendering particles, see [com.reco1l.verktex.ui.ParticleSystem].
          */
         lateinit var Particle: Shader
@@ -80,6 +85,7 @@ object BuiltIn {
             Program("shaders/main.vert", "shaders/texture.frag") { TextureQuad = it },
             Program("shaders/main.vert", "shaders/video.frag") { Video = it },
             Program("shaders/main.vert", "shaders/blur.frag") { Blur = it },
+            Program("shaders/main.vert", "shaders/downsample.frag") { Downsample = it },
             Program("shaders/particle.vert", "shaders/particle.frag") { Particle = it },
             Program("shaders/path.vert", "shaders/path.frag") { Path = it },
             Program("shaders/mesh.vert", "shaders/mesh.frag") { Mesh = it },

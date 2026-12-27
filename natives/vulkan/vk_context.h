@@ -45,6 +45,11 @@ enum Opcode : int32_t {
     // red, green, blue, alpha as float bits: the color the frame is cleared to, premultiplied. Black without it.
     OP_CLEAR_COLOR = 4,
     OP_CLEAR_COLOR_INTS = 4,
+
+    // depth as float bits: the one every fragment has from here on, or the shader's when negative, as at the
+    // start of each render pass.
+    OP_DEPTH = 5,
+    OP_DEPTH_INTS = 1,
 };
 
 // A sampler converting the YCbCr frames of a video format to RGB, and the layouts using it: the
@@ -241,6 +246,9 @@ private:
 #endif
     void recordTextureOperations(VkCommandBuffer cmd);
     void beginRenderPass(VkCommandBuffer cmd, bool load, bool storeDepth);
+
+    // The viewport, with the depth range the fragments' depth is mapped to.
+    void setViewport(VkCommandBuffer cmd, float minDepth, float maxDepth);
 
     // The color the frame being submitted is cleared to, see OP_CLEAR_COLOR.
     float frameClearColor[4] = {0.0f, 0.0f, 0.0f, 1.0f};

@@ -55,6 +55,12 @@ object GLESHelper {
         return intFetcher[0]
     }
 
+    fun glGenFramebuffer(): Int {
+        intFetcher[0] = 0
+        GLES20.glGenFramebuffers(1, intFetcher, 0)
+        return intFetcher[0]
+    }
+
     fun glGenTexture(): Int {
         intFetcher[0] = 0
         GLES20.glGenTextures(1, intFetcher, 0)

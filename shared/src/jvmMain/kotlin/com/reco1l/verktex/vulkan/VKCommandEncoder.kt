@@ -76,8 +76,15 @@ class VKCommandEncoder {
     }
 
     /**
-     * The ints written this frame, for tests.
+     * Gives every fragment drawn from here on the depth [depth], or the one of its shader when negative, as at the
+     * start of the frame and after a capture.
      */
+    fun depth(depth: Float) {
+        ensureRemaining(1 + DEPTH_INTS)
+        ints.put(OP_DEPTH)
+        ints.put(depth.toRawBits())
+    }
+
     /**
      * Sets the color the frame is cleared to, premultiplied, black otherwise. Read before the frame begins,
      * wherever it is in the commands.
@@ -91,6 +98,9 @@ class VKCommandEncoder {
         ints.put(alpha.toRawBits())
     }
 
+    /**
+     * The ints written this frame, for tests.
+     */
     fun toIntArray(): IntArray {
         val copy = IntArray(size)
         ints.duplicate().apply { flip() }.get(copy)
@@ -116,6 +126,7 @@ class VKCommandEncoder {
         const val OP_CLEAR_DEPTH = 2
         const val OP_CAPTURE = 3
         const val OP_CLEAR_COLOR = 4
+        const val OP_DEPTH = 5
 
         /**
          * The ints following each opcode.
@@ -123,6 +134,7 @@ class VKCommandEncoder {
         const val DRAW_INTS = 15
         const val CAPTURE_INTS = 2
         const val CLEAR_COLOR_INTS = 4
+        const val DEPTH_INTS = 1
 
         private const val INITIAL_INTS = 4096
 

@@ -24,6 +24,9 @@ abstract class ESRenderer(
     override val framebufferOrigin: FramebufferOrigin
         get() = FramebufferOrigin.BottomLeft
 
+    override val supportsRenderTargets: Boolean
+        get() = true
+
 
     init {
         createBuiltInShaders()
@@ -69,6 +72,7 @@ abstract class ESRenderer(
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT or GLES20.GL_STENCIL_BUFFER_BIT)
 
         super.end()
+        executor.finishFrame(window.windowWidth, window.windowHeight)
 
         onFrameExecuted()
 

@@ -25,6 +25,14 @@ external class WebGL2RenderingContext : JsAny {
     fun blendFuncSeparate(srcRGB: Int, dstRGB: Int, srcAlpha: Int, dstAlpha: Int)
     fun depthFunc(func: Int)
     fun depthMask(flag: Boolean)
+    fun depthRange(zNear: Float, zFar: Float)
+    fun colorMask(red: Boolean, green: Boolean, blue: Boolean, alpha: Boolean)
+
+    fun createFramebuffer(): JsAny?
+    fun isFramebuffer(framebuffer: JsAny?): Boolean
+    fun bindFramebuffer(target: Int, framebuffer: JsAny?)
+    fun framebufferTexture2D(target: Int, attachment: Int, textarget: Int, texture: WebGLTexture?, level: Int)
+
     fun pixelStorei(pname: Int, param: Int)
 
     fun createBuffer(): WebGLBuffer?
@@ -138,6 +146,9 @@ object GL {
 
     const val TEXTURE_2D = 0x0DE1
     const val TEXTURE0 = 0x84C0
+
+    const val COLOR_ATTACHMENT0 = 0x8CE0
+    const val FRAMEBUFFER = 0x8D40
 
     const val ARRAY_BUFFER = 0x8892
     const val ELEMENT_ARRAY_BUFFER = 0x8893

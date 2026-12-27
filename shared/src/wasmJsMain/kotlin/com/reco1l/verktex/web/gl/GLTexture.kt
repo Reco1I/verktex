@@ -12,7 +12,11 @@ class GLTexture(
     override val height: Float,
 ) : Texture() {
 
-    private var id: WebGLTexture? = null
+    /**
+     * The WebGL texture, null until it's loaded.
+     */
+    internal var id: WebGLTexture? = null
+        private set
 
 
     override fun onBindTexture() {

@@ -34,9 +34,10 @@ data class DrawCommand(
 
     /**
      * The depth state to be used for rendering the object, controlling how it interacts with
-     * the depth buffer.
+     * the depth buffer. The renderer changes it before executing a command it tests against the frame's occluders,
+     * see [Renderer.cullsOccluded].
      */
-    val depthState: DepthState = DepthState.Default,
+    var depthState: DepthState = DepthState.Default,
 
     /**
      * The set of uniform variables to be passed to the shader program during rendering.
@@ -97,6 +98,23 @@ data class DrawCommand(
      * the names [uniformSet] doesn't set.
      */
     var clip: ShaderClip? = null,
+
+    /**
+     * The texture drawn into instead of the window, null for the window, see [Renderer.supportsRenderTargets]. It's
+     * cleared as consecutive commands start drawing into it, and has the orientation of a captured one.
+     */
+    val target: Texture? = null,
+
+    /**
+     * The depth of every fragment, from 0 (the nearest) to 1, whatever the shader gives, or negative to take the
+     * shader's.
+     */
+    var depth: Float = -1f,
+
+    /**
+     * Whether only the depth buffer is written, leaving the colors as they are.
+     */
+    val isDepthOnly: Boolean = false,
 ) {
 
     /**
@@ -123,6 +141,7 @@ data class DrawCommand(
         vertexLayout: VertexLayout = VertexLayout.Default,
         isQuads: Boolean = false,
         clip: ShaderClip? = null,
+        target: Texture? = null,
     ): Boolean {
         return !clearDepth &&
                 captureTexture == null &&
@@ -138,7 +157,8 @@ data class DrawCommand(
                 this.depthState == depthState &&
                 this.scissor == scissor &&
                 // By identity, each push is a new clip.
-                this.clip === clip
+                this.clip === clip &&
+                this.target === target
     }
 
     companion object {

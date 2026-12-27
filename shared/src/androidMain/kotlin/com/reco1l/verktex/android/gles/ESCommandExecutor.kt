@@ -6,6 +6,7 @@ import com.reco1l.verktex.graphics.DefaultUniforms
 import com.reco1l.verktex.graphics.DrawCommand
 import com.reco1l.verktex.graphics.Shader
 import com.reco1l.verktex.graphics.ShaderClip
+import com.reco1l.verktex.graphics.Texture
 import com.reco1l.verktex.graphics.VertexLayout
 
 /**
@@ -17,6 +18,8 @@ import com.reco1l.verktex.graphics.VertexLayout
 abstract class ESCommandExecutor {
 
     private val defaultUniforms = DefaultUniforms()
+    // Of the textures drawn into, whose size alternates with the window's.
+    private val targetUniforms = DefaultUniforms()
 
     //region State cache
 
@@ -33,6 +36,12 @@ abstract class ESCommandExecutor {
     private var depthFunction = -1
     private var depthWrite = false
     private var boundShader: Shader? = null
+    private var isColorMasked = false
+    private var fragmentDepth = -1f
+
+    // The texture drawn into, null for the window, and the framebuffer it's attached to.
+    private var target: Texture? = null
+    private var framebuffer = 0
 
     /**
      * The vertex attribute arrays currently enabled, by location.
@@ -66,6 +75,9 @@ abstract class ESCommandExecutor {
 
         blendMode = null
         boundShader = null
+
+        setColorMasked(false)
+        setFragmentDepth(-1f)
 
         resetAttributes()
     }
@@ -112,10 +124,64 @@ abstract class ESCommandExecutor {
         }
     }
 
+    // Whether colors are left as they are, see DrawCommand.isDepthOnly.
+    private fun setColorMasked(masked: Boolean) {
+        if (masked == isColorMasked) return
+        isColorMasked = masked
+        GLES20.glColorMask(!masked, !masked, !masked, !masked)
+    }
+
+    // The depth of every fragment, or the shader's when negative, see DrawCommand.depth.
+    private fun setFragmentDepth(depth: Float) {
+        if (depth == fragmentDepth) return
+        fragmentDepth = depth
+        if (depth < 0f) GLES20.glDepthRangef(0f, 1f) else GLES20.glDepthRangef(depth, depth)
+    }
+
+    // Draws into the texture from here on, or into the window with null, see DrawCommand.target.
+    private fun setTarget(texture: Texture?, viewportWidth: Int, viewportHeight: Int) {
+        if (texture === target) return
+        target = texture
+
+        if (texture == null) {
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+            GLES20.glViewport(0, 0, viewportWidth, viewportHeight)
+            return
+        }
+
+        // Binding it creates it when it's new.
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        texture.bind()
+
+        // It lives as long as the context, which comes with a new executor.
+        if (framebuffer == 0) {
+            framebuffer = GLESHelper.glGenFramebuffer()
+        }
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, framebuffer)
+        GLES20.glFramebufferTexture2D(
+            GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, (texture as ESTexture).id, 0
+        )
+        GLES20.glViewport(0, 0, texture.width.toInt(), texture.height.toInt())
+
+        // All of it is drawn again: cleared, a tiler doesn't read back what it had.
+        setScissor(false)
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+    }
+
+    /**
+     * Leaves the window as what's drawn into, once the frame's commands were executed.
+     */
+    fun finishFrame(viewportWidth: Int, viewportHeight: Int) {
+        setTarget(null, viewportWidth, viewportHeight)
+    }
+
     //endregion
 
     fun execute(command: DrawCommand, viewportWidth: Int, viewportHeight: Int) {
         ensureStateKnown()
+
+        val target = command.target
+        setTarget(target, viewportWidth, viewportHeight)
 
         if (command.clearDepth) {
             // glClear honours the scissor test and the depth mask, either may be left over from the previous command.
@@ -159,6 +225,9 @@ abstract class ESCommandExecutor {
             setScissor(false)
         }
 
+        setColorMasked(command.isDepthOnly)
+        setFragmentDepth(command.depth)
+
         val blendMode = command.blendMode
         if (blendMode != this.blendMode) {
             GLES20.glBlendFuncSeparate(
@@ -182,6 +251,12 @@ abstract class ESCommandExecutor {
             boundShader = shader
         }
 
+        val defaults = if (target == null) {
+            defaultUniforms.forViewport(viewportWidth, viewportHeight)
+        } else {
+            targetUniforms.forViewport(target.width.toInt(), target.height.toInt())
+        }
+
         val texture = command.texture
         if (texture != null) {
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
@@ -189,7 +264,7 @@ abstract class ESCommandExecutor {
             texture.bind()
         }
 
-        applyUniforms(shader, command.uniformSet, defaultUniforms.forViewport(viewportWidth, viewportHeight), command.clip)
+        applyUniforms(shader, command.uniformSet, defaults, command.clip)
 
         val vertexCount = command.drawnVertexCount()
 

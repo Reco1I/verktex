@@ -11,6 +11,8 @@ import com.reco1l.verktex.data.Vec4
 import com.reco1l.verktex.data.px
 import com.reco1l.verktex.ui.container.Container
 import com.reco1l.verktex.ui.shape.Box
+import com.reco1l.verktex.graphics.CompareFunction
+import com.reco1l.verktex.graphics.DepthState
 import com.reco1l.verktex.graphics.DrawCommand
 import com.reco1l.verktex.graphics.Buffer
 import com.reco1l.verktex.graphics.GPUContext
@@ -126,6 +128,7 @@ class RendererCommandsTest {
     private var previousVideo: Shader? = null
     private var previousUI: Shader? = null
     private var previousTextureQuad: Shader? = null
+    private var previousColor: Shader? = null
 
     @Before
     fun setUp() {
@@ -138,6 +141,8 @@ class RendererCommandsTest {
         BuiltIn.Shaders.UI = ui
         previousTextureQuad = try { BuiltIn.Shaders.TextureQuad } catch (_: UninitializedPropertyAccessException) { null }
         BuiltIn.Shaders.TextureQuad = FakeShader()
+        previousColor = try { BuiltIn.Shaders.Color } catch (_: UninitializedPropertyAccessException) { null }
+        BuiltIn.Shaders.Color = FakeShader()
     }
 
     @After
@@ -146,6 +151,7 @@ class RendererCommandsTest {
         previousVideo?.let { BuiltIn.Shaders.Video = it }
         previousUI?.let { BuiltIn.Shaders.UI = it }
         previousTextureQuad?.let { BuiltIn.Shaders.TextureQuad = it }
+        previousColor?.let { BuiltIn.Shaders.Color = it }
     }
 
     // A shader that applies folded scrims, as the built-in ones do once lib/scrim.glsl was imported.
@@ -735,4 +741,110 @@ class RendererCommandsTest {
         assertEquals(listOf(-1f to -2f, 11f to -2f, 11f to 2f, -1f to 2f), line.map { it.x to it.y })
     }
 
+
+    // A frame of an image, a panel over most of it and [after], executed.
+    private fun RecordingRenderer.panelFrame(panelAlpha: Float = 1f, before: RecordingRenderer.() -> Unit = {}, after: RecordingRenderer.() -> Unit = {}): List<DrawCommand> {
+        commands.clear()
+        begin()
+        drawTexture(Texture.Region(FakeTexture(16f, 16f), object : Texture.Source {
+            override val width = 16f
+            override val height = 16f
+            override fun writePixels(target: Texture.PixelTarget, x: Int, y: Int) = Unit
+        }, 0f, 0f, 16f, 16f), 0f, 0f, 1280f, 720f)
+        before()
+        drawRect(100f, 100f, 1000f, 500f, Color4(1f, 0f, 0f, panelAlpha), radius = 20f)
+        after()
+        end()
+        return commands.toList()
+    }
+
+    @Test
+    fun whatAnOpaqueBoxCoversIsTestedAgainstItsDepth() {
+        val commands = RecordingRenderer().panelFrame()
+
+        assertEquals(3, commands.size)
+        val (occluder, image, panel) = commands
+        assertTrue(occluder.isDepthOnly)
+        assertTrue(occluder.depthState.enabled && occluder.depthState.writeEnabled)
+
+        // The image is behind, the panel at its own depth, and neither writes it.
+        assertTrue(image.depth > occluder.depth)
+        assertEquals(occluder.depth, panel.depth, 0f)
+        assertTrue(image.depthState.enabled && !image.depthState.writeEnabled)
+        assertTrue(panel.depthState.enabled && !panel.depthState.writeEnabled)
+    }
+
+    @Test
+    fun aTranslucentBoxOrOneAtTheBackOccludesNothing() {
+        assertTrue(RecordingRenderer().panelFrame(panelAlpha = 0.9f).none { it.isDepthOnly || it.depthState.enabled })
+
+        val renderer = RecordingRenderer()
+        renderer.begin()
+        renderer.drawRect(100f, 100f, 1000f, 500f, Color4(1f, 0f, 0f, 1f))
+        renderer.end()
+        assertTrue(renderer.commands.none { it.isDepthOnly || it.depthState.enabled })
+    }
+
+    @Test
+    fun cullingCanBeTurnedOff() {
+        val renderer = RecordingRenderer().apply { cullsOccluded = false }
+        assertTrue(renderer.panelFrame().none { it.isDepthOnly || it.depthState.enabled })
+    }
+
+    @Test
+    fun occludersAreKeptWithinTheScissorAndTheClip() {
+        val renderer = RecordingRenderer()
+        renderer.commands.clear()
+        renderer.begin()
+        renderer.drawRect(0f, 0f, 1200f, 700f, Color4(0f, 0f, 1f, 0.5f))
+        renderer.pushClip(200f, 200f, 400f, 300f, Vec4(50f, 50f, 50f, 50f))
+        renderer.drawRect(100f, 100f, 1000f, 500f, Color4(1f, 0f, 0f, 1f))
+        renderer.popClip()
+        renderer.end()
+
+        val occluder = renderer.commands.first()
+        assertTrue(occluder.isDepthOnly)
+        val words = occluder.buffer!!.words
+        fun value(vertex: Int, index: Int) = Float.fromBits(words[vertex * 5 + index])
+        assertTrue(value(0, 0) >= 200f && value(0, 1) >= 250f)
+        assertTrue(value(2, 0) <= 600f && value(2, 1) <= 450f)
+    }
+
+    @Test
+    fun commandsUsingTheDepthBufferGetItCleared() {
+        val depth = DepthState(enabled = true, writeEnabled = true, function = CompareFunction.Less)
+        val commands = RecordingRenderer().panelFrame(after = {
+            pushDepthState(depth)
+            drawRect(0f, 0f, 10f, 10f, Color4(0f, 1f, 0f, 1f))
+            popDepthState()
+        })
+
+        // The occluder, the image, the panel, the clear and the draw, as it was recorded.
+        assertEquals(5, commands.size)
+        assertTrue(commands[3].clearDepth)
+        assertEquals(depth, commands[4].depthState)
+        assertTrue(commands[4].depth < 0f)
+    }
+
+    @Test
+    fun aCaptureHasWhatTheBoxesDrawnAfterItCover() {
+        val captured = FakeTexture(1280f, 720f)
+        assertTrue(RecordingRenderer().panelFrame(before = { captureFramebuffer(captured) }).none { it.isDepthOnly || it.depthState.enabled })
+
+        // One drawn before is in it.
+        val commands = RecordingRenderer().panelFrame(after = { captureFramebuffer(captured) })
+        assertTrue(commands.first().isDepthOnly)
+    }
+
+    @Test
+    fun anOpaqueBoxOverTheWindowDropsWhatIsUnderIt() {
+        val renderer = RecordingRenderer()
+        val commands = renderer.panelFrame(after = {
+            drawRect(0f, 0f, 1280f, 720f, Color4(0f, 1f, 0f, 1f))
+            drawRect(0f, 0f, 10f, 10f, Color4(0f, 0f, 1f, 1f))
+        })
+
+        assertEquals(1, commands.size)
+        assertEquals(listOf(0f, 1f, 0f, 1f), renderer.clearColor)
+    }
 }

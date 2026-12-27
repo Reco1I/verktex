@@ -225,6 +225,12 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   box of one color covering the window (a dim) isn't drawn, the renderer folds it into the draws recorded under it
   and the frame's clear color (`Renderer.foldScrim`), as the box over them gives the same pixels, saving a
   full-screen layer. A shader that doesn't apply it keeps such boxes drawn. See `docs/plans/shaders.md`.
+- What a large opaque box covers isn't shaded (`Renderer.cullsOccluded`, `graphics/Occluders.kt`): its inside is written
+  to the depth buffer before the frame is drawn, and each command is tested at a depth of its own (`DrawCommand.depth`, the
+  viewport's depth range, so shaders don't know of it). It stops at the first command using the depth buffer (3D, paths),
+  a capture or a `DrawCommand.target`. An opaque box over the whole window drops everything recorded under it.
+- `Background.Blur` is made on a copy of the window a quarter of its size, drawing into textures (`DrawCommand.target`,
+  where `Renderer.supportsRenderTargets`: every OpenGL backend; Vulkan still blurs over the window at full size).
 - UI tests are `UITestSuite`s (`commonMain/.../testing/`), browsed by `UITestActivity` on Android,
   `UITestApplication` on desktop and `WebUITestApplication` on the web; `VerktexUITests` covers the engine's components. On desktop
   the browser gives the window a phone's safe area (`SimulatedSafeArea`, `--safe-area <name>`). What a test lets the

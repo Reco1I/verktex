@@ -5,6 +5,7 @@ import com.reco1l.verktex.graphics.DefaultUniforms
 import com.reco1l.verktex.graphics.DrawCommand
 import com.reco1l.verktex.graphics.Shader
 import com.reco1l.verktex.graphics.ShaderClip
+import com.reco1l.verktex.graphics.Texture
 import com.reco1l.verktex.graphics.VertexLayout
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -19,6 +20,8 @@ import org.lwjgl.opengl.GL33.*
 class GLCommandExecutor {
 
     private val defaultUniforms = DefaultUniforms()
+    // Of the textures drawn into, whose size alternates with the window's.
+    private val targetUniforms = DefaultUniforms()
 
     //region State cache
 
@@ -35,6 +38,12 @@ class GLCommandExecutor {
     private var depthFunction = -1
     private var depthWrite = false
     private var boundShader: Shader? = null
+    private var isColorMasked = false
+    private var fragmentDepth = -1f
+
+    // The texture drawn into, null for the window, and the framebuffer it's attached to.
+    private var target: Texture? = null
+    private var framebuffer = 0
 
     private val enabledAttributes = BooleanArray(MAX_ATTRIBUTES)
     private val attributeDivisors = IntArray(MAX_ATTRIBUTES)
@@ -71,6 +80,9 @@ class GLCommandExecutor {
 
         blendMode = null
         boundShader = null
+
+        setColorMasked(false)
+        setFragmentDepth(-1f)
 
         for (location in 0 until MAX_ATTRIBUTES) {
             if (enabledAttributes[location]) {
@@ -114,10 +126,61 @@ class GLCommandExecutor {
         }
     }
 
+    // Whether colors are left as they are, see DrawCommand.isDepthOnly.
+    private fun setColorMasked(masked: Boolean) {
+        if (masked == isColorMasked) return
+        isColorMasked = masked
+        glColorMask(!masked, !masked, !masked, !masked)
+    }
+
+    // The depth of every fragment, or the shader's when negative, see DrawCommand.depth.
+    private fun setFragmentDepth(depth: Float) {
+        if (depth == fragmentDepth) return
+        fragmentDepth = depth
+        if (depth < 0f) glDepthRange(0.0, 1.0) else glDepthRange(depth.toDouble(), depth.toDouble())
+    }
+
+    // Draws into the texture from here on, or into the window with null, see DrawCommand.target.
+    private fun setTarget(texture: Texture?, viewportWidth: Int, viewportHeight: Int) {
+        if (texture === target) return
+        target = texture
+
+        if (texture == null) {
+            glBindFramebuffer(GL_FRAMEBUFFER, 0)
+            glViewport(0, 0, viewportWidth, viewportHeight)
+            return
+        }
+
+        // Binding it creates it when it's new.
+        glActiveTexture(GL_TEXTURE0)
+        texture.bind()
+
+        if (framebuffer == 0) {
+            framebuffer = glGenFramebuffers()
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer)
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, (texture as GLTexture).id, 0)
+        glViewport(0, 0, texture.width.toInt(), texture.height.toInt())
+
+        // All of it is drawn again: cleared, a tiler doesn't read back what it had.
+        setScissor(false)
+        glClear(GL_COLOR_BUFFER_BIT)
+    }
+
+    /**
+     * Leaves the window as what's drawn into, once the frame's commands were executed.
+     */
+    fun finishFrame(viewportWidth: Int, viewportHeight: Int) {
+        setTarget(null, viewportWidth, viewportHeight)
+    }
+
     //endregion
 
     fun execute(command: DrawCommand, viewportWidth: Int, viewportHeight: Int) {
         ensureStateKnown()
+
+        val target = command.target
+        setTarget(target, viewportWidth, viewportHeight)
 
         if (command.clearDepth) {
             // glClear honours the scissor test and the depth mask, either may be left over from the previous command.
@@ -161,6 +224,9 @@ class GLCommandExecutor {
             setScissor(false)
         }
 
+        setColorMasked(command.isDepthOnly)
+        setFragmentDepth(command.depth)
+
         val blendMode = command.blendMode
         if (blendMode != this.blendMode) {
             glBlendFuncSeparate(
@@ -184,6 +250,12 @@ class GLCommandExecutor {
             boundShader = shader
         }
 
+        val defaults = if (target == null) {
+            defaultUniforms.forViewport(viewportWidth, viewportHeight)
+        } else {
+            targetUniforms.forViewport(target.width.toInt(), target.height.toInt())
+        }
+
         val texture = command.texture
         if (texture != null) {
             glActiveTexture(GL_TEXTURE0)
@@ -191,7 +263,7 @@ class GLCommandExecutor {
             texture.bind()
         }
 
-        applyUniforms(shader as GLShader, command.uniformSet, defaultUniforms.forViewport(viewportWidth, viewportHeight), command.clip)
+        applyUniforms(shader as GLShader, command.uniformSet, defaults, command.clip)
 
         val vertexCount = command.drawnVertexCount()
 

@@ -30,6 +30,9 @@ class GLRenderer(
     override val framebufferOrigin: FramebufferOrigin
         get() = FramebufferOrigin.BottomLeft
 
+    override val supportsRenderTargets: Boolean
+        get() = true
+
     private val executor = GLCommandExecutor()
 
 
@@ -67,6 +70,7 @@ class GLRenderer(
         glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT or GL_STENCIL_BUFFER_BIT)
 
         super.end()
+        executor.finishFrame(window.windowWidth, window.windowHeight)
 
         context.present()
     }

@@ -1031,10 +1031,13 @@ void Context::beginRenderPass(VkCommandBuffer cmd, bool load, bool storeDepth) {
     passInfo.clearValueCount = 2;
     passInfo.pClearValues = clears;
     vkCmdBeginRenderPass(cmd, &passInfo, VK_SUBPASS_CONTENTS_INLINE);
+    setViewport(cmd, 0.0f, 1.0f);
+}
 
+void Context::setViewport(VkCommandBuffer cmd, float minDepth, float maxDepth) {
     // A negative height puts +Y at the top as in OpenGL, so the shaders and scissors stay as they are.
     VkViewport viewport{0.0f, static_cast<float>(extent.height), static_cast<float>(extent.width),
-                        -static_cast<float>(extent.height), 0.0f, 1.0f};
+                        -static_cast<float>(extent.height), minDepth, maxDepth};
     vkCmdSetViewport(cmd, 0, 1, &viewport);
 }
 
@@ -1121,7 +1124,8 @@ void Context::submit(const int32_t *commands, int32_t count) {
         if (opcode == OP_CLEAR_COLOR && i + OP_CLEAR_COLOR_INTS < count) {
             std::memcpy(frameClearColor, &commands[i + 1], sizeof(frameClearColor));
         }
-        i += 1 + (opcode == OP_DRAW ? OP_DRAW_INTS : opcode == OP_CAPTURE ? OP_CAPTURE_INTS : opcode == OP_CLEAR_COLOR ? OP_CLEAR_COLOR_INTS : 0);
+        i += 1 + (opcode == OP_DRAW ? OP_DRAW_INTS : opcode == OP_CAPTURE ? OP_CAPTURE_INTS : opcode == OP_CLEAR_COLOR ? OP_CLEAR_COLOR_INTS :
+                  opcode == OP_DEPTH ? OP_DEPTH_INTS : 0);
     }
 
     beginRenderPass(cmd, false, lastCapture >= 0);
@@ -1242,6 +1246,19 @@ void Context::submit(const int32_t *commands, int32_t count) {
             case OP_CLEAR_COLOR: {
                 // Read before the frame began, see above.
                 i += OP_CLEAR_COLOR_INTS;
+                break;
+            }
+
+            case OP_DEPTH: {
+                if (i + OP_DEPTH_INTS > count) {
+                    i = count;
+                    break;
+                }
+                float depth;
+                std::memcpy(&depth, &commands[i], sizeof(depth));
+                i += OP_DEPTH_INTS;
+
+                if (depth < 0.0f) setViewport(cmd, 0.0f, 1.0f); else setViewport(cmd, depth, depth);
                 break;
             }
 

@@ -12,7 +12,11 @@ class ESTexture(
     override val height: Float,
 ) : Texture() {
 
-    private var id = 0
+    /**
+     * The name of the texture, 0 until it's loaded.
+     */
+    internal var id = 0
+        private set
 
 
     override fun onBindTexture() {

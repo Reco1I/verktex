@@ -2,6 +2,8 @@ package com.reco1l.verktex.vulkan
 
 import com.reco1l.verktex.Logger
 import com.reco1l.verktex.PerformanceStats
+import com.reco1l.verktex.graphics.BlendFactor
+import com.reco1l.verktex.graphics.BlendMode
 import com.reco1l.verktex.graphics.DefaultUniforms
 import com.reco1l.verktex.graphics.DrawCommand
 import com.reco1l.verktex.graphics.GPUBackend
@@ -48,6 +50,9 @@ class VKRenderer(
     private val pipelineCache = VKPipelineCache(context)
     private var skipsLogged = false
 
+    // The depth the draws are being encoded with, see DrawCommand.depth.
+    private var encodedDepth = -1f
+
 
     init {
         context.onRenderPassRecreated = ::destroyPipelines
@@ -65,6 +70,7 @@ class VKRenderer(
     override fun begin() {
         super.begin()
         skippedCommands = 0
+        encodedDepth = -1f
     }
 
     override fun drawCommand(command: DrawCommand) {
@@ -138,10 +144,16 @@ class VKRenderer(
             return
         }
 
-        val pipeline = pipeline(VKPipelineKey(shader, command.vertexLayout, command.instanceLayout, command.blendMode, command.depthState, ycbcrSampler))
+        val blendMode = if (command.isDepthOnly) KEEP_COLORS else command.blendMode
+        val pipeline = pipeline(VKPipelineKey(shader, command.vertexLayout, command.instanceLayout, blendMode, command.depthState, ycbcrSampler))
         if (pipeline == 0L) {
             skippedCommands++
             return
+        }
+
+        if (command.depth != encodedDepth) {
+            encodedDepth = command.depth
+            context.encoder.depth(command.depth)
         }
 
         val scissor = command.scissor
@@ -172,6 +184,7 @@ class VKRenderer(
         // Creates the texture if it's new, it's cleared before the frame draws.
         texture.flushUploads()
         context.encoder.capture(texture.handle)
+        encodedDepth = -1f
     }
 
     // Returns the offset of the stage's block in the ring, 0 for a stage without one (the descriptor
@@ -251,5 +264,11 @@ class VKRenderer(
 
         PerformanceStats.gpuTime = VKNative.gpuTime(context.handle)
         pipelineCache.update()
+    }
+
+
+    private companion object {
+        // What a draw writing only depth blends with, see DrawCommand.isDepthOnly.
+        val KEEP_COLORS = BlendMode.Custom(BlendFactor.Zero, BlendFactor.One)
     }
 }

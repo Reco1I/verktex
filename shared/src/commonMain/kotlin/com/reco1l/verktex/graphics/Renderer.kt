@@ -129,13 +129,14 @@ abstract class Renderer {
         vertexLayout: VertexLayout = VertexLayout.Default,
         isQuads: Boolean = false,
         clip: ShaderClip? = currentClip,
+        target: Texture? = null,
     ) {
         // A pushed shader replaces the one the draw call asked for, see pushShader.
         val usedShader = shaderStack.lastOrNull() ?: shader
         val blendMode = recordedBlendMode(blendMode)
 
         val lastCommand = commandBatch.lastOrNull()
-        if (lastCommand != null &&
+        if (lastCommand != null && !startsCommand &&
             lastCommand.canReuse(
                 usedShader,
                 texture,
@@ -146,6 +147,7 @@ abstract class Renderer {
                 vertexLayout,
                 isQuads,
                 clip,
+                target,
             )
         ) return
 
@@ -171,6 +173,7 @@ abstract class Renderer {
             vertexLayout = vertexLayout,
             isQuads = isQuads,
             clip = clip,
+            target = target,
         )
 
         commandBatch.addLast(command)
@@ -281,6 +284,12 @@ abstract class Renderer {
      */
     open val framebufferOrigin: FramebufferOrigin
         get() = FramebufferOrigin.TopLeft
+
+    /**
+     * Whether draws can go into a texture instead of the window, see [DrawCommand.target].
+     */
+    open val supportsRenderTargets: Boolean
+        get() = false
 
     /**
      * Copies what was drawn so far in this frame into the texture, which must be the size of the
@@ -742,7 +751,8 @@ abstract class Renderer {
     private fun setUIState(texture: Texture?) {
         val last = commandBatch.lastOrNull()
 
-        if (shaderStack.isEmpty() && last != null &&
+        if (shaderStack.isEmpty() && last != null && !startsCommand &&
+            last.target == null &&
             last.shader === BuiltIn.Shaders.UI &&
             last.vertexLayout === VertexLayout.UI &&
             last.isQuads &&
@@ -981,6 +991,12 @@ abstract class Renderer {
             addUIBoxPartIfAny(buffer, transform, x, y, width, height, band, top, left, height - bottom, color)
             addUIBoxPartIfAny(buffer, transform, x, y, width, height, width - right, top, width - band, height - bottom, color)
             setUIBoxMode(boxFlags)
+
+            // Noted after what it could hide, in the order of the commands.
+            addCovered(transform, x, y, width, height)
+            if (color ushr 24 == 0xFF) {
+                addOccluder(transform, x + left, y + band, x + width - right, y + height - band)
+            }
         }
         return true
     }
@@ -1303,7 +1319,9 @@ abstract class Renderer {
             return
         }
 
+        startsCommand = softness <= 0f && fill ushr 24 == 0xFF && isWorthACommand(width, height)
         setUIState(null)
+        startsCommand = false
 
         setUIBox(
             width, height, borderWidth, if (softness > 0f) UI_MODE_SOFT_BOX else UI_MODE_BOX,
@@ -1341,6 +1359,7 @@ abstract class Renderer {
         // even if it breaks the batch.
         if (borderWidth <= 0f && radiusTopLeft <= 0f && radiusTopRight <= 0f && radiusBottomRight <= 0f && radiusBottomLeft <= 0f) {
             setState(shader = BuiltIn.Shaders.Color, texture = null, uniformSet = EMPTY_UNIFORMS)
+            addCovered(currentTransform, x, y, width, height)
 
             drawGeometry { transform, _ ->
                 val p = points
@@ -1827,6 +1846,7 @@ abstract class Renderer {
             uniformSet = uniformSet,
             texture = texture
         )
+        addCovered(currentTransform, x, y, width, height)
 
         drawGeometry { transform, _ ->
             val p = points
@@ -1984,11 +2004,21 @@ abstract class Renderer {
         frameClearColor[3] = 1f
 
         // Should not happen but just in case, clear the command batch to avoid rendering stale commands.
+        dropRecorded()
+        buffersUsed = 0
+        commandsStarted = 0
+    }
+
+    // Forgets what was recorded so far, which nothing will show.
+    private fun dropRecorded() {
         for (command in commandBatch) {
             releaseBuffers(command)
         }
         commandBatch.clear()
-        buffersUsed = 0
+        occluders.clear()
+
+        // A geometry draw without a new setState() would otherwise write into a buffer no command draws.
+        activeBuffer = null
     }
 
     abstract fun drawCommand(command: DrawCommand)
@@ -2014,6 +2044,9 @@ abstract class Renderer {
      *
      * What's under the frame's first scrim over more than a few draws is drawn from a picture of it while nothing in it changes, see
      * [ScrimBackdrop].
+     *
+     * An opaque box leaves nothing of what's under it to be seen: what was recorded so far is dropped, and the frame
+     * cleared to its color.
      *
      * Returns false, for the box to be drawn, when it isn't one color over the whole window, alpha blended,
      * untransformed but for a scale and a translation, outside any clip, scissor or pushed shader and without
@@ -2053,6 +2086,19 @@ abstract class Renderer {
         // is exactly the window's.
         if (left > 0.5f || top > 0.5f || right < windowWidth - 0.5f || bottom < windowHeight - 0.5f) {
             return false
+        }
+
+        if (fill ushr 24 == 0xFF) {
+            // A capture is still seen wherever its texture is drawn.
+            for (command in commandBatch) {
+                if (command.captureTexture != null) return false
+            }
+            dropRecorded()
+            frameClearColor[0] = (fill and 0xFF) / 255f
+            frameClearColor[1] = ((fill ushr 8) and 0xFF) / 255f
+            frameClearColor[2] = ((fill ushr 16) and 0xFF) / 255f
+            frameClearColor[3] = 1f
+            return true
         }
 
         for (command in commandBatch) {
@@ -2123,10 +2169,7 @@ abstract class Renderer {
 
     // Draws the picture of everything recorded so far in its place, over the whole window.
     private fun drawScrimBackdrop(texture: Texture) {
-        for (command in commandBatch) {
-            releaseBuffers(command)
-        }
-        commandBatch.clear()
+        dropRecorded()
 
         setState(
             shader = BuiltIn.Shaders.TextureQuad,
@@ -2155,6 +2198,182 @@ abstract class Renderer {
         }
     }
 
+    //region Occlusion
+
+    /**
+     * Whether the pixels of the window an opaque box covers are skipped by what was drawn before it, instead of being
+     * shaded to be painted over. The inside of the boxes is written to the depth buffer before anything else is
+     * drawn, at the depth of the command each is in ([DrawCommand.depth]), and commands are tested against it, so the
+     * GPU rejects the covered fragments before running their shader. The order commands are drawn in and what's seen
+     * don't change. Only boxes over large earlier draws are, see [Occluders].
+     *
+     * It stops at the first command that uses the depth buffer itself (3D, a path) or draws elsewhere than the
+     * window, the ones from there on are drawn in full.
+     */
+    var cullsOccluded = true
+
+    private val occluders = Occluders()
+
+    // Whether the next state starts a command even if it could join the last one, see isWorthACommand.
+    private var startsCommand = false
+    private var commandsStarted = 0
+
+    /**
+     * Whether an opaque box is so large that it's worth a command of its own: what's under it is only skipped when it's
+     * in an earlier command, and boxes otherwise share them.
+     */
+    private fun isWorthACommand(width: Float, height: Float): Boolean {
+        if (!cullsOccluded || commandBatch.isEmpty() || commandsStarted >= MAX_COMMANDS_STARTED) return false
+
+        val scale = pixelScale(currentTransform)
+        if (width * height * scale * scale < window.windowWidth.toFloat() * window.windowHeight * MIN_COMMAND_OCCLUDER) return false
+
+        commandsStarted++
+        return true
+    }
+
+    // Takes note of a large draw just added to the last command, which a box over it may hide.
+    private fun addCovered(transform: Mat2, x: Float, y: Float, width: Float, height: Float) {
+        if (!cullsOccluded || transform.b != 0f || transform.c != 0f) return
+
+        val left = transform.a * x + transform.tx
+        val top = transform.d * y + transform.ty
+        val right = transform.a * (x + width) + transform.tx
+        val bottom = transform.d * (y + height) + transform.ty
+
+        // A flipped sprite has its sides swapped.
+        val bounds = clipBounds
+        val x0 = max(min(left, right), bounds.x)
+        val y0 = max(min(top, bottom), bounds.y)
+        val x1 = min(max(left, right), bounds.x + bounds.z)
+        val y1 = min(max(top, bottom), bounds.y + bounds.w)
+
+        val minArea = window.windowWidth.toFloat() * window.windowHeight * MIN_COMMAND_OCCLUDER
+        if (x1 <= x0 || y1 <= y0 || (x1 - x0) * (y1 - y0) < minArea) return
+
+        occluders.addCovered(commandBatch.lastIndex, x0, y0, x1, y1)
+    }
+
+    // Takes note of an opaque rectangle just added to the last command, in the space of the transform.
+    private fun addOccluder(transform: Mat2, left: Float, top: Float, right: Float, bottom: Float) {
+        // Nothing is under the first command.
+        if (!cullsOccluded || commandBatch.size < 2 || shaderStack.isNotEmpty()) return
+        if (transform.b != 0f || transform.c != 0f || transform.a <= 0f || transform.d <= 0f) return
+        if ((depthStateStack.lastOrNull() ?: DepthState.Default).enabled) return
+
+        val blendMode = recordedBlendMode(blendModeStack.lastOrNull() ?: BlendMode.Alpha)
+        if (blendMode !== BlendMode.Alpha && blendMode !== BlendMode.Opaque) return
+
+        var x0 = transform.a * left + transform.tx
+        var y0 = transform.d * top + transform.ty
+        var x1 = transform.a * right + transform.tx
+        var y1 = transform.d * bottom + transform.ty
+
+        // Two pixels in from the scissor, whose edges backends round.
+        val scissor = scissorStack.lastOrNull()
+        if (scissor != null) {
+            x0 = max(x0, scissor.x + 2f)
+            y0 = max(y0, scissor.y + 2f)
+            x1 = min(x1, scissor.x + scissor.z - 2f)
+            y1 = min(y1, scissor.y + scissor.w - 2f)
+        }
+
+        // The rows of the clip between its corners, where it covers everything from side to side.
+        val clip = currentClip
+        if (clip != null) {
+            val m = clip.transform
+            if (m.y != 0f || m.z != 0f || m.x <= 0f || m.w <= 0f) return
+
+            val rect = clip.rect
+            val radii = clip.radii
+            val maxRadius = min(rect.z, rect.w) / 2f
+            val topCorners = min(max(radii.x, radii.y) * SQUIRCLE_EXTENT, maxRadius)
+            val bottomCorners = min(max(radii.z, radii.w) * SQUIRCLE_EXTENT, maxRadius)
+
+            x0 = max(x0, (rect.x - clip.translation.x) / m.x + 2f)
+            y0 = max(y0, (rect.y + topCorners - clip.translation.y) / m.w + 2f)
+            x1 = min(x1, (rect.x + rect.z - clip.translation.x) / m.x - 2f)
+            y1 = min(y1, (rect.y + rect.w - bottomCorners - clip.translation.y) / m.w - 2f)
+        }
+
+        x0 = max(x0, 0f)
+        y0 = max(y0, 0f)
+        x1 = min(x1, window.windowWidth.toFloat())
+        y1 = min(y1, window.windowHeight.toFloat())
+
+        val minArea = window.windowWidth.toFloat() * window.windowHeight * MIN_OCCLUDER
+        if (x1 <= x0 || y1 <= y0 || (x1 - x0) * (y1 - y0) < minArea) return
+
+        occluders.add(commandBatch.lastIndex, x0, y0, x1, y1)
+    }
+
+    /**
+     * Draws the depth of the occluders recorded in the frame and sets the commands before the first one that needs the
+     * depth buffer, or isn't drawn in the window, to be tested against it. Returns the index of that command, where the
+     * depth buffer has to be cleared, or -1 if it wasn't written.
+     */
+    private fun drawOccluders(): Int {
+        if (!cullsOccluded || occluders.count == 0) return -1
+
+        val commandCount = commandBatch.size
+        // Each command needs a depth of its own in 16 bits.
+        if (commandCount > MAX_OCCLUDED_COMMANDS) return -1
+
+        var tested = commandCount
+        var seen = commandCount
+        for (i in 0 until commandCount) {
+            val command = commandBatch[i]
+            if (command.clearDepth || command.depthState.enabled || command.captureTexture != null || command.target != null) {
+                tested = min(tested, i)
+            }
+            // A capture has what's under the boxes drawn after it.
+            if (command.captureTexture != null) {
+                seen = i
+                break
+            }
+        }
+        if (tested == 0) return -1
+
+        occluders.keepBefore(seen)
+        occluders.keepHiding(tested)
+        if (occluders.count == 0) return -1
+
+        fun depthOf(index: Int) = 1f - (index + 1f) / (commandCount + 2f)
+
+        val buffer = bufferPool.getOrNull(buffersUsed) ?: createVertexBuffer().also(bufferPool::add)
+        buffersUsed++
+        buffer.clear()
+        occluders.writeFrontToBack(buffer)
+
+        // One draw per command with occluders, the front ones first.
+        var first = 0
+        while (first < occluders.count) {
+            val index = occluders.commandAt(first)
+            var last = first
+            while (last < occluders.count && occluders.commandAt(last) == index) last++
+
+            drawCommand(DrawCommand(
+                buffer = buffer,
+                shader = BuiltIn.Shaders.Color,
+                depthState = OCCLUDER_DEPTH,
+                firstVertex = first * Occluders.VERTICES,
+                vertexCount = (last - first) * Occluders.VERTICES,
+                depth = depthOf(index),
+                isDepthOnly = true,
+            ))
+            first = last
+        }
+
+        for (i in 0 until tested) {
+            val command = commandBatch[i]
+            command.depthState = OCCLUDED_DEPTH
+            command.depth = depthOf(i)
+        }
+        return tested
+    }
+
+    //endregion
+
     // The command was executed (or dropped), its buffers can be rewritten.
     private fun releaseBuffers(command: DrawCommand) {
         command.buffer?.isRecorded = false
@@ -2163,11 +2382,17 @@ abstract class Renderer {
 
     open fun end() {
         val submitStartNanos = monotonicNanos()
+        var untilDepthClear = drawOccluders()
         while (commandBatch.isNotEmpty()) {
             val command = commandBatch.removeFirst()
+            // What comes from here on expects the depth buffer as the frame started.
+            if (untilDepthClear-- == 0 && !command.clearDepth) {
+                drawCommand(DrawCommand(clearDepth = true))
+            }
             drawCommand(command)
             releaseBuffers(command)
         }
+        occluders.clear()
         PerformanceStats.submitTime = (monotonicNanos() - submitStartNanos) / 1_000_000f
         buffersUsed = 0
         PerformanceStats.onFrameDrawn()
@@ -2203,6 +2428,16 @@ abstract class Renderer {
         // Circles whose inside is less than this fraction of their radius aren't sliced, see
         // addSlicedUICircle.
         private const val MIN_SLICED_UI_CIRCLE_INSIDE = 0.3f
+
+        // The part of the window an opaque box has to cover to be an occluder, and to start a command for what's
+        // under it, up to a number of them in a frame. See cullsOccluded.
+        private const val MIN_OCCLUDER = 1f / 256f
+        private const val MIN_COMMAND_OCCLUDER = 1f / 16f
+        private const val MAX_COMMANDS_STARTED = 8
+        private const val MAX_OCCLUDED_COMMANDS = 16384
+
+        private val OCCLUDER_DEPTH = DepthState(enabled = true, writeEnabled = true, function = CompareFunction.Less)
+        private val OCCLUDED_DEPTH = DepthState(enabled = true, writeEnabled = false, function = CompareFunction.LessEqual)
 
         private const val PI_F = kotlin.math.PI.toFloat()
 
