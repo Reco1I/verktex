@@ -10,8 +10,8 @@ import com.reco1l.verktex.settings.VerktexSettings
  *
  * A driver crash in native code isn't an exception, the process dies. A flag is kept from before
  * Vulkan starts until its first frame is presented: found on the next launch, Vulkan crashed, and
- * OpenGL is used until it's picked again (see [resetVulkanCrashGuard]) instead of crashing on every
- * launch.
+ * [VerktexSettings.GPUBackend] goes back to its default instead of crashing on every launch. The
+ * settings then show what's used, and picking Vulkan again, a change of the setting, retries it.
  *
  * [createContext] throws when Vulkan can't be initialized; [createDevice] defaults to a device without
  * external textures.
@@ -22,6 +22,8 @@ fun startVulkanRenderer(
 ): VKRenderer? {
     if (Settings[VerktexSettings.VulkanStarting]) {
         Logger.w("Verktex", "Vulkan didn't start the last time, using OpenGL. Pick it again in the settings to retry.")
+        Settings[VerktexSettings.GPUBackend] = VerktexSettings.GPUBackend.default
+        resetVulkanCrashGuard()
         return null
     }
     // Saved right away, it must be on disk if the process dies right after.

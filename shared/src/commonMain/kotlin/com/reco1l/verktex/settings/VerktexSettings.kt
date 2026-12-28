@@ -50,7 +50,7 @@ object VerktexSettings {
 
     /**
      * Set while the Vulkan backend starts and cleared once it presented a frame. Found set when
-     * starting, Vulkan crashed the last time, and OpenGL ES is used until Vulkan is picked again.
+     * starting, Vulkan crashed the last time, and [GPUBackend] goes back to its default.
      */
     @JvmField
     val VulkanStarting = setting("vulkan_starting", false)
