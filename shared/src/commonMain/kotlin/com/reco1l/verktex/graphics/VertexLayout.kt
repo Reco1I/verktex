@@ -3,7 +3,20 @@ package com.reco1l.verktex.graphics
 /**
  * Describes how the data of a vertex buffer maps to the attributes of a shader.
  */
-class VertexLayout(val attributes: List<Attribute>) {
+class VertexLayout internal constructor(
+
+    val attributes: List<Attribute>,
+
+    /**
+     * Whether a vertex starts with its position in the window's pixels, whatever the shader, which tells what a command
+     * covers: see [FrameDamage], [ClipSplitter] and [CommandMerger].
+     */
+    internal val isInPixels: Boolean
+
+) {
+
+    constructor(attributes: List<Attribute>) : this(attributes, isInPixels = false)
+
 
     /**
      * The size in bytes of the data for one vertex (or one instance).
@@ -79,7 +92,7 @@ class VertexLayout(val attributes: List<Attribute>) {
             Attribute(0, 2),
             Attribute(1, 2),
             Attribute(2, 4, Type.NormalizedByte)
-        ))
+        ), isInPixels = true)
 
         /**
          * The layout of the UI shader: [Default] followed by the box (size, border width, mode and
@@ -94,6 +107,18 @@ class VertexLayout(val attributes: List<Attribute>) {
             Attribute(4, 4),
             Attribute(5, 4),
             Attribute(6, 4)
-        ))
+        ), isInPixels = true)
+
+        /**
+         * The layout of the shader for textures with rounded corners: [Default] followed by the position from the center
+         * of the mask and half the size of it, then the radius of each corner, see texture_rounded.vert.
+         */
+        val RoundedTexture = VertexLayout(listOf(
+            Attribute(0, 2),
+            Attribute(1, 2),
+            Attribute(2, 4, Type.NormalizedByte),
+            Attribute(3, 4),
+            Attribute(4, 4)
+        ), isInPixels = true)
     }
 }

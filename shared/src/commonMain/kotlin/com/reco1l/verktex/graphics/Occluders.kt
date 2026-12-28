@@ -103,6 +103,44 @@ internal class Occluders {
     }
 
     /**
+     * Whether a rectangle is in the command [command].
+     */
+    fun has(command: Int): Boolean {
+        for (i in 0 until count) {
+            if (commands[i] == command) return true
+        }
+        return false
+    }
+
+    /**
+     * Gives each rectangle the command its own was joined to, [indices] having the new index of each command.
+     */
+    fun move(indices: IntArray) {
+        for (i in 0 until count) commands[i] = indices[commands[i]]
+        for (i in 0 until coveredCount) coveredCommands[i] = indices[coveredCommands[i]]
+        sort(commands, rects, count)
+        sort(coveredCommands, coveredRects, coveredCount)
+    }
+
+    // By command, keeping the order of those of the same one. They're few and mostly sorted.
+    private fun sort(commands: IntArray, rects: FloatArray, count: Int) {
+        for (i in 1 until count) {
+            var j = i
+            while (j > 0 && commands[j - 1] > commands[j]) {
+                val command = commands[j]
+                commands[j] = commands[j - 1]
+                commands[j - 1] = command
+                for (edge in 0..3) {
+                    val value = rects[j * 4 + edge]
+                    rects[j * 4 + edge] = rects[j * 4 - 4 + edge]
+                    rects[j * 4 - 4 + edge] = value
+                }
+                j--
+            }
+        }
+    }
+
+    /**
      * The command of a rectangle, from the front (the last added) to the back.
      */
     fun commandAt(index: Int): Int = commands[count - 1 - index]

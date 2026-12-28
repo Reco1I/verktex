@@ -8,14 +8,12 @@ in mediump vec4 vColor;
 
 uniform sampler2D uTexture;
 
-// The radius of the top left, top right, bottom right and bottom left corners of the mask, a
-// rectangle (x, y, width, height) in the same space as the quad, and the quad and its texture
-// coordinates (u0, v0, u1, v1), to find where each fragment is in that space. The mask can differ
-// from the quad, e.g. a cropped or letterboxed background is cut by the shape of its component.
-uniform vec4 uRadii;
-uniform vec4 uMask;
-uniform vec4 uQuad;
-uniform vec4 uUVRect;
+// Where the fragment is from the center of the mask, the rectangle whose corners cut the texture, half the size of the
+// mask, and the radius of its top left, top right, bottom right and bottom left corners. The mask can differ from the
+// quad, e.g. a cropped or letterboxed background is cut by the shape of its component.
+centroid in vec2 vLocal;
+flat in vec2 vHalfSize;
+flat in vec4 vRadii;
 
 out vec4 fragColor;
 
@@ -27,12 +25,8 @@ void main() {
 
     mediump vec4 color = texture(uTexture, vUV) * vColor;
 
-    vec2 local = uQuad.xy + (vUV - uUVRect.xy) / (uUVRect.zw - uUVRect.xy) * uQuad.zw;
-    vec2 halfSize = uMask.zw * 0.5;
-    vec4 radii = min(uRadii, vec4(min(halfSize.x, halfSize.y)));
-
     // Antialiased over a unit, a pixel unless the component is scaled.
-    float dist = roundedBoxSDF(local - uMask.xy - halfSize, halfSize, radii);
+    float dist = roundedBoxSDF(vLocal, vHalfSize, vRadii);
     color *= clamp(0.5 - dist, 0.0, 1.0);
 
     fragColor = applyScrim(color * clip);

@@ -67,6 +67,7 @@ class FrameDamageTest {
         var frame = 0
         var pixels = buffers[0]
         var drawnPixels = 0
+        var executed = 0
 
         override val device: Device = FakeDevice
         override val context: GPUContext = object : GPUContext {
@@ -89,6 +90,7 @@ class FrameDamageTest {
         override fun end() {
             pixels = buffers[frame % buffers.size]
             drawnPixels = 0
+            executed = 0
             val redrawn = findRedrawn()
             if (redrawn == null) pixels.fill(0) else for (i in redrawn.indices step 4) {
                 for (y in redrawn[i + 1] until redrawn[i + 3]) for (x in redrawn[i] until redrawn[i + 2]) pixels[y * WIDTH + x] = 0
@@ -98,6 +100,7 @@ class FrameDamageTest {
         }
 
         override fun drawCommand(command: DrawCommand) {
+            executed++
             if (command.clearDepth || command.captureTexture != null) return
             drawnPixels += draw(command, pixels)
         }
@@ -175,6 +178,8 @@ class FrameDamageTest {
     fun `drawing only what changed gives the same pixels as drawing it all`() {
         var drawn = 0L
         var whole = 0L
+        var executed = 0
+        var recorded = 0
         for (seed in 0 until 400) {
             val random = Random(seed)
             val renderer = SoftwareRenderer(bufferCount = 1 + seed % 4)
@@ -185,13 +190,17 @@ class FrameDamageTest {
                 if (random.nextInt(40) == 0) renderer.invalidateFrame()
                 val commands = layers.flatMap(::commands)
 
-                renderer.begin()
-                renderer.record(commands)
-                renderer.end()
-
+                // Before it's drawn, commands joined to others are written to the buffers of those.
                 val expected = IntArray(WIDTH * HEIGHT)
                 var all = 0
                 for (command in commands) if (!command.clearDepth) all += draw(command, expected)
+
+                renderer.begin()
+                renderer.record(commands)
+                renderer.end()
+                executed += renderer.executed
+                recorded += commands.size
+
                 assertArrayEquals("seed $seed, frame $frame", expected, renderer.pixels)
                 drawn += renderer.drawnPixels
                 whole += all

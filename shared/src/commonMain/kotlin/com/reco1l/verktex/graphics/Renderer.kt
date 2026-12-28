@@ -1881,7 +1881,16 @@ abstract class Renderer {
         val externalTransform = texture.transform
         val isRounded = radiusTopLeft > 0f || radiusTopRight > 0f || radiusBottomRight > 0f || radiusBottomLeft > 0f
 
-        // Only the shader for rounded corners has uniforms, so plain textures share
+        // In the vertices, so that images with rounded corners share commands too. A pushed shader takes the default layout.
+        if (isRounded && maskWidth > 0f && maskHeight > 0f && shaderStack.isEmpty() && !(texture.isExternal && externalTransform != null)) {
+            drawRoundedTexture(
+                texture, x, y, width, height, color, uv,
+                radiusTopLeft, radiusTopRight, radiusBottomRight, radiusBottomLeft, maskX, maskY, maskWidth, maskHeight
+            )
+            return
+        }
+
+        // Only pushed shaders and videos have uniforms, so plain textures share
         // an empty set and consecutive ones from the same texture end up in one draw call.
         val uniformSet = if (texture.isExternal && externalTransform != null) {
             // External textures are sampled through their transform, which the draw reads by reference
@@ -1906,8 +1915,7 @@ abstract class Renderer {
         setState(
             shader = when {
                 texture.isExternal -> BuiltIn.Shaders.Video
-                uniformSet === EMPTY_UNIFORMS -> BuiltIn.Shaders.TextureQuad
-                else -> BuiltIn.Shaders.RoundedTexture
+                else -> BuiltIn.Shaders.TextureQuad
             },
             uniformSet = uniformSet,
             texture = texture
@@ -1931,6 +1939,55 @@ abstract class Renderer {
             addVertex(p[0], p[1], uv.x, uv.y, color)
             addVertex(p[4], p[5], uv.z, uv.w, color)
             addVertex(p[6], p[7], uv.x, uv.w, color)
+        }
+    }
+
+    // What follows the color in a vertex of VertexLayout.RoundedTexture.
+    private val roundedTextureBits = IntArray(8)
+
+    private fun drawRoundedTexture(
+        texture: Texture, x: Float, y: Float, width: Float, height: Float, color: Int, uv: Vec4,
+        radiusTopLeft: Float, radiusTopRight: Float, radiusBottomRight: Float, radiusBottomLeft: Float,
+        maskX: Float, maskY: Float, maskWidth: Float, maskHeight: Float,
+    ) {
+        setState(
+            shader = BuiltIn.Shaders.RoundedTexture,
+            uniformSet = EMPTY_UNIFORMS,
+            texture = texture,
+            vertexLayout = VertexLayout.RoundedTexture,
+            isQuads = true
+        )
+        addCovered(currentTransform, x, y, width, height)
+
+        val halfWidth = maskWidth / 2f
+        val halfHeight = maskHeight / 2f
+        val maxRadius = min(halfWidth, halfHeight)
+
+        val bits = roundedTextureBits
+        bits[2] = halfWidth.toRawBits()
+        bits[3] = halfHeight.toRawBits()
+        bits[4] = min(radiusTopLeft, maxRadius).toRawBits()
+        bits[5] = min(radiusTopRight, maxRadius).toRawBits()
+        bits[6] = min(radiusBottomRight, maxRadius).toRawBits()
+        bits[7] = min(radiusBottomLeft, maxRadius).toRawBits()
+
+        // Where the quad is from the center of the mask.
+        val left = x - maskX - halfWidth
+        val top = y - maskY - halfHeight
+
+        val transform = currentTransform
+        val buffer = geometryBuffer()
+        val p = points
+
+        // Top left, top right, bottom right and bottom left.
+        for (corner in 0..3) {
+            val isRight = corner == 1 || corner == 2
+            val isBottom = corner >= 2
+            transform.transform(if (isRight) x + width else x, if (isBottom) y + height else y, p, 0)
+
+            bits[0] = (if (isRight) left + width else left).toRawBits()
+            bits[1] = (if (isBottom) top + height else top).toRawBits()
+            buffer.putVertex(p[0], p[1], if (isRight) uv.z else uv.x, if (isBottom) uv.w else uv.y, color, bits)
         }
     }
 
@@ -2442,13 +2499,27 @@ abstract class Renderer {
     //endregion
 
     /**
+     * Whether commands with the same state are drawn as one when others were recorded between them that don't draw in the
+     * same pixels, see [CommandMerger]. What's seen doesn't change.
+     */
+    var mergesCommands = true
+
+    private val commandMerger = CommandMerger()
+    private val releaseMerged: (DrawCommand) -> Unit = { releaseBuffers(it) }
+
+    /**
      * Whether what's drawn under a rounded clip is drawn without it between its corners, where it cuts nothing, see
      * [ClipSplitter].
      */
     var splitsClips = true
 
     private val clipSplitter = ClipSplitter()
-    private val drawPiece: (DrawCommand) -> Unit = { drawCommand(it) }
+    private val drawPiece: (DrawCommand) -> Unit = {
+        commandsExecuted++
+        drawCommand(it)
+    }
+
+    private var commandsExecuted = 0
 
     // The command was executed (or dropped), its buffers can be rewritten.
     private fun releaseBuffers(command: DrawCommand) {
@@ -2516,7 +2587,7 @@ abstract class Renderer {
         }
     }
 
-    // Executes a command in what's redrawn of the window, index being the one it was recorded at or -1 for the renderer's own.
+    // Executes a command in what's redrawn of the window, index being its place in the batch or -1 for the renderer's own.
     private fun drawRedrawn(command: DrawCommand, index: Int) {
         val rects = redrawn
         if (rects == null) {
@@ -2524,11 +2595,10 @@ abstract class Renderer {
             return
         }
 
-        val bounds = if (index < 0) null else frameDamage
-        val left = bounds?.boundsOf(index, 0) ?: 0
-        val top = bounds?.boundsOf(index, 1) ?: 0
-        val right = bounds?.boundsOf(index, 2) ?: window.windowWidth
-        val bottom = bounds?.boundsOf(index, 3) ?: window.windowHeight
+        val left = if (index < 0) 0 else boundsOf(index, 0)
+        val top = if (index < 0) 0 else boundsOf(index, 1)
+        val right = if (index < 0) window.windowWidth else boundsOf(index, 2)
+        val bottom = if (index < 0) window.windowHeight else boundsOf(index, 3)
 
         for (i in 0 until rects.count) {
             val x0 = max(left, rects.left(i))
@@ -2546,11 +2616,14 @@ abstract class Renderer {
         }
     }
 
+    private fun boundsOf(index: Int, edge: Int) =
+        if (mergesCommands) commandMerger.boundsOf(index, edge) else frameDamage.boundsOf(index, edge)
+
     private fun drawSplit(command: DrawCommand) {
         if (splitsClips) {
             clipSplitter.draw(command, framebufferOrigin, window.windowWidth, window.windowHeight, drawPiece)
         } else {
-            drawCommand(command)
+            drawPiece(command)
         }
     }
 
@@ -2582,6 +2655,14 @@ abstract class Renderer {
 
     open fun end() {
         val submitStartNanos = monotonicNanos()
+        commandsExecuted = 0
+        // After the frame was compared with the last one, which is more precise with the commands as they were recorded.
+        if (mergesCommands) {
+            commandMerger.merge(
+                commandBatch, occluders, clipSplitter, frameDamage.takeIf { redrawn != null },
+                framebufferOrigin, window.windowWidth, window.windowHeight, releaseMerged
+            )
+        }
         var untilDepthClear = drawOccluders()
         var index = 0
         while (commandBatch.isNotEmpty()) {
@@ -2597,6 +2678,7 @@ abstract class Renderer {
         occluders.clear()
         redrawn = null
         loadNextShaderVariant()
+        PerformanceStats.executedCommands = commandsExecuted
         PerformanceStats.submitTime = (monotonicNanos() - submitStartNanos) / 1_000_000f
         buffersUsed = 0
         PerformanceStats.onFrameDrawn()

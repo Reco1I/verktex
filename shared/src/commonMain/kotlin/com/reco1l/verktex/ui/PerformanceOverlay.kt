@@ -246,7 +246,8 @@ class PerformanceOverlay : ClickableContainer() {
             // The time the GPU spent on a frame, shown when the device can measure it.
             gpuTimeText.text = if (PerformanceStats.gpuTime >= 0f) "${PerformanceStats.gpuTime.toFixed(1)} ms" else "n/a"
             updateTimeText.text = "${PerformanceStats.updateTime.toFixed(2)} ms"
-            drawCallsText.text = PerformanceStats.drawCommands.toString()
+            // Those recorded by the application, and those the GPU was given in the end, this overlay's too.
+            drawCallsText.text = "${PerformanceStats.drawCommands} → ${PerformanceStats.executedCommands}"
             layoutTimeText.text = "${PerformanceStats.layoutTime.toFixed(2)} ms"
             recordTimeText.text = "${PerformanceStats.recordTime.toFixed(2)} ms"
             submitTimeText.text = "${PerformanceStats.submitTime.toFixed(2)} ms"

@@ -65,6 +65,8 @@ object BuiltIn {
          */
         lateinit var Path: Shader
 
+        internal fun isUI(shader: Shader?) = ::UI.isInitialized && shader === UI
+
         internal fun isPath(shader: Shader?) = ::Path.isInitialized && shader === Path
 
         /**
@@ -90,7 +92,7 @@ object BuiltIn {
             Program("shaders/main.vert", "shaders/color.frag") { Color = it },
             Program("shaders/ui.vert", "shaders/ui.frag") { UI = it },
             Program("shaders/main.vert", "shaders/texture.frag") { TextureQuad = it },
-            Program("shaders/main.vert", "shaders/texture_rounded.frag") { RoundedTexture = it },
+            Program("shaders/texture_rounded.vert", "shaders/texture_rounded.frag") { RoundedTexture = it },
             Program("shaders/main.vert", "shaders/video.frag") { Video = it },
             Program("shaders/main.vert", "shaders/blur.frag") { Blur = it },
             Program("shaders/main.vert", "shaders/downsample.frag") { Downsample = it },

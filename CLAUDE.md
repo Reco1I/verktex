@@ -239,6 +239,12 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
 - What's drawn under a rounded clip is drawn without it where it cuts nothing (`Renderer.splitsClips`, `ClipSplitter`), as
   commands are executed: a command between the clip's corners at once, a large one that reaches them in pieces, each in a
   scissor of its own. It needs the clip to be axis aligned.
+- Commands with the same state are drawn as one although others were recorded between them, when those don't draw in the
+  same pixels (`Renderer.mergesCommands`, `graphics/CommandMerger.kt`), as `Renderer.end()` starts: after the frame was compared
+  with the last one, so `FrameRepeat` and `FrameDamage` see the commands as recorded. A scissor and a clip that cut nothing of
+  a command don't count as its state. Nothing crosses a depth clear, a capture, a `DrawCommand.target` or a command using the
+  depth buffer. A layout whose vertices start with their position in window pixels says so (`VertexLayout.isInPixels`), others
+  are never merged. `PerformanceStats.drawCommands` are those recorded, `executedCommands` the draw calls made.
 - What a large opaque box covers isn't shaded (`Renderer.cullsOccluded`, `graphics/Occluders.kt`): its inside is written
   to the depth buffer before the frame is drawn, and each command is tested at a depth of its own (`DrawCommand.depth`, the
   viewport's depth range, so shaders don't know of it). It stops at the first command using the depth buffer (3D, paths),
@@ -254,7 +260,7 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   frames the window's buffer missed, as `GPUContext.bufferAge` tells (EGL's on Android, GLX's on Linux, 0 elsewhere, which draws
   it all; Vulkan and the web don't have it). Each command is executed once per rectangle it reaches, in a scissor. A frame with
   a capture or a `DrawCommand.target` and the next one are drawn whole, as is one changing most of the window. Vertices of
-  `VertexLayout.Default` and `UI` must be in window pixels, whatever the shader: that's how what a command covers is known.
+  the layouts that are `VertexLayout.isInPixels` (`Default`, `UI`, `RoundedTexture`) must be in window pixels, whatever the shader: that's how what a command covers is known.
   `PerformanceStats.redrawnPart` is the part drawn (REDRAWN in the performance overlay).
 - `Background.Blur` is made on a copy of the window a quarter of its size, drawing into textures (`DrawCommand.target`,
   where `Renderer.supportsRenderTargets`: every OpenGL backend; Vulkan still blurs over the window at full size).

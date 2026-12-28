@@ -72,6 +72,13 @@ object PerformanceStats {
     var drawCommands = 0
 
     /**
+     * Draw calls the last frame drawn made, diagnostics included: the commands left once those with the same state were
+     * joined ([com.reco1l.verktex.graphics.Renderer.mergesCommands]), each counted once per piece it was drawn in.
+     */
+    var executedCommands = 0
+        internal set
+
+    /**
      * The part of the window drawn per frame lately, from 0 to 1, see
      * [com.reco1l.verktex.graphics.Renderer.redrawsChangesOnly]. A frame that isn't drawn counts as 0.
      */

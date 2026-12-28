@@ -152,7 +152,7 @@ internal class FrameDamage {
         val buffer = command.buffer
         val layout = command.vertexLayout
         val stride = layout.stride / 4
-        val isInPixels = buffer != null && command.instanceBuffer == null && (layout === VertexLayout.Default || layout === VertexLayout.UI)
+        val isInPixels = buffer != null && command.instanceBuffer == null && layout.isInPixels
         val firstVertex = command.firstVertex
         val vertexCount = if (buffer == null) 0 else command.drawnVertexCount()
 

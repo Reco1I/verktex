@@ -104,6 +104,8 @@ class RendererCommandsTest {
     // A frame of four draws under a scrim and one over it, and the commands it executed, loading what it captured.
     private fun RecordingRenderer.scrimFrame(x: Float = 0f, dimsBackground: Boolean = false): List<DrawCommand> {
         commands.clear()
+        // What's recorded is what's tested, and the draws are apart from each other.
+        mergesCommands = false
         begin()
         if (dimsBackground) {
             drawRect(0f, 0f, 20f, 20f, Color4(1f, 1f, 1f, 1f))
@@ -543,7 +545,7 @@ class RendererCommandsTest {
     }
 
     @Test
-    fun clipsWithEqualValuesDontMerge() {
+    fun clipsWithEqualValuesMerge() {
         val renderer = RecordingRenderer()
         val radii = Vec4(4f, 4f, 4f, 4f)
 
@@ -556,8 +558,9 @@ class RendererCommandsTest {
         renderer.popClip()
         renderer.end()
 
-        assertEquals(2, renderer.commands.size)
-        assertNotSame(renderer.commands[0].clip, renderer.commands[1].clip)
+        assertEquals(1, renderer.commands.size)
+        assertEquals(radii, renderer.commands[0].clip!!.radii)
+        assertEquals(8 * Renderer.UI_VERTEX_STRIDE, renderer.commands[0].buffer!!.position)
     }
 
     @Test

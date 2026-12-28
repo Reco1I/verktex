@@ -19,6 +19,9 @@ internal class ClipSplitter {
     private val scissorPixels = IntArray(4)
     private val covered = IntArray(4)
 
+    // The same from top to bottom, between the corners of each side.
+    private val coveredColumns = IntArray(4)
+
     // What they were last computed for, consecutive commands mostly share it.
     private var lastClip: ShaderClip? = null
     private var lastScissor: Vec4? = null
@@ -82,6 +85,16 @@ internal class ClipSplitter {
         if (right < bounds[2]) draw(command.copy(scissor = pixels(right, top, bounds[2], bottom)))
     }
 
+    /**
+     * Whether [clip] covers whole every pixel of [bounds] (left, top, right and bottom), which are inside [scissor].
+     */
+    fun isCovered(clip: ShaderClip, scissor: Vec4, bounds: IntArray, origin: FramebufferOrigin, windowHeight: Int): Boolean =
+        (findCovered(clip, scissor, origin, windowHeight) && isInside(bounds, covered)) || isInside(bounds, coveredColumns)
+
+    // An empty area has nothing inside.
+    private fun isInside(bounds: IntArray, area: IntArray) = area[2] > area[0] && area[3] > area[1] &&
+        bounds[0] >= area[0] && bounds[1] >= area[1] && bounds[2] <= area[2] && bounds[3] <= area[3]
+
     private fun pixels(left: Int, top: Int, right: Int, bottom: Int) =
         Vec4(left.toFloat(), top.toFloat(), (right - left).toFloat(), (bottom - top).toFloat())
 
@@ -91,6 +104,7 @@ internal class ClipSplitter {
         lastClip = clip
         lastScissor = scissor
         isCovering = false
+        coveredColumns.fill(0)
 
         // As lib/clip.glsl measures it: axis aligned and of one scale, so that a pixel of the screen is one of the clip's.
         val m = clip.transform
@@ -126,6 +140,13 @@ internal class ClipSplitter {
         covered[2] = min(floor(right + ROUNDING).toInt(), scissorPixels[2])
         covered[3] = min(floor(bottom + ROUNDING).toInt(), scissorPixels[3])
 
+        val leftCorners = min(max(radii.x, radii.w) * Renderer.SQUIRCLE_EXTENT, maxRadius)
+        val rightCorners = min(max(radii.y, radii.z) * Renderer.SQUIRCLE_EXTENT, maxRadius)
+        coveredColumns[0] = max(ceil(left + leftCorners / m.x - ROUNDING).toInt(), scissorPixels[0])
+        coveredColumns[1] = max(ceil((rect.y - clip.translation.y) / m.w - ROUNDING).toInt(), scissorPixels[1])
+        coveredColumns[2] = min(floor(right - rightCorners / m.x + ROUNDING).toInt(), scissorPixels[2])
+        coveredColumns[3] = min(floor((rect.y + rect.w - clip.translation.y) / m.w + ROUNDING).toInt(), scissorPixels[3])
+
         isCovering = covered[2] > covered[0] && covered[3] > covered[1]
         return isCovering
     }
@@ -136,7 +157,7 @@ internal class ClipSplitter {
 
         val layout = command.vertexLayout
         val buffer = command.buffer
-        if (buffer == null || command.instanceBuffer != null || (layout !== VertexLayout.Default && layout !== VertexLayout.UI)) return
+        if (buffer == null || command.instanceBuffer != null || !layout.isInPixels) return
 
         val words = buffer.words
         val stride = layout.stride / 4

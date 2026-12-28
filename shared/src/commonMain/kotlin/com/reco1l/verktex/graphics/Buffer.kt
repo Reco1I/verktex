@@ -172,6 +172,15 @@ abstract class Buffer : GPUResource() {
     }
 
     /**
+     * Puts everything written to [other] after what this one has.
+     */
+    internal fun append(other: Buffer) {
+        requireCapacity(other._wordCount * 4)
+        other._words.copyInto(_words, _wordCount, 0, other._wordCount)
+        _wordCount += other._wordCount
+    }
+
+    /**
      * Uploads the [wordCount] words written to the GPU, for the draw being executed. See the
      * lifetime above for how long the uploaded data must stay valid.
      */
