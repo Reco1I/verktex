@@ -15,8 +15,10 @@ import org.khronos.webgl.WebGLBuffer
  * (itself a port of the OpenGL ES backend's) for WebGL 2. Keep them in step.
  *
  * Commands are executed on the draw thread only.
+ *
+ * @param isMultisampled Whether the canvas is, its samples are then resolved before it's copied.
  */
-class GLCommandExecutor {
+class GLCommandExecutor(private val isMultisampled: Boolean) {
 
     private val defaultUniforms = DefaultUniforms()
     // Of the textures drawn into, whose size alternates with the window's.
@@ -43,6 +45,12 @@ class GLCommandExecutor {
     // The texture drawn into, null for the window, and the framebuffer it's attached to.
     private var target: Texture? = null
     private var framebuffer: JsAny? = null
+
+    // What a multisampled canvas is resolved to before a capture, of its size, see resolveWindow.
+    private var resolveFramebuffer: JsAny? = null
+    private var resolveRenderbuffer: JsAny? = null
+    private var resolveWidth = 0
+    private var resolveHeight = 0
 
     private val enabledAttributes = BooleanArray(MAX_ATTRIBUTES)
     private val attributeDivisors = IntArray(MAX_ATTRIBUTES)
@@ -147,6 +155,28 @@ class GLCommandExecutor {
         return framebuffer
     }
 
+    // Resolves the multisampled canvas and leaves the result as what's read from. Resolving needs both sides to have the
+    // same format and bounds, and the canvas has no alpha while textures do: it can't go straight into one.
+    private fun resolveWindow(width: Int, height: Int) {
+        if (resolveFramebuffer == null || !gl.isFramebuffer(resolveFramebuffer)) {
+            resolveFramebuffer = gl.createFramebuffer()
+            resolveRenderbuffer = gl.createRenderbuffer()
+            resolveWidth = 0
+        }
+        gl.bindFramebuffer(GL.DRAW_FRAMEBUFFER, resolveFramebuffer)
+
+        if (width != resolveWidth || height != resolveHeight) {
+            gl.bindRenderbuffer(GL.RENDERBUFFER, resolveRenderbuffer)
+            gl.renderbufferStorage(GL.RENDERBUFFER, GL.RGB8, width, height)
+            gl.framebufferRenderbuffer(GL.DRAW_FRAMEBUFFER, GL.COLOR_ATTACHMENT0, GL.RENDERBUFFER, resolveRenderbuffer)
+            resolveWidth = width
+            resolveHeight = height
+        }
+
+        gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, GL.COLOR_BUFFER_BIT, GL.NEAREST)
+        gl.bindFramebuffer(GL.READ_FRAMEBUFFER, resolveFramebuffer)
+    }
+
     // Draws into the texture from here on, or into the window with null, see DrawCommand.target.
     private fun setTarget(texture: Texture?, viewportWidth: Int, viewportHeight: Int) {
         if (texture === target) return
@@ -204,13 +234,14 @@ class GLCommandExecutor {
             gl.activeTexture(GL.TEXTURE0)
             captureTexture.bind()
             setScissor(false)
+            if (isMultisampled) resolveWindow(viewportWidth, viewportHeight)
             gl.bindFramebuffer(GL.DRAW_FRAMEBUFFER, ensureFramebuffer())
             gl.framebufferTexture2D(GL.DRAW_FRAMEBUFFER, GL.COLOR_ATTACHMENT0, GL.TEXTURE_2D, (captureTexture as GLTexture).id, 0)
 
             val width = minOf(captureTexture.width.toInt(), viewportWidth)
             val height = minOf(captureTexture.height.toInt(), viewportHeight)
             gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, GL.COLOR_BUFFER_BIT, GL.NEAREST)
-            gl.bindFramebuffer(GL.DRAW_FRAMEBUFFER, null)
+            gl.bindFramebuffer(GL.FRAMEBUFFER, null)
             return
         }
 

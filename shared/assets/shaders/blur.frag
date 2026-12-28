@@ -1,7 +1,7 @@
 #version 300 es
 precision highp float;
 
-in vec2 vUV;
+centroid in vec2 vUV;
 in vec4 vColor;
 
 uniform sampler2D uTexture;

@@ -20,7 +20,8 @@ uniform vec2 uParticleSize;
 uniform vec4 uUVRect;
 uniform vec4 uColorMultiplier;
 
-out vec2 vUV;
+// See main.vert.
+centroid out vec2 vUV;
 out vec4 vColor;
 
 #import "lib/viewport.glsl"

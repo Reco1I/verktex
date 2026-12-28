@@ -35,6 +35,13 @@ object VerktexSettings {
     val GPUBackend = setting("graphics_backend", "Auto")
 
     /**
+     * The name of the [com.reco1l.verktex.graphics.AntiAliasing] smoothing the edges of what's drawn, off by default.
+     * It's read once when the graphics context is created, so a change applies on the next start.
+     */
+    @JvmField
+    val AntiAliasing = setting("anti_aliasing", "Off")
+
+    /**
      * The name of the [com.reco1l.verktex.audio.AudioBackend] to play audio with. It's read once when
      * the engine is initialized, so a change applies on the next start.
      */

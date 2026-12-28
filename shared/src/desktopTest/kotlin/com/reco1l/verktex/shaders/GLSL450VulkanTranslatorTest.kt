@@ -223,4 +223,14 @@ class GLSL450VulkanTranslatorTest {
         assertEquals(Stage.Fragment, Stage.ofFile("ui.frag"))
         assertEquals(null, Stage.ofFile("README.md"))
     }
+
+    @Test
+    fun centroidVaryingsAreKeptInBothStages() {
+        val vertex = translate("#version 300 es\ncentroid out vec2 vUV;\nvoid main() {}", Stage.Vertex)
+        val fragment = translate("#version 300 es\ncentroid in vec2 vUV;\nvoid main() {}", Stage.Fragment)
+
+        assertTrue(vertex.source.contains("layout(location = 0) centroid out vec2 vUV;"))
+        assertTrue(fragment.source.contains("layout(location = 0) centroid in vec2 vUV;"))
+        GLSL450VulkanTranslator.checkInterface(vertex, fragment)
+    }
 }

@@ -66,7 +66,7 @@ object GLSL450VulkanTranslator {
     data class Sampler(val name: String, val binding: Int, val isExternal: Boolean)
 
     /**
-     * A stage input or output. [interpolation] is `flat`, `smooth`, `noperspective` or empty.
+     * A stage input or output. [interpolation] is `flat`, `smooth`, `noperspective`, `centroid` or empty.
      */
     data class Variable(val name: String, val type: String, val location: Int, val interpolation: String = "")
 
@@ -109,7 +109,7 @@ object GLSL450VulkanTranslator {
     private val EXTERNAL_IMAGE_EXTENSION = Regex("""^[ \t]*#extension\s+GL_OES_EGL_image_external(?:_essl3)?\s*:\s*\w+[ \t]*\r?\n?""", RegexOption.MULTILINE)
 
     private val IN_OUT = Regex(
-        """^([ \t]*)(?:layout\s*\(\s*location\s*=\s*(\d+)\s*\)\s*)?(?:(flat|smooth|noperspective)\s+)?(in|out)\s+(?:(lowp|mediump|highp)\s+)?(\w+)\s+(\w+)\s*(\[[^\]]*])?\s*;""",
+        """^([ \t]*)(?:layout\s*\(\s*location\s*=\s*(\d+)\s*\)\s*)?(?:(flat|smooth|noperspective|centroid)\s+)?(in|out)\s+(?:(lowp|mediump|highp)\s+)?(\w+)\s+(\w+)\s*(\[[^\]]*])?\s*;""",
         RegexOption.MULTILINE
     )
 

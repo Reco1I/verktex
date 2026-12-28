@@ -11,7 +11,8 @@ import com.reco1l.verktex.web.WebGameHost
 /**
  * A page to browse and try UI components in isolation, the counterpart of the desktop's
  * UITestApplication. The test opened first is the page's `test` query parameter (`?test=Verktex/Text`),
- * or the last one opened, which the browser keeps.
+ * or the last one opened, which the browser keeps. `anti-aliasing` smooths edges (an `AntiAliasing`, e.g.
+ * `?anti-aliasing=MSAA4x`).
  *
  * Projects extend it and return their suites from [createSuites].
  */
@@ -26,6 +27,10 @@ abstract class WebUITestApplication(canvasId: String = "verktex", assetsUrl: Str
      * Creates the suites shown in the browser, once the engine is initialized.
      */
     abstract fun createSuites(): List<UITestSuite>
+
+    override fun onPlatformAttached() {
+        queryParameter("anti-aliasing")?.let { Settings[VerktexSettings.AntiAliasing] = it }
+    }
 
     override fun onEngineInitialized() {}
 

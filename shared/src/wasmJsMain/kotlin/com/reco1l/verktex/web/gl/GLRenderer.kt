@@ -29,7 +29,7 @@ class GLRenderer(
     override val supportsRenderTargets: Boolean
         get() = true
 
-    private val executor = GLCommandExecutor()
+    private val executor = GLCommandExecutor(isMultisampled = context.sampleCount > 1)
 
 
     init {

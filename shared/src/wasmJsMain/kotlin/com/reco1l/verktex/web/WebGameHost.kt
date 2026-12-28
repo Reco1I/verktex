@@ -7,6 +7,7 @@ import com.reco1l.verktex.Platform
 import com.reco1l.verktex.PlatformApplication
 import com.reco1l.verktex.Verktex
 import com.reco1l.verktex.fonts.Fonts
+import com.reco1l.verktex.graphics.AntiAliasing
 import com.reco1l.verktex.input.Input
 import com.reco1l.verktex.input.KeyboardEvent
 import com.reco1l.verktex.input.PointerEvent
@@ -72,11 +73,6 @@ abstract class WebGameHost(
         val density = devicePixelRatio()
         resizeCanvas(canvas, density)
 
-        context = WebGLContext.create(canvas) ?: run {
-            showFatalError("This browser doesn't support WebGL 2.")
-            return
-        }
-
         Platform.attach(
             density = density,
             width = screenWidth(),
@@ -85,6 +81,12 @@ abstract class WebGameHost(
             onExit = ::onExit,
         )
         onPlatformAttached()
+
+        // Created after the platform is attached, as the settings tell whether it's multisampled.
+        context = WebGLContext.create(canvas, AntiAliasing.choose(options)) ?: run {
+            showFatalError("This browser doesn't support WebGL 2.")
+            return
+        }
 
         Verktex.initialize(
             host = this,
@@ -105,7 +107,8 @@ abstract class WebGameHost(
     }
 
     /**
-     * Called once the platform is attached, before the engine is initialized.
+     * Called once the platform is attached, before the graphics context is created and the engine
+     * initialized, e.g. to change the anti-aliasing.
      */
     open fun onPlatformAttached() {}
 

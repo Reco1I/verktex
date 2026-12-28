@@ -6,7 +6,9 @@ layout(location = 2) in vec4 aColor;
 
 uniform vec2 uViewportSize;
 
-out vec2 vUV;
+// Under multisampling, a pixel the quad covers only in part can have its center outside of it: without centroid it would
+// sample the texture past the quad, where an atlas has other images.
+centroid out vec2 vUV;
 out vec4 vColor;
 
 #import "lib/viewport.glsl"

@@ -2,7 +2,7 @@
 #extension GL_OES_EGL_image_external_essl3 : require
 precision highp float;
 
-in vec2 vUV;
+centroid in vec2 vUV;
 in mediump vec4 vColor;
 
 uniform samplerExternalOES uTexture;

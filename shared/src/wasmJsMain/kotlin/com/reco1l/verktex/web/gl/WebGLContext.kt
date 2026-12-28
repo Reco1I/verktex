@@ -1,5 +1,6 @@
 package com.reco1l.verktex.web.gl
 
+import com.reco1l.verktex.graphics.AntiAliasing
 import com.reco1l.verktex.graphics.GPUContext
 import com.reco1l.verktex.graphics.VSyncMode
 import com.reco1l.verktex.web.WebWindow
@@ -13,6 +14,8 @@ import org.w3c.dom.HTMLCanvasElement
 class WebGLContext private constructor(val window: WebWindow, context: WebGL2RenderingContext) : GPUContext {
 
     override val version: String = "WebGL 2 (" + ((context.getParameter(GL.VERSION) as? JsString)?.toString() ?: "?") + ")"
+
+    override val sampleCount: Int = (context.getParameter(GL.SAMPLES) as? JsNumber)?.toInt()?.coerceAtLeast(1) ?: 1
 
     /**
      * Called after a frame was drawn, before the browser presents it. Used to read the frame back
@@ -63,9 +66,10 @@ class WebGLContext private constructor(val window: WebWindow, context: WebGL2Ren
 
         /**
          * Creates the WebGL 2 context of [canvas], or null where the browser has no WebGL 2.
+         * It's multisampled with any [antiAliasing] but [AntiAliasing.Off], the browser chooses the samples.
          */
-        fun create(canvas: HTMLCanvasElement): WebGLContext? {
-            val context = getWebGL2Context(canvas) ?: return null
+        fun create(canvas: HTMLCanvasElement, antiAliasing: AntiAliasing = AntiAliasing.Off): WebGLContext? {
+            val context = getWebGL2Context(canvas, antiAliasing != AntiAliasing.Off) ?: return null
             return WebGLContext(WebWindow(canvas), context)
         }
     }
@@ -73,5 +77,5 @@ class WebGLContext private constructor(val window: WebWindow, context: WebGL2Ren
 
 // Opaque, as a window: the page doesn't show through. The depth and stencil buffers are what the
 // other backends ask for.
-private fun getWebGL2Context(canvas: HTMLCanvasElement): WebGL2RenderingContext? =
-    js("canvas.getContext('webgl2', { alpha: false, antialias: false, depth: true, stencil: true, premultipliedAlpha: true, powerPreference: 'high-performance' })")
+private fun getWebGL2Context(canvas: HTMLCanvasElement, antialias: Boolean): WebGL2RenderingContext? =
+    js("canvas.getContext('webgl2', { alpha: false, antialias: antialias, depth: true, stencil: true, premultipliedAlpha: true, powerPreference: 'high-performance' })")

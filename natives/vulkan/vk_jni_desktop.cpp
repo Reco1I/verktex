@@ -9,7 +9,7 @@ using namespace verktex::jni;
 
 extern "C" {
 
-JNIEXPORT jlong JNICALL VKDESKTOP(createContext)(JNIEnv *env, jclass, jboolean enableValidation, jobjectArray instanceExtensions) {
+JNIEXPORT jlong JNICALL VKDESKTOP(createContext)(JNIEnv *env, jclass, jboolean enableValidation, jint samples, jobjectArray instanceExtensions) {
     jsize count = env->GetArrayLength(instanceExtensions);
     std::vector<std::string> names;
     names.reserve(count);
@@ -25,7 +25,7 @@ JNIEXPORT jlong JNICALL VKDESKTOP(createContext)(JNIEnv *env, jclass, jboolean e
     extensions.reserve(names.size());
     for (auto &name : names) extensions.push_back(name.c_str());
 
-    return createContext(enableValidation == JNI_TRUE, extensions);
+    return createContext(enableValidation == JNI_TRUE, static_cast<uint32_t>(samples), extensions);
 }
 
 JNIEXPORT jlong JNICALL VKDESKTOP(instance)(JNIEnv *, jclass, jlong handle) {

@@ -25,8 +25,8 @@ FromHardwareBuffer fromHardwareBuffer() {
 
 extern "C" {
 
-JNIEXPORT jlong JNICALL VKANDROID(createContext)(JNIEnv *, jclass, jboolean enableValidation) {
-    return createContext(enableValidation == JNI_TRUE, {VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME});
+JNIEXPORT jlong JNICALL VKANDROID(createContext)(JNIEnv *, jclass, jboolean enableValidation, jint samples) {
+    return createContext(enableValidation == JNI_TRUE, static_cast<uint32_t>(samples), {VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME});
 }
 
 JNIEXPORT jint JNICALL VKANDROID(setSurface)(JNIEnv *env, jclass, jlong handle, jobject surface) {

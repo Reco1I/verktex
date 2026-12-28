@@ -9,6 +9,7 @@ import android.opengl.EGLSurface
 import com.reco1l.verktex.Logger
 import com.reco1l.verktex.android.AndroidWindow
 import com.reco1l.verktex.android.VSyncWaiter
+import com.reco1l.verktex.graphics.AntiAliasing
 import com.reco1l.verktex.graphics.GPUContext
 import com.reco1l.verktex.graphics.VSyncMode
 
@@ -17,10 +18,13 @@ import com.reco1l.verktex.graphics.VSyncMode
  *
  * @param preferredVersion The version to create the context with. When ES 3 is preferred but
  * unavailable, an ES 2 context is created instead, see [esVersion].
+ * @param antiAliasing The samples to look for in the window's configuration, the most below them the device has
+ * otherwise, see [sampleCount].
  */
 class ESContext(
     private val window: AndroidWindow,
     preferredVersion: ESVersion = ESVersion.ES3,
+    private val antiAliasing: AntiAliasing = AntiAliasing.Off,
 ) : GPUContext {
 
     private val display: EGLDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
@@ -32,6 +36,8 @@ class ESContext(
      * The OpenGL ES version the context was created with, which decides the backend to use.
      */
     val esVersion: ESVersion
+
+    override val sampleCount: Int
 
     // The window surface only exists while the Android surface is valid, so it is created lazily on
     // the draw thread instead of when the context is constructed.
@@ -69,7 +75,7 @@ class ESContext(
 
     override val bufferAge: Int
         get() {
-            if (!hasBufferAge || !EGL14.eglQuerySurface(display, surface, EGL_BUFFER_AGE, queried, 0)) return 0
+            if (!hasBufferAge || sampleCount > 1 || !EGL14.eglQuerySurface(display, surface, EGL_BUFFER_AGE, queried, 0)) return 0
             return queried[0].coerceAtLeast(0)
         }
 
@@ -134,6 +140,10 @@ class ESContext(
         context = created.second
         esVersion = createdVersion
 
+        EGL14.eglGetConfigAttrib(display, config, EGL14.EGL_SAMPLES, queried, 0)
+        sampleCount = queried[0].coerceAtLeast(1)
+        Logger.i("ESContext", "Samples per pixel: $sampleCount")
+
         val extensions = EGL14.eglQueryString(display, EGL14.EGL_EXTENSIONS)?.split(' ').orEmpty()
         hasPresentationTime = "EGL_ANDROID_presentation_time" in extensions
         hasPartialUpdate = "EGL_KHR_partial_update" in extensions
@@ -147,29 +157,14 @@ class ESContext(
             ESVersion.ES2 -> EGL14.EGL_OPENGL_ES2_BIT
         }
 
-        val configAttributes = intArrayOf(
-            EGL14.EGL_RENDERABLE_TYPE, renderableType,
-            EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT,
-            EGL14.EGL_RED_SIZE, 8,
-            EGL14.EGL_GREEN_SIZE, 8,
-            EGL14.EGL_BLUE_SIZE, 8,
-            EGL14.EGL_ALPHA_SIZE, 8,
-            // No stencil: nothing draws with it, and a tiler would keep it for every pixel. EGL prefers the
-            // configurations with the smallest stencil and depth that satisfy these.
-            EGL14.EGL_DEPTH_SIZE, 16,
-            EGL14.EGL_STENCIL_SIZE, 0,
-            EGL14.EGL_NONE
-        )
-
-        val configs = arrayOfNulls<EGLConfig>(1)
-        val configsAvailable = IntArray(1)
-
-        val chosen = EGL14.eglChooseConfig(display, configAttributes, 0, configs, 0, configs.size, configsAvailable, 0)
-        val config = configs[0]
-
-        if (!chosen || configsAvailable[0] == 0 || config == null) {
-            return null
+        // From the samples asked for down to none.
+        var samples = antiAliasing.samples
+        var config = chooseConfig(renderableType, samples)
+        while (config == null && samples > 1) {
+            samples /= 2
+            config = chooseConfig(renderableType, samples)
         }
+        if (config == null) return null
 
         val context = EGL14.eglCreateContext(
             display,
@@ -184,6 +179,32 @@ class ESContext(
         }
 
         return config to context
+    }
+
+    private fun chooseConfig(renderableType: Int, samples: Int): EGLConfig? {
+        val configAttributes = intArrayOf(
+            EGL14.EGL_RENDERABLE_TYPE, renderableType,
+            EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT,
+            EGL14.EGL_RED_SIZE, 8,
+            EGL14.EGL_GREEN_SIZE, 8,
+            EGL14.EGL_BLUE_SIZE, 8,
+            EGL14.EGL_ALPHA_SIZE, 8,
+            // No stencil: nothing draws with it, and a tiler would keep it for every pixel. EGL prefers the
+            // configurations with the smallest stencil and depth that satisfy these.
+            EGL14.EGL_DEPTH_SIZE, 16,
+            EGL14.EGL_STENCIL_SIZE, 0,
+            EGL14.EGL_SAMPLE_BUFFERS, if (samples > 1) 1 else 0,
+            EGL14.EGL_SAMPLES, if (samples > 1) samples else 0,
+            EGL14.EGL_NONE
+        )
+
+        val configs = arrayOfNulls<EGLConfig>(1)
+        val configsAvailable = IntArray(1)
+
+        val chosen = EGL14.eglChooseConfig(display, configAttributes, 0, configs, 0, configs.size, configsAvailable, 0)
+        val config = configs[0]
+
+        return if (chosen && configsAvailable[0] > 0) config else null
     }
 
 

@@ -9,10 +9,10 @@ namespace verktex::jni {
 
 std::string lastError;
 
-jlong createContext(bool enableValidation, const std::vector<const char *> &surfaceExtensions) {
+jlong createContext(bool enableValidation, uint32_t samples, const std::vector<const char *> &surfaceExtensions) {
     auto *created = new Context();
 
-    if (!created->initialize(enableValidation, surfaceExtensions, lastError)) {
+    if (!created->initialize(enableValidation, samples, surfaceExtensions, lastError)) {
         created->destroy();
         delete created;
         return 0;
@@ -52,6 +52,10 @@ JNIEXPORT jint JNICALL VKNATIVE(maxImageDimension2D)(JNIEnv *, jclass, jlong han
 
 JNIEXPORT jint JNICALL VKNATIVE(minUniformBufferOffsetAlignment)(JNIEnv *, jclass, jlong handle) {
     return static_cast<jint>(context(handle)->properties().limits.minUniformBufferOffsetAlignment);
+}
+
+JNIEXPORT jint JNICALL VKNATIVE(sampleCount)(JNIEnv *, jclass, jlong handle) {
+    return static_cast<jint>(context(handle)->sampleCount());
 }
 
 JNIEXPORT jint JNICALL VKNATIVE(ringSize)(JNIEnv *, jclass) {

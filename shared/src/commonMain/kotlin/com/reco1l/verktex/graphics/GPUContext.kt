@@ -17,6 +17,13 @@ interface GPUContext {
         get() = false
 
     /**
+     * The samples each pixel of the window has, 1 without multisampling. It can be other than the [AntiAliasing] asked
+     * for, where the device doesn't have it. Known once a frame was acquired.
+     */
+    val sampleCount: Int
+        get() = 1
+
+    /**
      * Prepares the window for a new frame on the calling thread, (re)creating whatever depends on
      * its surface when it changed.
      *
@@ -27,6 +34,8 @@ interface GPUContext {
     /**
      * How many frames ago the frame that the window's buffer still has was presented, from 1 for the last one, or 0 when it's
      * unknown, or has nothing to keep. Read once per frame, before drawing anything on the window.
+     *
+     * A multisampled window has none: what's kept is what its samples were resolved to, not the samples.
      */
     val bufferAge: Int
         get() = 0

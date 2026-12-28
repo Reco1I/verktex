@@ -2,6 +2,7 @@ package com.reco1l.verktex.desktop.vulkan
 
 import com.reco1l.verktex.desktop.DesktopGPUContext
 import com.reco1l.verktex.desktop.DesktopWindow
+import com.reco1l.verktex.graphics.AntiAliasing
 import com.reco1l.verktex.graphics.VSyncMode
 import com.reco1l.verktex.vulkan.VKContext
 import com.reco1l.verktex.vulkan.VKNative
@@ -91,7 +92,7 @@ class DesktopVKContext private constructor(
          * @throws IllegalStateException if Vulkan can't be used, so the caller can fall back to OpenGL.
          * @throws UnsatisfiedLinkError if the native library isn't built for this platform.
          */
-        fun create(title: String, width: Int, height: Int, enableValidation: Boolean): DesktopVKContext {
+        fun create(title: String, width: Int, height: Int, enableValidation: Boolean, antiAliasing: AntiAliasing = AntiAliasing.Off): DesktopVKContext {
             check(isSupported()) { "GLFW found no Vulkan loader or no device that can present." }
 
             val extensionNames = glfwGetRequiredInstanceExtensions()
@@ -113,7 +114,7 @@ class DesktopVKContext private constructor(
 
             var handle = 0L
             try {
-                handle = checkCreated(VKDesktopNative.createContext(enableValidation, extensions))
+                handle = checkCreated(VKDesktopNative.createContext(enableValidation, antiAliasing.samples, extensions))
 
                 val surface = MemoryStack.stackPush().use { stack ->
                     val pointer = stack.mallocLong(1)

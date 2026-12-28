@@ -32,6 +32,10 @@ external class WebGL2RenderingContext : JsAny {
     fun isFramebuffer(framebuffer: JsAny?): Boolean
     fun blitFramebuffer(srcX0: Int, srcY0: Int, srcX1: Int, srcY1: Int, dstX0: Int, dstY0: Int, dstX1: Int, dstY1: Int, mask: Int, filter: Int)
     fun bindFramebuffer(target: Int, framebuffer: JsAny?)
+    fun createRenderbuffer(): JsAny?
+    fun bindRenderbuffer(target: Int, renderbuffer: JsAny?)
+    fun renderbufferStorage(target: Int, internalFormat: Int, width: Int, height: Int)
+    fun framebufferRenderbuffer(target: Int, attachment: Int, renderbufferTarget: Int, renderbuffer: JsAny?)
     fun framebufferTexture2D(target: Int, attachment: Int, textarget: Int, texture: WebGLTexture?, level: Int)
 
     fun pixelStorei(pname: Int, param: Int)
@@ -126,6 +130,7 @@ object GL {
 
     const val UNPACK_ALIGNMENT = 0x0CF5
     const val PACK_ALIGNMENT = 0x0D05
+    const val SAMPLES = 0x80A9
     const val MAX_TEXTURE_SIZE = 0x0D33
 
     const val UNSIGNED_BYTE = 0x1401
@@ -134,6 +139,7 @@ object GL {
 
     const val RGBA = 0x1908
     const val RGBA8 = 0x8058
+    const val RGB8 = 0x8051
 
     const val VERSION = 0x1F02
 
@@ -151,6 +157,8 @@ object GL {
     const val COLOR_ATTACHMENT0 = 0x8CE0
     const val FRAMEBUFFER = 0x8D40
     const val DRAW_FRAMEBUFFER = 0x8CA9
+    const val READ_FRAMEBUFFER = 0x8CA8
+    const val RENDERBUFFER = 0x8D41
 
     const val ARRAY_BUFFER = 0x8892
     const val ELEMENT_ARRAY_BUFFER = 0x8893

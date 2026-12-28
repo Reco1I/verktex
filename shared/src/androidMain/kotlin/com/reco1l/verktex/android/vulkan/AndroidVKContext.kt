@@ -2,6 +2,7 @@ package com.reco1l.verktex.android.vulkan
 
 import com.reco1l.verktex.android.AndroidWindow
 import com.reco1l.verktex.android.VSyncWaiter
+import com.reco1l.verktex.graphics.AntiAliasing
 import com.reco1l.verktex.graphics.VSyncMode
 import com.reco1l.verktex.vulkan.VKContext
 
@@ -14,7 +15,8 @@ import com.reco1l.verktex.vulkan.VKContext
 class AndroidVKContext(
     override val window: AndroidWindow,
     enableValidation: Boolean,
-) : VKContext(checkCreated(VKAndroidNative.createContext(enableValidation))) {
+    antiAliasing: AntiAliasing = AntiAliasing.Off,
+) : VKContext(checkCreated(VKAndroidNative.createContext(enableValidation, antiAliasing.samples))) {
 
     private var surfaceGeneration = -1
 

@@ -27,6 +27,8 @@ abstract class VKContext protected constructor(
         "Vulkan ${version ushr 22}.${(version ushr 12) and 0x3FF}.${version and 0xFFF} (${VKNative.deviceName(handle)})"
     }
 
+    override val sampleCount = VKNative.sampleCount(handle)
+
     /**
      * The alignment of uniform block offsets in the ring.
      */

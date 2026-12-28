@@ -11,6 +11,7 @@ import com.reco1l.verktex.desktop.gl.GLContext
 import com.reco1l.verktex.desktop.gl.GLDevice
 import com.reco1l.verktex.desktop.gl.GLRenderer
 import com.reco1l.verktex.desktop.vulkan.DesktopVKContext
+import com.reco1l.verktex.graphics.AntiAliasing
 import com.reco1l.verktex.graphics.GPUBackend
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.settings.Settings
@@ -172,6 +173,8 @@ abstract class DesktopGameHost(
 
     // Vulkan when it's picked, it falls back to OpenGL where it can't start.
     private fun createRenderer(): Renderer {
+        val antiAliasing = AntiAliasing.choose(options)
+
         // Picking Vulkan again retries it, even if it crashed while starting the last time.
         Settings.observe(VerktexSettings.GPUBackend) { name ->
             if (name == GPUBackend.Vulkan.name) resetVulkanCrashGuard()
@@ -179,7 +182,7 @@ abstract class DesktopGameHost(
 
         if (GPUBackend.fromName(Settings[VerktexSettings.GPUBackend]) == GPUBackend.Vulkan) {
             val vulkan = startVulkanRenderer(createContext = {
-                DesktopVKContext.create(title, openingWidth, openingHeight, enableValidation = platformApplication.isDebug)
+                DesktopVKContext.create(title, openingWidth, openingHeight, enableValidation = platformApplication.isDebug, antiAliasing)
             })
             if (vulkan != null) {
                 context = vulkan.context as DesktopVKContext
@@ -187,7 +190,7 @@ abstract class DesktopGameHost(
             }
         }
 
-        val gl = GLContext.create(title, openingWidth, openingHeight)
+        val gl = GLContext.create(title, openingWidth, openingHeight, antiAliasing)
         Logger.i("Verktex", "Using the OpenGL backend.")
         context = gl
         return GLRenderer(gl, GLDevice())

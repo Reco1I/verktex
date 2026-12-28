@@ -16,7 +16,7 @@ import java.nio.ByteOrder
  */
 class DesktopVulkanContextTest {
 
-    private fun createContext(): Long {
+    private fun createContext(samples: Int = 1): Long {
         val loaded = try {
             VKNative.ensureLoaded()
             true
@@ -26,10 +26,23 @@ class DesktopVulkanContextTest {
         }
         assumeTrue(loaded)
 
-        val handle = VKDesktopNative.createContext(false, emptyArray())
+        val handle = VKDesktopNative.createContext(false, samples, emptyArray())
         if (handle == 0L) println("Skipped, Vulkan can't be initialized: ${VKNative.lastError()}")
         assumeTrue(handle != 0L)
         return handle
+    }
+
+    @Test
+    fun samplesAreTheMostTheDeviceHasUpToTheOnesAskedFor() {
+        for ((asked, allowed) in listOf(1 to setOf(1), 2 to setOf(1, 2), 4 to setOf(4), 8 to setOf(4, 8))) {
+            val context = createContext(samples = asked)
+            try {
+                // Every device has 1 and 4.
+                assertTrue("$asked gave ${VKNative.sampleCount(context)}", VKNative.sampleCount(context) in allowed)
+            } finally {
+                VKNative.destroyContext(context)
+            }
+        }
     }
 
     @Test

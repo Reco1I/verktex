@@ -22,6 +22,7 @@ import com.reco1l.verktex.android.gles.es3.ES3Device
 import com.reco1l.verktex.android.gles.es3.ES3Renderer
 import com.reco1l.verktex.android.vulkan.AndroidVKContext
 import com.reco1l.verktex.android.vulkan.AndroidVKDevice
+import com.reco1l.verktex.graphics.AntiAliasing
 import com.reco1l.verktex.graphics.GPUBackend
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.settings.Settings
@@ -50,8 +51,10 @@ fun Verktex.initializeAndroid(
         if (name == GPUBackend.Vulkan.name) resetVulkanCrashGuard()
     }
 
-    val renderer = (if (backend == GPUBackend.Vulkan) createVulkanRenderer(host, window) else null)
-        ?: createESRenderer(window, if (backend == GPUBackend.OpenGLES2) ESVersion.ES2 else ESVersion.ES3)
+    val antiAliasing = AntiAliasing.choose(host.options)
+
+    val renderer = (if (backend == GPUBackend.Vulkan) createVulkanRenderer(host, window, antiAliasing) else null)
+        ?: createESRenderer(window, if (backend == GPUBackend.OpenGLES2) ESVersion.ES2 else ESVersion.ES3, antiAliasing)
 
     initialize(
         host = host,
@@ -88,17 +91,17 @@ internal fun isVulkanAvailable(context: Context): Boolean {
 private const val VULKAN_1_1 = 0x401000
 
 // Null when Vulkan can't be used on the device, the caller falls back to OpenGL ES.
-private fun createVulkanRenderer(host: AndroidGameHost, window: AndroidWindow): Renderer? {
+private fun createVulkanRenderer(host: AndroidGameHost, window: AndroidWindow, antiAliasing: AntiAliasing): Renderer? {
     val isDebuggable = host.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
     return startVulkanRenderer(
-        createContext = { AndroidVKContext(window, enableValidation = isDebuggable) },
+        createContext = { AndroidVKContext(window, enableValidation = isDebuggable, antiAliasing) },
         createDevice = { AndroidVKDevice(it) },
     )
 }
 
-private fun createESRenderer(window: AndroidWindow, preferredVersion: ESVersion): Renderer {
-    val context = ESContext(window, preferredVersion)
+private fun createESRenderer(window: AndroidWindow, preferredVersion: ESVersion, antiAliasing: AntiAliasing): Renderer {
+    val context = ESContext(window, preferredVersion, antiAliasing)
 
     Logger.i("Verktex", "Using the OpenGL ${context.esVersion} backend.")
 

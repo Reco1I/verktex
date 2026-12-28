@@ -39,6 +39,11 @@ internal object VKNative {
     @JvmStatic external fun minUniformBufferOffsetAlignment(context: Long): Int
 
     /**
+     * The samples per pixel frames are drawn with, 1 without multisampling.
+     */
+    @JvmStatic external fun sampleCount(context: Long): Int
+
+    /**
      * The size in bytes of each frame's ring, see [VKFrameRing].
      */
     @JvmStatic external fun ringSize(): Int

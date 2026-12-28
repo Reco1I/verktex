@@ -93,7 +93,7 @@ void imageBarrier(VkCommandBuffer cmd, VkImage image, VkImageAspectFlags aspect,
 
 //region Initialization
 
-bool Context::initialize(bool enableValidation, const std::vector<const char *> &surfaceExtensions, std::string &error) {
+bool Context::initialize(bool enableValidation, uint32_t requestedSamples, const std::vector<const char *> &surfaceExtensions, std::string &error) {
     std::lock_guard lock(mutex);
 
     // vkEnumerateInstanceVersion only exists from Vulkan 1.1 on.
@@ -155,7 +155,7 @@ bool Context::initialize(bool enableValidation, const std::vector<const char *> 
     }
     LOGI("Instance created, validation %s.", validation ? "on" : "off");
 
-    if (!createDeviceObjects(error) || !createFrames(error)) {
+    if (!createDeviceObjects(requestedSamples, error) || !createFrames(error)) {
         return false;
     }
 
@@ -171,7 +171,7 @@ bool Context::initialize(bool enableValidation, const std::vector<const char *> 
     return true;
 }
 
-bool Context::createDeviceObjects(std::string &error) {
+bool Context::createDeviceObjects(uint32_t requestedSamples, std::string &error) {
     uint32_t deviceCount = 0;
     vkEnumeratePhysicalDevices(instance, &deviceCount, nullptr);
     std::vector<VkPhysicalDevice> devices(deviceCount);
@@ -295,6 +295,16 @@ bool Context::createDeviceObjects(std::string &error) {
         externalSupported = getHardwareBufferProperties && createSamplerYcbcrConversion && destroySamplerYcbcrConversion;
     }
 #endif
+
+    // Kept to the counts both the color and the depth attachments can have, 1 always being one.
+    VkSampleCountFlags sampleCounts = physicalProperties.limits.framebufferColorSampleCounts &
+                                      physicalProperties.limits.framebufferDepthSampleCounts;
+    for (auto candidate : {VK_SAMPLE_COUNT_8_BIT, VK_SAMPLE_COUNT_4_BIT, VK_SAMPLE_COUNT_2_BIT}) {
+        if (static_cast<uint32_t>(candidate) <= requestedSamples && (sampleCounts & candidate)) {
+            samples = candidate;
+            break;
+        }
+    }
 
     LOGI("Using %s, Vulkan %u.%u.%u.", physicalProperties.deviceName,
          VK_VERSION_MAJOR(physicalProperties.apiVersion), VK_VERSION_MINOR(physicalProperties.apiVersion),
@@ -524,15 +534,16 @@ bool Context::createRenderPasses() {
     destroyRenderPasses();
 
     for (int load = 0; load < 2; load++) {
-        for (int storeDepth = 0; storeDepth < 2; storeDepth++) {
-            VkAttachmentDescription attachments[2]{};
+        for (int continues = 0; continues < 2; continues++) {
+            VkAttachmentDescription attachments[3]{};
 
             // Color: cleared by the first pass, loaded by the ones after a capture. The layout stays
             // COLOR_ATTACHMENT_OPTIMAL between them, the transitions to copy and present are barriers.
+            // Multisampled, it's resolved at the end of the pass, so it's only stored for a later one.
             attachments[0].format = surfaceFormat;
-            attachments[0].samples = VK_SAMPLE_COUNT_1_BIT;
+            attachments[0].samples = samples;
             attachments[0].loadOp = load ? VK_ATTACHMENT_LOAD_OP_LOAD : VK_ATTACHMENT_LOAD_OP_CLEAR;
-            attachments[0].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+            attachments[0].storeOp = !isMultisampled() || continues ? VK_ATTACHMENT_STORE_OP_STORE : VK_ATTACHMENT_STORE_OP_DONT_CARE;
             attachments[0].stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
             attachments[0].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
             attachments[0].initialLayout = load ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED;
@@ -541,21 +552,34 @@ bool Context::createRenderPasses() {
             // Depth: stored only when a later pass of the frame loads it, which saves writing it back
             // to memory on tilers.
             attachments[1].format = depthFormat;
-            attachments[1].samples = VK_SAMPLE_COUNT_1_BIT;
+            attachments[1].samples = samples;
             attachments[1].loadOp = load ? VK_ATTACHMENT_LOAD_OP_LOAD : VK_ATTACHMENT_LOAD_OP_CLEAR;
-            attachments[1].storeOp = storeDepth ? VK_ATTACHMENT_STORE_OP_STORE : VK_ATTACHMENT_STORE_OP_DONT_CARE;
+            attachments[1].storeOp = continues ? VK_ATTACHMENT_STORE_OP_STORE : VK_ATTACHMENT_STORE_OP_DONT_CARE;
             attachments[1].stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
             attachments[1].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
             attachments[1].initialLayout = load ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED;
             attachments[1].finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 
+            // The swapchain's image a multisampled frame is resolved to, all of it by every pass.
+            attachments[2].format = surfaceFormat;
+            attachments[2].samples = VK_SAMPLE_COUNT_1_BIT;
+            attachments[2].loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+            attachments[2].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+            attachments[2].stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+            attachments[2].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+            attachments[2].initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+            attachments[2].finalLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+
             VkAttachmentReference colorReference{0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
             VkAttachmentReference depthReference{1, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL};
+
+            VkAttachmentReference resolveReference{2, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
 
             VkSubpassDescription subpass{};
             subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
             subpass.colorAttachmentCount = 1;
             subpass.pColorAttachments = &colorReference;
+            subpass.pResolveAttachments = isMultisampled() ? &resolveReference : nullptr;
             subpass.pDepthStencilAttachment = &depthReference;
 
             // Waits for the acquired image (its semaphore is waited at the color output stage), the
@@ -572,14 +596,14 @@ bool Context::createRenderPasses() {
                                        VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
 
             VkRenderPassCreateInfo info{VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO};
-            info.attachmentCount = 2;
+            info.attachmentCount = isMultisampled() ? 3 : 2;
             info.pAttachments = attachments;
             info.subpassCount = 1;
             info.pSubpasses = &subpass;
             info.dependencyCount = 1;
             info.pDependencies = &dependency;
 
-            if (vkCreateRenderPass(device, &info, nullptr, &renderPasses[load][storeDepth]) != VK_SUCCESS) {
+            if (vkCreateRenderPass(device, &info, nullptr, &renderPasses[load][continues]) != VK_SUCCESS) {
                 return false;
             }
         }
@@ -629,7 +653,7 @@ int Context::setSurface(VkSurfaceKHR newSurface, std::string &error) {
 
     vkDeviceWaitIdle(device);
     destroySwapchain(false);
-    destroyDepthImage();
+    destroyAttachments();
 
     if (surface != VK_NULL_HANDLE) {
         vkDestroySurfaceKHR(instance, surface, nullptr);
@@ -686,55 +710,65 @@ int Context::setSurface(VkSurfaceKHR newSurface, std::string &error) {
     return 1;
 }
 
-bool Context::createDepthImage() {
+bool Context::createAttachment(VkFormat format, VkImageUsageFlags usage, VkImageAspectFlags aspect, Attachment &attachment) {
     VkImageCreateInfo imageInfo{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
     imageInfo.imageType = VK_IMAGE_TYPE_2D;
-    imageInfo.format = depthFormat;
+    imageInfo.format = format;
     imageInfo.extent = {extent.width, extent.height, 1};
     imageInfo.mipLevels = 1;
     imageInfo.arrayLayers = 1;
-    imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
+    imageInfo.samples = samples;
     imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
-    imageInfo.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+    imageInfo.usage = usage;
     imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    if (vkCreateImage(device, &imageInfo, nullptr, &depthImage) != VK_SUCCESS) {
+    if (vkCreateImage(device, &imageInfo, nullptr, &attachment.image) != VK_SUCCESS) {
         return false;
     }
 
     VkMemoryRequirements requirements;
-    vkGetImageMemoryRequirements(device, depthImage, &requirements);
+    vkGetImageMemoryRequirements(device, attachment.image, &requirements);
 
-    // Not lazily allocated: depth must survive between the render passes a capture splits the frame in.
+    // Not lazily allocated: it must survive between the render passes a capture splits the frame in.
     uint32_t memoryType = findMemoryType(requirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
     VkMemoryAllocateInfo memoryInfo{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
     memoryInfo.allocationSize = requirements.size;
     memoryInfo.memoryTypeIndex = memoryType;
-    if (memoryType == UINT32_MAX || vkAllocateMemory(device, &memoryInfo, nullptr, &depthMemory) != VK_SUCCESS) {
+    if (memoryType == UINT32_MAX || vkAllocateMemory(device, &memoryInfo, nullptr, &attachment.memory) != VK_SUCCESS) {
         return false;
     }
-    vkBindImageMemory(device, depthImage, depthMemory, 0);
-
-    VkImageAspectFlags aspect = VK_IMAGE_ASPECT_DEPTH_BIT;
-    if (depthFormat == VK_FORMAT_D24_UNORM_S8_UINT || depthFormat == VK_FORMAT_D32_SFLOAT_S8_UINT) {
-        aspect |= VK_IMAGE_ASPECT_STENCIL_BIT;
-    }
+    vkBindImageMemory(device, attachment.image, attachment.memory, 0);
 
     VkImageViewCreateInfo viewInfo{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
-    viewInfo.image = depthImage;
+    viewInfo.image = attachment.image;
     viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
-    viewInfo.format = depthFormat;
+    viewInfo.format = format;
     viewInfo.subresourceRange = {aspect, 0, 1, 0, 1};
-    return vkCreateImageView(device, &viewInfo, nullptr, &depthView) == VK_SUCCESS;
+    return vkCreateImageView(device, &viewInfo, nullptr, &attachment.view) == VK_SUCCESS;
 }
 
-void Context::destroyDepthImage() {
-    if (depthView != VK_NULL_HANDLE) vkDestroyImageView(device, depthView, nullptr);
-    if (depthImage != VK_NULL_HANDLE) vkDestroyImage(device, depthImage, nullptr);
-    if (depthMemory != VK_NULL_HANDLE) vkFreeMemory(device, depthMemory, nullptr);
-    depthView = VK_NULL_HANDLE;
-    depthImage = VK_NULL_HANDLE;
-    depthMemory = VK_NULL_HANDLE;
+void Context::destroyAttachment(Attachment &attachment) {
+    if (attachment.view != VK_NULL_HANDLE) vkDestroyImageView(device, attachment.view, nullptr);
+    if (attachment.image != VK_NULL_HANDLE) vkDestroyImage(device, attachment.image, nullptr);
+    if (attachment.memory != VK_NULL_HANDLE) vkFreeMemory(device, attachment.memory, nullptr);
+    attachment = Attachment{};
+}
+
+bool Context::createAttachments() {
+    VkImageAspectFlags depthAspect = VK_IMAGE_ASPECT_DEPTH_BIT;
+    if (depthFormat == VK_FORMAT_D24_UNORM_S8_UINT || depthFormat == VK_FORMAT_D32_SFLOAT_S8_UINT) {
+        depthAspect |= VK_IMAGE_ASPECT_STENCIL_BIT;
+    }
+    if (!createAttachment(depthFormat, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, depthAspect, depthAttachment)) {
+        return false;
+    }
+    return !isMultisampled() ||
+           createAttachment(surfaceFormat, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, VK_IMAGE_ASPECT_COLOR_BIT, colorAttachment);
+}
+
+void Context::destroyAttachments() {
+    destroyAttachment(depthAttachment);
+    destroyAttachment(colorAttachment);
 }
 
 bool Context::createSwapchain(uint32_t width, uint32_t height) {
@@ -806,7 +840,7 @@ bool Context::createSwapchain(uint32_t width, uint32_t height) {
     VkResult result = vkCreateSwapchainKHR(device, &info, nullptr, &newSwapchain);
 
     destroySwapchain(true);
-    destroyDepthImage();
+    destroyAttachments();
     if (oldSwapchain != VK_NULL_HANDLE) {
         vkDestroySwapchainKHR(device, oldSwapchain, nullptr);
     }
@@ -820,8 +854,8 @@ bool Context::createSwapchain(uint32_t width, uint32_t height) {
     swapchain = newSwapchain;
     extent = newExtent;
 
-    if (!createDepthImage()) {
-        LOGE("Couldn't create the depth buffer.");
+    if (!createAttachments()) {
+        LOGE("Couldn't create the images frames are drawn to.");
         return false;
     }
 
@@ -843,10 +877,10 @@ bool Context::createSwapchain(uint32_t width, uint32_t height) {
         vkCreateImageView(device, &viewInfo, nullptr, &imageViews[i]);
 
         // Every render pass variant is compatible with this one.
-        VkImageView attachments[] = {imageViews[i], depthView};
+        VkImageView attachments[] = {isMultisampled() ? colorAttachment.view : imageViews[i], depthAttachment.view, imageViews[i]};
         VkFramebufferCreateInfo framebufferInfo{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
         framebufferInfo.renderPass = renderPasses[0][0];
-        framebufferInfo.attachmentCount = 2;
+        framebufferInfo.attachmentCount = isMultisampled() ? 3 : 2;
         framebufferInfo.pAttachments = attachments;
         framebufferInfo.width = extent.width;
         framebufferInfo.height = extent.height;
@@ -1019,13 +1053,13 @@ void Context::recordTextureOperations(VkCommandBuffer cmd) {
     textureOperations.clear();
 }
 
-void Context::beginRenderPass(VkCommandBuffer cmd, bool load, bool storeDepth) {
+void Context::beginRenderPass(VkCommandBuffer cmd, bool load, bool continues) {
     VkClearValue clears[2]{};
     clears[0].color = {{frameClearColor[0], frameClearColor[1], frameClearColor[2], frameClearColor[3]}};
     clears[1].depthStencil = {1.0f, 0};
 
     VkRenderPassBeginInfo passInfo{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
-    passInfo.renderPass = renderPasses[load ? 1 : 0][storeDepth ? 1 : 0];
+    passInfo.renderPass = renderPasses[load ? 1 : 0][continues ? 1 : 0];
     passInfo.framebuffer = framebuffers[imageIndex];
     passInfo.renderArea = {{0, 0}, extent};
     passInfo.clearValueCount = 2;
@@ -1111,7 +1145,7 @@ void Context::submit(const int32_t *commands, int32_t count) {
     // draw uploads its texture's pending sources when it binds it.
     recordTextureOperations(cmd);
 
-    // Whether a capture comes after each position decides if depth must be stored there, and the clear color
+    // Whether a capture comes after each position decides if depth and the samples must be stored there, and the clear color
     // is needed before the first render pass begins.
     int32_t lastCapture = -1;
     frameClearColor[0] = 0.0f;
@@ -1539,7 +1573,7 @@ VkPipeline Context::createPipeline(VkShaderModule vertex, VkShaderModule fragmen
     rasterization.lineWidth = 1.0f;
 
     VkPipelineMultisampleStateCreateInfo multisample{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
-    multisample.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+    multisample.rasterizationSamples = samples;
 
     VkPipelineDepthStencilStateCreateInfo depthStencil{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
     depthStencil.depthTestEnable = depth[0] != 0 ? VK_TRUE : VK_FALSE;
@@ -1993,7 +2027,7 @@ void Context::destroy() {
     if (device != VK_NULL_HANDLE) {
         vkDeviceWaitIdle(device);
         destroySwapchain(false);
-        destroyDepthImage();
+        destroyAttachments();
 
         if (whiteTexture != nullptr) {
             destroyTexture(whiteTexture);

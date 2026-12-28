@@ -32,7 +32,7 @@ T fromHandle(jlong value) {
     return (T) static_cast<uint64_t>(value);
 }
 
-// Creates and initializes a context, 0 on failure (see lastError).
-jlong createContext(bool enableValidation, const std::vector<const char *> &surfaceExtensions);
+// Creates and initializes a context drawing with samples per pixel (see Context::initialize), 0 on failure (see lastError).
+jlong createContext(bool enableValidation, uint32_t samples, const std::vector<const char *> &surfaceExtensions);
 
 } // namespace verktex::jni

@@ -4,7 +4,7 @@ precision highp float;
 // Shrinks a texture: four fetches at uOffset of each pixel's center, which linear filtering averages over a square,
 // so no texel is skipped.
 
-in vec2 vUV;
+centroid in vec2 vUV;
 in vec4 vColor;
 
 uniform sampler2D uTexture;

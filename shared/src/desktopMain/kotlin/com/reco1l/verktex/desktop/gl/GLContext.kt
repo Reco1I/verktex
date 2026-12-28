@@ -1,6 +1,8 @@
 package com.reco1l.verktex.desktop.gl
 
+import com.reco1l.verktex.Logger
 import com.reco1l.verktex.desktop.DesktopGPUContext
+import com.reco1l.verktex.graphics.AntiAliasing
 import com.reco1l.verktex.graphics.VSyncMode
 import com.reco1l.verktex.desktop.DesktopWindow
 import org.lwjgl.glfw.GLFW.*
@@ -41,6 +43,10 @@ class GLContext private constructor(override val window: DesktopWindow) : Deskto
     @Volatile
     override var vsyncMode = VSyncMode.On
 
+    @Volatile
+    override var sampleCount = 1
+        private set
+
     // The swap interval set on the context, -1 until it's current.
     private var swapInterval = -1
 
@@ -56,6 +62,8 @@ class GLContext private constructor(override val window: DesktopWindow) : Deskto
 
             val glVersion: String? = glGetString(GL_VERSION)
             version = if (glVersion != null) "OpenGL $glVersion" else "OpenGL"
+            sampleCount = glGetInteger(GL_SAMPLES).coerceAtLeast(1)
+            Logger.i("GLContext", "Samples per pixel: $sampleCount")
             findBufferAge()
             isCurrent = true
             onCurrent?.invoke()
@@ -86,7 +94,7 @@ class GLContext private constructor(override val window: DesktopWindow) : Deskto
 
     override val bufferAge: Int
         get() {
-            if (glxDisplay == 0L || glxWindow == 0L) return 0
+            if (glxDisplay == 0L || glxWindow == 0L || sampleCount > 1) return 0
             val age = IntArray(1)
             GLX13.glXQueryDrawable(glxDisplay, glxWindow, GLXEXTBufferAge.GLX_BACK_BUFFER_AGE_EXT, age)
             return age[0].coerceAtLeast(0)
@@ -103,7 +111,11 @@ class GLContext private constructor(override val window: DesktopWindow) : Deskto
 
         val pixels = ByteBuffer.allocateDirect(width * height * 4).order(ByteOrder.nativeOrder())
         glPixelStorei(GL_PACK_ALIGNMENT, 1)
-        glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels)
+        if (sampleCount > 1) {
+            readResolved(width, height, pixels)
+        } else {
+            glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels)
+        }
 
         // GL reads from the bottom row, images start at the top.
         val flipped = ByteBuffer.allocateDirect(pixels.capacity())
@@ -117,6 +129,29 @@ class GLContext private constructor(override val window: DesktopWindow) : Deskto
         return flipped
     }
 
+    // Reading a multisampled window should average its samples, but some drivers (Mesa's software one) give one of them:
+    // it's resolved to a buffer of its own first.
+    private fun readResolved(width: Int, height: Int, pixels: ByteBuffer) {
+        val framebuffer = glGenFramebuffers()
+        val renderbuffer = glGenRenderbuffers()
+
+        glBindRenderbuffer(GL_RENDERBUFFER, renderbuffer)
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, width, height)
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, framebuffer)
+        glFramebufferRenderbuffer(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, renderbuffer)
+
+        // The scissor applies to it. The executor sets its state again on the next frame.
+        glDisable(GL_SCISSOR_TEST)
+        glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST)
+
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer)
+        glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels)
+
+        glBindFramebuffer(GL_FRAMEBUFFER, 0)
+        glDeleteFramebuffers(framebuffer)
+        glDeleteRenderbuffers(renderbuffer)
+    }
+
     override fun destroy() {
         // Called once the draw worker stopped: the context is released and the window goes with it.
         // The GL objects die with the context.
@@ -128,8 +163,9 @@ class GLContext private constructor(override val window: DesktopWindow) : Deskto
 
         /**
          * Creates a window with an OpenGL 3.3 core context, on the main thread. GLFW must be initialised.
+         * It has the samples of [antiAliasing], or the closest the driver has.
          */
-        fun create(title: String, width: Int, height: Int): GLContext {
+        fun create(title: String, width: Int, height: Int, antiAliasing: AntiAliasing = AntiAliasing.Off): GLContext {
             glfwDefaultWindowHints()
             glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3)
             glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3)
@@ -138,6 +174,7 @@ class GLContext private constructor(override val window: DesktopWindow) : Deskto
             glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE)
             glfwWindowHint(GLFW_DEPTH_BITS, 16)
             glfwWindowHint(GLFW_STENCIL_BITS, 8)
+            glfwWindowHint(GLFW_SAMPLES, if (antiAliasing.samples > 1) antiAliasing.samples else 0)
             glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE)
             glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE)
             // Showing the window doesn't take the focus, the window manager decides.

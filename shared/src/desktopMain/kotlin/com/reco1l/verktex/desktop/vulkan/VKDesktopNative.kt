@@ -15,10 +15,10 @@ internal object VKDesktopNative {
     }
 
     /**
-     * Creates the instance (with [instanceExtensions]), device and per-frame resources, 0 on failure
-     * (see [VKNative.lastError]).
+     * Creates the instance (with [instanceExtensions]), device and per-frame resources, drawing with
+     * [samples] per pixel or the most below them it can. 0 on failure (see [VKNative.lastError]).
      */
-    @JvmStatic external fun createContext(enableValidation: Boolean, instanceExtensions: Array<String>): Long
+    @JvmStatic external fun createContext(enableValidation: Boolean, samples: Int, instanceExtensions: Array<String>): Long
 
     /**
      * The context's `VkInstance`, which surfaces are created from.

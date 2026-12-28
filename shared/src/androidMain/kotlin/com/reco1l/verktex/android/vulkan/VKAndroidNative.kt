@@ -15,9 +15,10 @@ internal object VKAndroidNative {
     }
 
     /**
-     * Creates the instance, device and per-frame resources, 0 on failure (see [VKNative.lastError]).
+     * Creates the instance, device and per-frame resources, drawing with [samples] per pixel or the most
+     * below them it can. 0 on failure (see [VKNative.lastError]).
      */
-    @JvmStatic external fun createContext(enableValidation: Boolean): Long
+    @JvmStatic external fun createContext(enableValidation: Boolean, samples: Int): Long
 
     /**
      * Replaces the window rendered to, null to release it. Returns 1 when the render pass was recreated

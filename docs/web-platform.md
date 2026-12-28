@@ -53,6 +53,9 @@ until then (`Texture.Source.isReady`). Fonts are `FontFace`s drawn on a 2D canva
 with the font's `hhea` metrics as on the other platforms; the host waits for the built-in ones before
 starting. A font loaded later draws its first glyphs with a fallback until the page loaded it.
 
+The canvas is multisampled where anti-aliasing is asked for, with as many samples as the browser chooses. The settings
+decide it, so the context is created once the platform is attached. See [anti-aliasing.md](anti-aliasing.md).
+
 ## Audio
 
 `WebAudioDriver`, over an `AudioContext`, which the browser only starts after the user interacts with

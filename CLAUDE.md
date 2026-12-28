@@ -17,7 +17,7 @@ applications include it (`includeBuild`) and depend on `com.reco1l.verktex:<modu
 cmake -S natives/audio -B build/audio -DVERKTEX_AUDIO_TESTS=ON && cmake --build build/audio && ctest --test-dir build/audio
 
 # The UI test browser on desktop; --test opens a test, --screenshot saves a frame and exits, --run runs its steps
-# and exits once they ran (--rate 4 plays them four times faster)
+# and exits once they ran (--rate 4 plays them four times faster), --anti-aliasing MSAA4x smooths edges
 ./gradlew :desktopApp:run --args="--test 'Verktex/Text' --screenshot build/text.png"
 
 # The UI test browser on the web (?test=Verktex/Text opens a test)
@@ -130,6 +130,11 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
 - Frames are paced by a `FrameSync` (`graphics/FrameSync.kt`, the `VerktexSettings.FrameSync` setting unless
   `VerktexOptions.frameSync` forces one): `Verktex.applyFrameSync` sets the workers' intervals
   (`LoopWorker.minimumInterval`) and the context's `GPUContext.vsyncMode`, see `docs/plans/frame-rate.md`.
+- Multisampling is an option, off by default: an `AntiAliasing` (`graphics/AntiAliasing.kt`), the `VerktexSettings.AntiAliasing`
+  setting unless `VerktexOptions.antiAliasing` forces one, read as the graphics context is created (`GPUContext.sampleCount` is
+  what the device gave). It smooths the edges of geometry (rotated sprites, 3D, paths); boxes, clips and text antialias
+  themselves in their shaders, always. A multisampled window has no `bufferAge`, so its frames are drawn whole. Varyings that
+  sample an atlas are `centroid`, or the pixels at a quad's edge would read other regions. See `docs/anti-aliasing.md`.
 - Values others follow are `Bindable`s (`bindables/`): `bindValueChanged`, `bindTo`
   and `getBoundCopy` to share a value, `BindableNumber`s (`BindableInt`, `BindableFloat`…) clamped to
   their range, and `BindableList`. Listeners run on the thread that sets the value. A component follows

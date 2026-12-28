@@ -3,7 +3,7 @@ precision highp float;
 
 // A texture cut by rounded corners, see texture.frag for those without.
 
-in vec2 vUV;
+centroid in vec2 vUV;
 in mediump vec4 vColor;
 
 uniform sampler2D uTexture;

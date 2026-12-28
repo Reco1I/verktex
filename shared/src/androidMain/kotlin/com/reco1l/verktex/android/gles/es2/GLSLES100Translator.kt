@@ -7,8 +7,8 @@ package com.reco1l.verktex.android.gles.es2
  * - `#version 300 es` becomes `#version 100`.
  * - Vertex inputs become `attribute`s. Their `layout(location = N)` is dropped and reported in
  *   [Result.attributeLocations], to be bound with `glBindAttribLocation` before linking.
- * - Vertex outputs and fragment inputs become `varying`s, and the `flat` and `smooth` qualifiers
- *   are dropped. A flat value is interpolated instead, which only gives the same result when it
+ * - Vertex outputs and fragment inputs become `varying`s, and the `flat`, `smooth` and `centroid`
+ *   qualifiers are dropped. A flat value is interpolated instead, which only gives the same result when it
  *   is equal on every vertex of the primitive.
  * - The fragment output is replaced by `gl_FragColor`.
  * - `texture()` becomes `texture2D()`, which also samples external textures.
@@ -36,8 +36,8 @@ object GLSLES100Translator {
     private val EXTENSION = Regex("""^\s*#extension\s+(\w+)\s*:\s*(\w+)\s*$""", RegexOption.MULTILINE)
 
     private val LOCATED_INPUT = Regex("""^(\s*)layout\s*\(\s*location\s*=\s*(\d+)\s*\)\s*in\s+(\w+)\s+(\w+)\s*;""", RegexOption.MULTILINE)
-    private val INPUT = Regex("""^(\s*)(?:(?:flat|smooth)\s+)?in\s+""", RegexOption.MULTILINE)
-    private val OUTPUT = Regex("""^(\s*)(?:(?:flat|smooth)\s+)?out\s+""", RegexOption.MULTILINE)
+    private val INPUT = Regex("""^(\s*)(?:(?:flat|smooth|centroid)\s+)?in\s+""", RegexOption.MULTILINE)
+    private val OUTPUT = Regex("""^(\s*)(?:(?:flat|smooth|centroid)\s+)?out\s+""", RegexOption.MULTILINE)
     private val FRAGMENT_OUTPUT = Regex("""^\s*(?:layout\s*\([^)]*\)\s*)?out\s+\w+\s+(\w+)\s*;[^\n]*\n?""", RegexOption.MULTILINE)
 
     private val TEXTURE_CALL = Regex("""\btexture\s*\(""")

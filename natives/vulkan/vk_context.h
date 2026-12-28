@@ -91,6 +91,12 @@ struct Buffer {
     VkDeviceSize size = 0;
 };
 
+struct Attachment {
+    VkImage image = VK_NULL_HANDLE;
+    VkDeviceMemory memory = VK_NULL_HANDLE;
+    VkImageView view = VK_NULL_HANDLE;
+};
+
 struct StagingChunk {
     Buffer buffer;
     VkDeviceSize used = 0;
@@ -133,14 +139,18 @@ struct Frame {
 class Context {
 public:
     // Creates the instance, device and per-frame resources, with the instance extensions the
-    // platform's surfaces need. On failure, error says why and the context must be destroyed.
-    bool initialize(bool enableValidation, const std::vector<const char *> &surfaceExtensions, std::string &error);
+    // platform's surfaces need. Frames are drawn with requestedSamples per pixel, or the most below them
+    // the device can, and resolved to the window's images. On failure, error says why and the context must be destroyed.
+    bool initialize(bool enableValidation, uint32_t requestedSamples, const std::vector<const char *> &surfaceExtensions, std::string &error);
     void destroy();
 
     // Replaces the surface rendered to, VK_NULL_HANDLE to release it. Takes ownership of the surface,
     // created from this context's instance. Returns 1 when the render passes were recreated (pipelines
     // must be recreated), 0 otherwise, or -1 on failure.
     int setSurface(VkSurfaceKHR surface, std::string &error);
+
+    // The samples per pixel frames are drawn with, 1 without multisampling.
+    uint32_t sampleCount() const { return static_cast<uint32_t>(samples); }
 
     VkInstance instanceHandle() const { return instance; }
 
@@ -220,14 +230,21 @@ public:
     const VkPhysicalDeviceProperties &properties() const { return physicalProperties; }
 
 private:
-    bool createDeviceObjects(std::string &error);
+    bool createDeviceObjects(uint32_t requestedSamples, std::string &error);
     bool createFrames(std::string &error);
     bool createRenderPasses();
     void destroyRenderPasses();
     bool createSwapchain(uint32_t width, uint32_t height);
     void destroySwapchain(bool keepHandle);
-    bool createDepthImage();
-    void destroyDepthImage();
+    bool isMultisampled() const { return samples != VK_SAMPLE_COUNT_1_BIT; }
+
+    // An image of the swapchain's size frames are drawn to, with the frame's samples.
+    bool createAttachment(VkFormat format, VkImageUsageFlags usage, VkImageAspectFlags aspect, Attachment &attachment);
+    void destroyAttachment(Attachment &attachment);
+
+    // The depth image, and the multisampled color one when there is.
+    bool createAttachments();
+    void destroyAttachments();
 
     bool createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, Buffer &buffer);
     void destroyBuffer(Buffer &buffer);
@@ -245,7 +262,7 @@ private:
     YcbcrSampler *ycbcrSamplerFor(const VkAndroidHardwareBufferFormatPropertiesANDROID &format);
 #endif
     void recordTextureOperations(VkCommandBuffer cmd);
-    void beginRenderPass(VkCommandBuffer cmd, bool load, bool storeDepth);
+    void beginRenderPass(VkCommandBuffer cmd, bool load, bool continues);
 
     // The viewport, with the depth range the fragments' depth is mapped to.
     void setViewport(VkCommandBuffer cmd, float minDepth, float maxDepth);
@@ -309,8 +326,10 @@ private:
     VkFormat depthFormat = VK_FORMAT_UNDEFINED;
     bool canCapture = false;
 
-    // [load][storeDepth]: the first pass of a frame clears, the ones after a capture load. Depth is
-    // only stored when a later pass of the frame loads it.
+    VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
+
+    // [load][continues]: the first pass of a frame clears, the ones after a capture load. Depth and the
+    // multisampled color are only stored when a later pass of the frame loads them.
     VkRenderPass renderPasses[2][2]{};
 
     VkSwapchainKHR swapchain = VK_NULL_HANDLE;
@@ -327,9 +346,10 @@ private:
     // the acquire of the same image guarantees.
     std::vector<VkSemaphore> renderFinished;
 
-    VkImage depthImage = VK_NULL_HANDLE;
-    VkDeviceMemory depthMemory = VK_NULL_HANDLE;
-    VkImageView depthView = VK_NULL_HANDLE;
+    Attachment depthAttachment;
+
+    // What a multisampled frame is drawn to, each pass resolves it to the swapchain's image.
+    Attachment colorAttachment;
 
     uint32_t imageIndex = 0;
     bool imageAcquired = false;

@@ -4,7 +4,7 @@ precision highp float;
 // Only the interpolated vertex color, for large plain areas (e.g. a fullscreen gradient) where
 // the per pixel cost of the UI shader adds up.
 
-in vec2 vUV;
+centroid in vec2 vUV;
 in mediump vec4 vColor;
 
 uniform mediump vec4 uColor;

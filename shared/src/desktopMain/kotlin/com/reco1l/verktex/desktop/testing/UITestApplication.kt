@@ -2,6 +2,7 @@ package com.reco1l.verktex.desktop.testing
 
 import com.reco1l.verktex.Verktex
 import com.reco1l.verktex.VerktexOptions
+import com.reco1l.verktex.graphics.AntiAliasing
 import com.reco1l.verktex.graphics.FrameSync
 import com.reco1l.verktex.desktop.DesktopGameHost
 import com.reco1l.verktex.graphics.GPUBackend
@@ -36,6 +37,7 @@ import java.util.prefs.Preferences
  * printed to the output. The window closes once they ran, saving the [screenshot] first if there's one: the
  * [screenshotDelay] is then the longest they're waited for.
  * @param rate The rate the test's stage plays at at first, steps included, e.g. 4 to run them four times faster.
+ * @param antiAliasing How edges are smoothed, the setting's otherwise.
  */
 abstract class UITestApplication(
     private val initialTest: String? = null,
@@ -46,10 +48,14 @@ abstract class UITestApplication(
     private val safeArea: SimulatedSafeArea? = null,
     private val runsSteps: Boolean = false,
     private val rate: Float = 1f,
+    private val antiAliasing: AntiAliasing? = null,
 ) : DesktopGameHost(title = "Verktex UI tests") {
 
     override val options: VerktexOptions
-        get() = VerktexOptions(frameSync = if (vsync) FrameSync.VSync else FrameSync.Unlimited)
+        get() = VerktexOptions(
+            frameSync = if (vsync) FrameSync.VSync else FrameSync.Unlimited,
+            antiAliasing = antiAliasing,
+        )
 
     private val preferences = Preferences.userRoot().node("com/reco1l/verktex/uitests")
 
@@ -124,6 +130,16 @@ abstract class UITestApplication(
         fun parseRate(value: String?): Float {
             return value?.toFloatOrNull()?.takeIf { it > 0f } ?: run {
                 System.err.println("Invalid rate: $value. A positive number, e.g. 4.")
+                kotlin.system.exitProcess(2)
+            }
+        }
+
+        /**
+         * Reads the value of `--anti-aliasing`, an [AntiAliasing]'s name, exiting with the ones there are otherwise.
+         */
+        fun parseAntiAliasing(value: String?): AntiAliasing {
+            return AntiAliasing.entries.firstOrNull { it.name == value } ?: run {
+                System.err.println("Unknown anti-aliasing: $value. One of: ${AntiAliasing.entries.joinToString { it.name }}")
                 kotlin.system.exitProcess(2)
             }
         }

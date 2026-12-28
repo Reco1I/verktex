@@ -2,6 +2,7 @@ package com.reco1l.verktex
 
 import com.reco1l.verktex.data.Dimension
 import com.reco1l.verktex.data.dip
+import com.reco1l.verktex.graphics.AntiAliasing
 import com.reco1l.verktex.graphics.FrameSync
 
 /**
@@ -29,6 +30,12 @@ data class VerktexOptions(
      * as the engine allows in the UI test browsers. Null follows the setting.
      */
     val frameSync: FrameSync? = null,
+
+    /**
+     * How the edges of what's drawn are smoothed, whatever [com.reco1l.verktex.settings.VerktexSettings.AntiAliasing]
+     * says. Null follows the setting, which is off by default. Read as the graphics context is created.
+     */
+    val antiAliasing: AntiAliasing? = null,
 
     /**
      * Whether the debug tools can be opened over the application ([com.reco1l.verktex.ui.debug.DebugTools]): F12
