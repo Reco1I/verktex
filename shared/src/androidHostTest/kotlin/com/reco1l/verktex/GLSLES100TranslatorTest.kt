@@ -58,13 +58,24 @@ class GLSLES100TranslatorTest {
         assertEquals(mapOf("aPosition" to 0, "aUV" to 1, "aColor" to 2), translate("main.vert").attributeLocations)
 
         val particle = translate("particle.vert").attributeLocations
-        assertEquals(9, particle.size)
+        assertEquals(6, particle.size)
         assertEquals(0, particle["aCorner"])
-        assertEquals(8, particle["aColor"])
+        assertEquals(5, particle["aColor"])
 
         val ui = translate("ui.vert").attributeLocations
         assertEquals(7, ui.size)
         assertEquals(6, ui["aBorder1"])
+    }
+
+    @Test
+    fun attributesFitInTheEightGuaranteed() {
+        val shaders = shaderDirectory.listFiles { file -> file.extension == "vert" }!!
+        assertTrue("No shaders found in ${shaderDirectory.absolutePath}", shaders.isNotEmpty())
+
+        for (file in shaders) {
+            val locations = translate(file.name).attributeLocations
+            assertTrue("${file.name}: $locations", locations.values.all { it < 8 })
+        }
     }
 
     @Test

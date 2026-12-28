@@ -236,15 +236,13 @@ open class ParticleSystem(val maxParticles: Int = 256) : Canvas() {
 
         val QUAD_LAYOUT = VertexLayout(listOf(Attribute(0, 2)))
 
+        // See particle.vert.
         val PARTICLE_LAYOUT = VertexLayout(listOf(
-            Attribute(1, 2, isPerInstance = true),
-            Attribute(2, 2, isPerInstance = true),
-            Attribute(3, 2, isPerInstance = true),
+            Attribute(1, 4, isPerInstance = true),
+            Attribute(2, 4, isPerInstance = true),
+            Attribute(3, 4, isPerInstance = true),
             Attribute(4, 2, isPerInstance = true),
-            Attribute(5, 2, isPerInstance = true),
-            Attribute(6, 2, isPerInstance = true),
-            Attribute(7, 2, isPerInstance = true),
-            Attribute(8, 4, VertexLayout.Type.NormalizedByte, isPerInstance = true)
+            Attribute(5, 4, VertexLayout.Type.NormalizedByte, isPerInstance = true)
         ))
 
         private var quad: Buffer? = null

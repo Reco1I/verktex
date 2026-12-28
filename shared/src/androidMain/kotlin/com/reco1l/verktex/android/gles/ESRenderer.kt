@@ -54,7 +54,6 @@ abstract class ESRenderer(
         if (!capabilitiesRefreshed) {
             capabilitiesRefreshed = true
             device.refreshCapabilities()
-            onContextReady()
         }
         return true
     }
@@ -106,11 +105,6 @@ abstract class ESRenderer(
         executor.execute(command, window.windowWidth, window.windowHeight)
     }
 
-
-    /**
-     * Called on the draw thread the first time the context is current.
-     */
-    protected open fun onContextReady() = Unit
 
     /**
      * Called before a frame's commands are executed and the window is cleared, not for skipped ones.
