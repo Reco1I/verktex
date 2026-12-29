@@ -187,18 +187,18 @@ androidComponents {
 }
 
 // FFmpeg for videos, see docs/desktop-platform.md: LGPL shared builds of BtbN/FFmpeg-Builds, pinned
-// with their checksums. The dated autobuilds are pruned after a while; when the download fails,
-// pick a newer one of the same major versions (avformat 62, avcodec 62, avutil 60, swscale 9) and
-// update the release, the assets and the checksums. FFmpegVideoDecoder reads structs at the offsets
+// with their checksums. The daily autobuilds are pruned after two weeks but the last one of each month
+// is kept for years: pin only those. To change it, pick one of the same major versions (avformat 62,
+// avcodec 62, avutil 60, swscale 9) and update the release, the assets and the checksums. FFmpegVideoDecoder reads structs at the offsets
 // of these versions and refuses others.
-val ffmpegRelease = "autobuild-2026-12-11-12-45"
+val ffmpegRelease = "autobuild-2026-11-30-12-45"
 val ffmpegBuilds = mapOf(
-    "win32-x86-64" to ("ffmpeg-n8.1.4-18-g22b33bc196-win64-lgpl-shared-8.1.zip" to
-        "b1f3e1db6c559c6af2848ff727dbb719cf0a5b91a8b0c62e307ddf89851ef7c5"),
-    "linux-x86-64" to ("ffmpeg-n8.1.4-18-g22b33bc196-linux64-lgpl-shared-8.1.tar.xz" to
-        "4a262c0cf09b065380b4fe8a4e5f33faf67a5f4b0f1d073245ebadca87454316"),
-    "linux-aarch64" to ("ffmpeg-n8.1.4-18-g22b33bc196-linuxarm64-lgpl-shared-8.1.tar.xz" to
-        "7460ff4368074c345f6edf48610e88542abbd738fd6d55225d868a8c4886041f"),
+    "win32-x86-64" to ("ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-shared-8.1.zip" to
+        "ee25bbe9f737686b2184ff119cada3f3db3371e73d9a5839c63feaee84537d4e"),
+    "linux-x86-64" to ("ffmpeg-n8.1.3-1018-g945159fc5b-linux64-lgpl-shared-8.1.tar.xz" to
+        "179ac9ed630bb93420b17fd21a4c790cf32e10e6a171ea40decff096d103f727"),
+    "linux-aarch64" to ("ffmpeg-n8.1.3-1018-g945159fc5b-linuxarm64-lgpl-shared-8.1.tar.xz" to
+        "beee96a1bfa055d68367d582e1d260b81c74ae3b9cdc2685d97f47df89e50cc9"),
 )
 
 // JNA's name for the platform, which FFmpegVideoDecoder looks the libraries up under.
