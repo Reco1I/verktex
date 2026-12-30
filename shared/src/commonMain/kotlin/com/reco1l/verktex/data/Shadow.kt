@@ -1,5 +1,6 @@
 package com.reco1l.verktex.data
 
+import com.reco1l.verktex.graphics.BlendMode
 import com.reco1l.verktex.ui.Theme
 import com.reco1l.verktex.ui.ThemeDependent
 
@@ -29,6 +30,11 @@ data class Shadow(
      * translucent background. The cut follows the shadow, so it is meant for one without offset.
      */
     val cutout: Boolean = false,
+
+    /**
+     * How the shadow is blended with what's behind, e.g. [BlendMode.Additive] for a glow adding light.
+     */
+    val blendMode: BlendMode = BlendMode.Alpha,
 ) : ThemeDependent<Shadow> {
 
     override val isThemed: Boolean

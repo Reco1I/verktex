@@ -114,8 +114,8 @@ fun themed(block: Theme.() -> Background): Background = Background.Themed(block)
 fun themed(block: Theme.() -> CornerRadius): CornerRadius = CornerRadius.Themed(block)
 
 /**
- * A shadow taken from the theme, made of [themed] dimensions and colors. Whether it's a cutout is
- * taken from [Verktex.theme] when created.
+ * A shadow taken from the theme, made of [themed] dimensions and colors. Whether it's a cutout and its
+ * blend mode are taken from [Verktex.theme] when created.
  */
 @OverloadResolutionByLambdaReturnType
 fun themed(block: Theme.() -> Shadow): Shadow = Shadow(
@@ -123,6 +123,7 @@ fun themed(block: Theme.() -> Shadow): Shadow = Shadow(
     offsetY = themed { block().offsetY },
     blur = themed { block().blur },
     cutout = Verktex.theme.block().cutout,
+    blendMode = Verktex.theme.block().blendMode,
 )
 
 

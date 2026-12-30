@@ -1,6 +1,7 @@
 package com.reco1l.verktex.data
 
 import com.reco1l.verktex.Verktex
+import com.reco1l.verktex.graphics.BlendMode
 import com.reco1l.verktex.ui.Theme
 import com.reco1l.verktex.ui.ThemeDependent
 import com.reco1l.verktex.ui.isThemed
@@ -54,17 +55,23 @@ open class Border(
      */
     open val left: Color4? = Color4.Transparent,
 
+    /**
+     * How the border is blended with what's behind, the component's background included, e.g.
+     * [BlendMode.Additive] for one adding light.
+     */
+    open val blendMode: BlendMode = BlendMode.Alpha,
+
 ) : ThemeDependent<Border> {
 
     /**
      * An opaque border of [color] on every side, which stays [themed] if it is.
      */
-    constructor(width: Dimension.Fixed, color: Color3) : this(width, color.alpha(1f))
+    constructor(width: Dimension.Fixed, color: Color3, blendMode: BlendMode = BlendMode.Alpha) : this(width, color.alpha(1f), blendMode)
 
     /**
      * A border of [color] on every side.
      */
-    constructor(width: Dimension.Fixed, color: Color4) : this(width, color, color, color, color)
+    constructor(width: Dimension.Fixed, color: Color4, blendMode: BlendMode = BlendMode.Alpha) : this(width, color, color, color, color, blendMode)
 
 
     /**
@@ -86,12 +93,12 @@ open class Border(
     /**
      * This border with every side of the given [color].
      */
-    open fun withColor(color: Color4): Border = Border(width, color)
+    open fun withColor(color: Color4): Border = Border(width, color, blendMode)
 
     /**
      * This border with the given [width].
      */
-    open fun withWidth(width: Dimension.Fixed): Border = Border(width, top = top, right = right, bottom = bottom, left = left)
+    open fun withWidth(width: Dimension.Fixed): Border = Border(width, top, right, bottom, left, blendMode)
 
 
     override val isThemed: Boolean
@@ -105,6 +112,7 @@ open class Border(
             right = right?.resolve(theme),
             bottom = bottom?.resolve(theme),
             left = left?.resolve(theme),
+            blendMode = blendMode,
         )
     }
 
@@ -117,6 +125,7 @@ open class Border(
             && right == other.right
             && bottom == other.bottom
             && left == other.left
+            && blendMode == other.blendMode
     }
 
     override fun hashCode(): Int {
@@ -125,6 +134,7 @@ open class Border(
         result = 31 * result + right.hashCode()
         result = 31 * result + bottom.hashCode()
         result = 31 * result + left.hashCode()
+        result = 31 * result + blendMode.hashCode()
         return result
     }
 
@@ -142,6 +152,7 @@ open class Border(
         override val right get() = Verktex.theme.block().right
         override val bottom get() = Verktex.theme.block().bottom
         override val left get() = Verktex.theme.block().left
+        override val blendMode get() = Verktex.theme.block().blendMode
 
         override val isThemed get() = true
 

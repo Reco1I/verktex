@@ -300,19 +300,34 @@ open class Container : Component(), MutableIterable<Component> {
      */
     protected open fun firstDrawnChildIndex() = 0
 
+    /**
+     * A child drawn over the other ones, whatever its place among them, e.g. the selected item of a list whose
+     * glow covers its neighbors. Input still reaches the children in their order.
+     */
+    var frontChild: Component? = null
+
     override fun onDraw(renderer: Renderer) {
         val clip = renderer.clipBounds
+        val front = frontChild?.takeIf { it.parent === this }
 
         renderer.pushTint(color)
 
         for (index in firstDrawnChildIndex() until children.size) {
             val child = children[index]
 
+            if (child === front) {
+                continue
+            }
+
             // Children fully outside the visible area cannot be seen, so they are not drawn.
             if (!child.intersectsSceneRect(clip.x, clip.y, clip.z, clip.w)) {
                 continue
             }
             onDrawChild(renderer, child)
+        }
+
+        if (front != null && front.intersectsSceneRect(clip.x, clip.y, clip.z, clip.w)) {
+            onDrawChild(renderer, front)
         }
 
         renderer.popTint()

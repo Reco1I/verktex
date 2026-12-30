@@ -3,6 +3,7 @@ package com.reco1l.verktex.ui
 import com.reco1l.verktex.data.wrap
 import com.reco1l.verktex.bindables.ComponentBindings
 import com.reco1l.verktex.PerformanceStats
+import com.reco1l.verktex.graphics.BlendMode
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.graphics.Texture
 import com.reco1l.verktex.ui.debug.DebugProperties
@@ -1070,6 +1071,8 @@ abstract class Component {
         if (shadow.isVisible && shadow.color.alpha > 0f) {
             val blur = shadow.blur.toPixels()
 
+            renderer.pushBlendMode(shadow.blendMode)
+
             // Grown by the blur, so the soft edge fits around the component's shape.
             renderer.drawRect(
                 x = -blur,
@@ -1086,6 +1089,7 @@ abstract class Component {
                 radiusBottomRight = radius.bottomRight.toPixels(),
                 radiusBottomLeft = radius.bottomLeft.toPixels()
             )
+            renderer.popBlendMode()
         }
 
         // The background is drawn before clipping, padding clipping must only affect the content.
@@ -1096,23 +1100,16 @@ abstract class Component {
         val fill = background.fill
         background.draw(renderer, this, radius)
 
-        if (fill.alpha > 0f || border.isVisible) {
-            renderer.drawRect(
-                x = 0f,
-                y = 0f,
-                width = bounds.width,
-                height = bounds.height,
-                color = fill,
-                borderWidth = border.width.toPixels(),
-                radiusTopLeft = radius.topLeft.toPixels(),
-                radiusTopRight = radius.topRight.toPixels(),
-                radiusBottomRight = radius.bottomRight.toPixels(),
-                radiusBottomLeft = radius.bottomLeft.toPixels(),
-                borderTop = border.top,
-                borderRight = border.right,
-                borderBottom = border.bottom,
-                borderLeft = border.left
-            )
+        if (border.isVisible && border.blendMode != BlendMode.Alpha) {
+            // The border is blended with the background, so it's drawn over it.
+            if (fill.alpha > 0f) {
+                drawBox(renderer, fill, Border.None, radius)
+            }
+            renderer.pushBlendMode(border.blendMode)
+            drawBox(renderer, Color4.Transparent, border, radius)
+            renderer.popBlendMode()
+        } else if (fill.alpha > 0f || border.isVisible) {
+            drawBox(renderer, fill, border, radius)
         }
 
         drawOverBackground(renderer)
@@ -1157,6 +1154,25 @@ abstract class Component {
 
         renderer.popAlpha()
         renderer.popMatrix()
+    }
+
+    private fun drawBox(renderer: Renderer, fill: Color4, border: Border, radius: CornerRadius) {
+        renderer.drawRect(
+            x = 0f,
+            y = 0f,
+            width = bounds.width,
+            height = bounds.height,
+            color = fill,
+            borderWidth = border.width.toPixels(),
+            radiusTopLeft = radius.topLeft.toPixels(),
+            radiusTopRight = radius.topRight.toPixels(),
+            radiusBottomRight = radius.bottomRight.toPixels(),
+            radiusBottomLeft = radius.bottomLeft.toPixels(),
+            borderTop = border.top,
+            borderRight = border.right,
+            borderBottom = border.bottom,
+            borderLeft = border.left
+        )
     }
 
     /**
