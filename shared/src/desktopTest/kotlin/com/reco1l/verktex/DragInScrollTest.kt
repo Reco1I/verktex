@@ -163,15 +163,19 @@ class DragInScrollTest {
         assertTrue(list.isUserScrolling)
     }
 
-    @Test
-    fun aPressCatchingAMovingListIsNotAClick() {
-        // A fling, its samples 10 ms apart.
+    // A fling, its samples 10 ms apart.
+    private fun fling() {
         pointer(Action.Down, 100f, 95f, time = 1)
         pointer(Action.Move, 100f, 70f, time = 11)
         pointer(Action.Move, 100f, 60f, time = 21)
         pointer(Action.Up, 100f, 60f, time = 21)
         frames(1)
         assertTrue(list.velocityY < 0f)
+    }
+
+    @Test
+    fun aPressOnAFastListOnlyStopsIt() {
+        fling()
 
         val y = 80f - list.scrollY
         pointer(Action.Down, 100f, y, time = 100)
@@ -182,6 +186,23 @@ class DragInScrollTest {
         // Still now, it clicks.
         pointer(Action.Down, 100f, y, time = 200)
         pointer(Action.Up, 100f, y, time = 250)
+        assertEquals(listOf("click"), calls)
+    }
+
+    @Test
+    fun aPressOnASlowListGoesToWhatIsUnderIt() {
+        // Long enough for the fling to slow down, with the button under the finger again.
+        fling()
+        while (list.velocityY < -350f) frames(1)
+        assertTrue(list.velocityY < 0f)
+        button.y = (list.scrollY + 30f).px
+        root.measure(LayoutConstraints(0f, 800f, 0f, 600f))
+        root.layout(Vec4(0f, 0f, 800f, 600f))
+
+        val y = 50f
+        pointer(Action.Down, 100f, y, time = 100)
+        assertEquals(0f, list.velocityY, 0f)
+        pointer(Action.Up, 100f, y, time = 150)
         assertEquals(listOf("click"), calls)
     }
 }

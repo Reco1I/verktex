@@ -603,7 +603,7 @@ open class ScrollableContainer : Container() {
                     dragX = 0f
                     dragY = 0f
 
-                    // A press on moving content catches it, it isn't meant for what happens to be under the finger.
+                    // A press on content moving fast catches it, it isn't meant for what happens to be under the finger.
                     val isCatching = (velocityX != 0f || velocityY != 0f)
                         && hypot(velocityX, velocityY) > MINIMUM_CATCH_VELOCITY.toPixels()
                     stopScroll()
@@ -732,8 +732,8 @@ open class ScrollableContainer : Container() {
         private val INDICATOR_THICKNESS = 3f.dip
         private val MINIMUM_FLING_VELOCITY = 10f.dip
 
-        // Slower content, about to stop, doesn't take the presses on it.
-        private val MINIMUM_CATCH_VELOCITY = 50f.dip
+        // Content slower than this can be aimed at: a press stops it and goes to what's under the finger.
+        private val MINIMUM_CATCH_VELOCITY = 400f.dip
 
     }
 
