@@ -1,6 +1,7 @@
 package com.reco1l.verktex.ui.control
 
 import com.reco1l.verktex.data.Anchor
+import com.reco1l.verktex.data.Axis
 import com.reco1l.verktex.data.Border
 import com.reco1l.verktex.data.ClipMode
 import com.reco1l.verktex.data.Background
@@ -20,11 +21,11 @@ import com.reco1l.verktex.math.Easing
 import com.reco1l.verktex.time.FrameClock
 import com.reco1l.verktex.ui.Canvas
 import com.reco1l.verktex.ui.Component
+import com.reco1l.verktex.ui.DragGesture
 import com.reco1l.verktex.ui.GradientBox
 import com.reco1l.verktex.ui.container.Container
 import com.reco1l.verktex.ui.container.LinearContainer
 import com.reco1l.verktex.ui.container.LinearContainer.Orientation
-import com.reco1l.verktex.ui.container.setHierarchyScrollPrevention
 import com.reco1l.verktex.ui.scaleTo
 import com.reco1l.verktex.ui.text.Text
 import com.reco1l.verktex.ui.themed
@@ -83,7 +84,7 @@ open class ColorPicker(initialValue: Color4 = Color4.White) : Control<Color4>(in
     private var lastHexLength = 0
 
 
-    internal val saturationValueArea = DragArea({ x, y -> setHsv(hue, x, 1f - y) }) {
+    internal val saturationValueArea = DragArea({ x, y -> setHsv(hue, x, 1f - y) }, Axis.Both) {
         object : Canvas() {
             override fun onDraw(renderer: Renderer) {
                 val width = bounds.width
@@ -392,10 +393,11 @@ open class ColorPicker(initialValue: Color4 = Color4.White) : Control<Color4>(in
 
     /**
      * An area dragged in to pick one or two of the color's components, from 0 to 1 across it: its [track],
-     * and a [thumb] where the value is.
+     * and a [thumb] where the value is. It's dragged along the axes it picks along.
      */
     internal inner class DragArea(
         private val onDrag: (x: Float, y: Float) -> Unit,
+        dragAxes: Axis = Axis.X,
         createTrack: () -> Component,
     ) : Container() {
 
@@ -415,11 +417,19 @@ open class ColorPicker(initialValue: Color4 = Color4.White) : Control<Color4>(in
 
         private val thumbScale = thumb.transitionSlot()
 
-        // The finger dragging in the area, others are ignored.
-        private var pressPointerId = -1
-
-        private val isPressed
-            get() = pressPointerId != -1
+        private val drag = DragGesture(
+            owner = this,
+            axes = dragAxes,
+            onStart = {
+                onStartDragging()
+                thumbScale.run { scaleTo(1.25f, 0.1f, Easing.OutQuint) }
+            },
+            onDrag = ::pick,
+            onEnd = {
+                onStopDragging()
+                thumbScale.run { scaleTo(1f, 0.3f, Easing.OutBounce) }
+            }
+        )
 
 
         init {
@@ -432,6 +442,7 @@ open class ColorPicker(initialValue: Color4 = Color4.White) : Control<Color4>(in
 
 
         override fun onUpdate(clock: FrameClock) {
+            drag.onUpdate(clock)
             thumb.x = (thumbX * bounds.width).px
             thumb.y = (thumbY * bounds.height).px
             super.onUpdate(clock)
@@ -442,33 +453,7 @@ open class ColorPicker(initialValue: Color4 = Color4.White) : Control<Color4>(in
                 return super.onInputEvent(event)
             }
 
-            if (event.action != PointerEvent.Action.Down && (!isPressed || event.pointerId != pressPointerId)) {
-                return false
-            }
-
-            when (event.action) {
-                PointerEvent.Action.Down -> {
-                    if (isPressed) return true
-
-                    pressPointerId = event.pointerId
-                    // Dragging in the area must not scroll its parents (e.g. the dropdown it's in).
-                    setHierarchyScrollPrevention(true)
-                    onStartDragging()
-                    thumbScale.run { scaleTo(1.25f, 0.1f, Easing.OutQuint) }
-                    pick(event.x, event.y)
-                }
-
-                PointerEvent.Action.Move -> pick(event.x, event.y)
-
-                PointerEvent.Action.Up, PointerEvent.Action.Unknown, PointerEvent.Action.Cancel -> {
-                    pressPointerId = -1
-                    setHierarchyScrollPrevention(false)
-                    onStopDragging()
-                    thumbScale.run { scaleTo(1f, 0.3f, Easing.OutBounce) }
-                    return event.action == PointerEvent.Action.Up
-                }
-            }
-            return true
+            return drag.onPointerEvent(event)
         }
 
         private fun pick(sceneX: Float, sceneY: Float) {

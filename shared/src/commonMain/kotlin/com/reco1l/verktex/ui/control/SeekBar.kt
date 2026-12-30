@@ -3,6 +3,7 @@ package com.reco1l.verktex.ui.control
 import com.reco1l.verktex.ui.StateHighlight
 import com.reco1l.verktex.graphics.Renderer
 import com.reco1l.verktex.data.Anchor
+import com.reco1l.verktex.data.Axis
 import com.reco1l.verktex.data.Background
 import com.reco1l.verktex.data.Color3
 import com.reco1l.verktex.data.CornerRadius
@@ -10,6 +11,7 @@ import com.reco1l.verktex.data.dip
 import com.reco1l.verktex.data.fill
 import com.reco1l.verktex.data.px
 import com.reco1l.verktex.input.InputEvent
+import com.reco1l.verktex.ui.DragGesture
 import com.reco1l.verktex.ui.InteractionState
 import com.reco1l.verktex.input.PointerEvent
 import com.reco1l.verktex.math.Easing
@@ -20,7 +22,6 @@ import com.reco1l.verktex.ui.transitionSlot
 import com.reco1l.verktex.math.interpolateFloat
 import com.reco1l.verktex.time.FrameClock
 import com.reco1l.verktex.ui.container.Container
-import com.reco1l.verktex.ui.container.setHierarchyScrollPrevention
 import com.reco1l.verktex.ui.shape.Box
 import kotlin.math.abs
 import kotlin.math.pow
@@ -48,6 +49,8 @@ data class SeekBarMark(
 
 /**
  * A horizontal slider to pick a value between [min] and [max] by dragging its thumb.
+ *
+ * In something that scrolls it's left alone by a finger scrolling it, see [DragGesture].
  *
  * Behind the progress it can show a [secondaryValue], as a video player shows what's buffered or where a seek is
  * going, and [marks] on the track, points or ranges, as a player marks the chapters.
@@ -163,14 +166,24 @@ open class SeekBar(initialValue: Float = 0f) : Control<Float>(initialValue) {
 
     private val stretchTransition = transitionSlot()
 
-    // The finger dragging the slider, others are ignored.
-    private var pressPointerId = -1
-
-    private val isPressed
-        get() = pressPointerId != -1
+    private val drag = DragGesture(
+        owner = this,
+        axes = Axis.X,
+        onStart = {
+            onStartDragging()
+            thumbScale.run { scaleTo(1.25f, 0.1f, Easing.InExpo) }
+        },
+        onDrag = ::updateValueFromPointer,
+        onEnd = {
+            onStopDragging()
+            thumbScale.run { scaleTo(1f, 0.3f, Easing.OutBounce) }
+            // Springs back from the stretch.
+            stretchTransition.run { animate(stretchProperty, 0f, 0.4f, Easing.OutElastic) }
+        }
+    )
 
     override val interactionState
-        get() = if (isPressed) InteractionState.Pressed else super.interactionState
+        get() = if (drag.isDragging) InteractionState.Pressed else super.interactionState
 
     /**
      * The layer highlighting the track while hovered or dragged.
@@ -235,6 +248,8 @@ open class SeekBar(initialValue: Float = 0f) : Control<Float>(initialValue) {
     //region Update
 
     override fun onUpdate(clock: FrameClock) {
+        drag.onUpdate(clock)
+
         val width = bounds.width
         val thumbWidth = thumb.bounds.width
         val progress = if (max > min) (value - min) / (max - min) else 0f
@@ -312,35 +327,7 @@ open class SeekBar(initialValue: Float = 0f) : Control<Float>(initialValue) {
             return super.onInputEvent(event)
         }
 
-        if (event.action != PointerEvent.Action.Down && (!isPressed || event.pointerId != pressPointerId)) {
-            return false
-        }
-
-        when (event.action) {
-            PointerEvent.Action.Down -> {
-                if (isPressed) return true
-
-                pressPointerId = event.pointerId
-                // Dragging the slider must not scroll its parents.
-                setHierarchyScrollPrevention(true)
-                onStartDragging()
-                thumbScale.run { scaleTo(1.25f, 0.1f, Easing.InExpo) }
-                updateValueFromPointer(event.x, event.y)
-            }
-
-            PointerEvent.Action.Move -> updateValueFromPointer(event.x, event.y)
-
-            PointerEvent.Action.Up, PointerEvent.Action.Unknown, PointerEvent.Action.Cancel -> {
-                pressPointerId = -1
-                setHierarchyScrollPrevention(false)
-                onStopDragging()
-                thumbScale.run { scaleTo(1f, 0.3f, Easing.OutBounce) }
-                // Springs back from the stretch.
-                stretchTransition.run { animate(stretchProperty, 0f, 0.4f, Easing.OutElastic) }
-                return event.action == PointerEvent.Action.Up
-            }
-        }
-        return true
+        return drag.onPointerEvent(event)
     }
 
     private fun updateValueFromPointer(sceneX: Float, sceneY: Float) {

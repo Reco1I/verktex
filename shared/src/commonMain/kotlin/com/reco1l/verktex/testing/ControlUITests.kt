@@ -3,6 +3,7 @@ package com.reco1l.verktex.testing
 import com.reco1l.verktex.ui.themed
 import com.reco1l.verktex.Verktex
 import com.reco1l.verktex.data.Anchor
+import com.reco1l.verktex.data.Axis
 import com.reco1l.verktex.data.Background
 import com.reco1l.verktex.data.Color4
 import com.reco1l.verktex.data.CornerRadius
@@ -10,6 +11,9 @@ import com.reco1l.verktex.data.Padding
 import com.reco1l.verktex.data.dip
 import com.reco1l.verktex.data.Vec2
 import com.reco1l.verktex.data.toHexString
+import com.reco1l.verktex.ui.container.scrollableContainer
+import com.reco1l.verktex.ui.container.linearContainer
+import com.reco1l.verktex.data.fill
 import com.reco1l.verktex.ui.Button
 import com.reco1l.verktex.ui.TextButton
 import com.reco1l.verktex.ui.textButton
@@ -56,6 +60,7 @@ internal fun UITestSuite.addControlTests() {
     test("Controls") {
         subsection("Checkbox") { checkboxes() }
         subsection("Slider") { sliders() }
+        subsection("Sliders in a list") { slidersInList() }
         subsection("Text input") { textInputs() }
         subsection("Select") { selects() }
         subsection("Color picker") { colorPickers() }
@@ -145,6 +150,51 @@ private fun UITestStage.sliders() {
         free.width = it.dip
         stepped.width = it.dip
     }
+}
+
+private fun UITestStage.slidersInList() {
+    val sliders = mutableListOf<SeekBar>()
+
+    val list = scrollableContainer {
+        scrollAxes = Axis.Y
+        width = 320f.dip
+        height = fill()
+
+        linearContainer {
+            orientation = Orientation.Vertical
+            width = fill()
+            padding = Padding(8f.dip)
+            spacing = 24f.dip
+
+            repeat(30) { index ->
+                sliders += seekBar {
+                    value = 0.5f
+                    onValueChange = { log("Slider ${index + 1}: $it") }
+                }
+            }
+        }
+    }
+
+    fun check(what: String, isRight: Boolean) = log(if (isRight) "OK: $what" else "Input failed: not $what")
+
+    // Seconds between the 12 moves short enough not to hold the slider.
+    step("Scroll from a slider") { input.drag(sliders[4], Vec2(0.2f, 0.5f), Vec2(0.25f, -4f), seconds = 0.4f) }
+    step("Check it only scrolled") { check("scrolled, the sliders untouched", list.scrollY > 0f && sliders.all { it.value == 0.5f }) }
+    waitStep("Wait for the list to stop", 3f)
+
+    var scroll = 0f
+    step("Drag a slider") {
+        scroll = list.scrollY
+        input.drag(sliders[7], Anchor.Center, Vec2(0.8f, 0.5f))
+    }
+    step("Check it was dragged") { check("dragged, the list still", list.scrollY == scroll && sliders[7].value > 0.75f) }
+
+    step("Tap a slider") { input.click(sliders[8], Vec2(0.25f, 0.5f)) }
+    step("Check it was set") { check("set by a tap", list.scrollY == scroll && sliders[8].value in 0.2f..0.3f) }
+
+    // The first of its moves comes after a third of a second.
+    step("Hold a slider, then move down") { input.drag(sliders[7], Vec2(0.4f, 0.5f), Vec2(0.3f, 4f), seconds = 4f) }
+    step("Check it was held") { check("held, the list still", list.scrollY == scroll && sliders[7].value in 0.25f..0.35f) }
 }
 
 private fun UITestStage.textInputs() {

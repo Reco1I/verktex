@@ -73,6 +73,9 @@ open class ScrollableContainer : Container() {
                 if (value) {
                     velocityX = 0f
                     velocityY = 0f
+                    // What prevents it has the finger from now on, its release isn't followed here.
+                    isUserScrolling = false
+                    dragPointerId = -1
                 }
             }
         }
@@ -319,7 +322,6 @@ open class ScrollableContainer : Container() {
 
     private var lastPointerX = 0f
     private var lastPointerY = 0f
-    private var pointerTravel = 0f
     private var dragX = 0f
     private var dragY = 0f
 
@@ -598,10 +600,14 @@ open class ScrollableContainer : Container() {
                     velocityTracker.addSample(event.timeMillis(), event.x, event.y)
                     lastPointerX = event.x
                     lastPointerY = event.y
-                    pointerTravel = 0f
                     dragX = 0f
                     dragY = 0f
+
+                    // A press on moving content catches it, it isn't meant for what happens to be under the finger.
+                    val isCatching = (velocityX != 0f || velocityY != 0f)
+                        && hypot(velocityX, velocityY) > MINIMUM_CATCH_VELOCITY.toPixels()
                     stopScroll()
+                    isUserScrolling = isCatching
                 }
 
                 PointerEvent.Action.Move -> {
@@ -609,7 +615,6 @@ open class ScrollableContainer : Container() {
                     val deltaY = event.y - lastPointerY
                     lastPointerX = event.x
                     lastPointerY = event.y
-                    pointerTravel += hypot(deltaX, deltaY)
                     dragX += deltaX
                     dragY += deltaY
                     velocityTracker.addSample(event.timeMillis(), event.x, event.y)
@@ -619,10 +624,15 @@ open class ScrollableContainer : Container() {
                     if (!isUserScrolling) {
                         val consumedByChild = super.onInputEvent(event)
 
+                        // A child took the finger with this event.
+                        if (preventScrolling) {
+                            return consumedByChild
+                        }
+
                         val isHorizontalDrag = abs(dragX) > abs(dragY)
                         val canScrollAlongDrag = if (isHorizontalDrag) scrollAxes.isHorizontal else scrollAxes.isVertical
 
-                        if (hasScrollingDescendant() || pointerTravel <= minimumTravel.y || !canScrollAlongDrag) {
+                        if (hasScrollingDescendant() || hypot(dragX, dragY) <= minimumTravel.y || !canScrollAlongDrag) {
                             return consumedByChild
                         }
 
@@ -721,6 +731,9 @@ open class ScrollableContainer : Container() {
 
         private val INDICATOR_THICKNESS = 3f.dip
         private val MINIMUM_FLING_VELOCITY = 10f.dip
+
+        // Slower content, about to stop, doesn't take the presses on it.
+        private val MINIMUM_CATCH_VELOCITY = 50f.dip
 
     }
 

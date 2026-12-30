@@ -190,6 +190,10 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
 - A container limits its children to its content size: `limitsChildren = false` lets them be as large as they want, for
   a container that only groups them. A `ClickableContainer` in a list that scrolls by itself lets a dragged press go
   with `dragTolerance`; in a `ScrollableContainer` it needs nothing.
+- A control dragged with the finger (a slider, the color picker's areas) follows it through a `DragGesture`
+  (`ui/DragGesture.kt`), never from the press by itself: in a `ScrollableContainer` that can scroll, the drag starts by
+  moving along the control where the container doesn't scroll, or by holding it, and a tap applies as it's released, so
+  scrolling from a control changes nothing. A press on a list that's moving only stops it.
 - A component's color is a `Color3` (`Component.color`) and its opacity its own `alpha`, so changing
   one never changes the other (`colorTo`/`fadeTo`). Colors with an opacity of their own (backgrounds,
   borders, shadows, vertex colors) are `Color4`s; `Color3.alpha(a)` gives one and `Color4.rgb` takes
