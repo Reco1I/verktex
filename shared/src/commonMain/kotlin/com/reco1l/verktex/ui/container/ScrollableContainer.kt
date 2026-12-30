@@ -15,6 +15,7 @@ import com.reco1l.verktex.input.InputEvent
 import com.reco1l.verktex.input.PointerEvent
 import com.reco1l.verktex.input.ScrollEvent
 import com.reco1l.verktex.input.VelocityTracker
+import com.reco1l.verktex.math.Spring
 import com.reco1l.verktex.math.almostEquals
 import com.reco1l.verktex.math.almostZero
 import com.reco1l.verktex.time.FrameClock
@@ -89,14 +90,15 @@ open class ScrollableContainer : Container() {
     //region Scrolling properties
 
     /**
-     * The scroll position on the x-axis.
+     * The scroll position on the x-axis. It keeps the fractions of a pixel, so slow scrolls move evenly;
+     * the content stops at a whole pixel once the user's scroll ends.
      */
     var scrollX = 0f
         set(value) {
             val scroll = when {
                 value.almostZero() -> 0f
                 value.almostEquals(maxScrollX) -> maxScrollX
-                else -> value.toInt().toFloat()
+                else -> value
             }
 
             if (field != scroll) {
@@ -106,14 +108,14 @@ open class ScrollableContainer : Container() {
         }
 
     /**
-     * The scroll position on the y-axis.
+     * The scroll position on the y-axis, see [scrollX].
      */
     var scrollY = 0f
         set(value) {
             val scroll = when {
                 value.almostZero() -> 0f
                 value.almostEquals(maxScrollY) -> maxScrollY
-                else -> value.toInt().toFloat()
+                else -> value
             }
 
             if (field != scroll) {
@@ -317,6 +319,13 @@ open class ScrollableContainer : Container() {
     // Where the mouse wheel is taking the content to, NaN when it isn't, see scrollByWheel.
     private var wheelTargetX = Float.NaN
     private var wheelTargetY = Float.NaN
+    private val wheelSpringX = Spring(WHEEL_STIFFNESS)
+    private val wheelSpringY = Spring(WHEEL_STIFFNESS)
+
+    private val overflowSpring = Spring(OVERFLOW_STIFFNESS)
+
+    // Whether the scroll was left between pixels by the user, see settle.
+    private var needsSettling = false
 
     private val velocityTracker = VelocityTracker()
 
@@ -337,6 +346,8 @@ open class ScrollableContainer : Container() {
         velocityY = 0f
         wheelTargetX = Float.NaN
         wheelTargetY = Float.NaN
+        wheelSpringX.velocity = 0f
+        wheelSpringY.velocity = 0f
     }
 
 
@@ -365,96 +376,110 @@ open class ScrollableContainer : Container() {
 
     //region Scrolling
 
-    private fun decelerateProgressively(deltaTimeSec: Float) {
-        scrollX -= velocityX * deltaTimeSec
-        scrollY -= velocityY * deltaTimeSec
+    // Moves an axis by its velocity, slowing it down, and back into the content from past its edges. Solved for the
+    // time elapsed, so the content glides the same distance at any frame rate.
+    private fun glide(isHorizontal: Boolean, deltaTimeSec: Float) {
+        val scroll = if (isHorizontal) scrollX else scrollY
+        val velocity = if (isHorizontal) velocityX else velocityY
+        val maxScroll = if (isHorizontal) maxScrollX else maxScrollY
+        val isInside = scroll in 0f..maxScroll
 
-        // Time based, so the content glides the same distance at any frame rate.
-        velocityX *= deceleration.x.pow(deltaTimeSec)
-        velocityY *= deceleration.y.pow(deltaTimeSec)
+        if (isInside && velocity == 0f) {
+            return
+        }
 
-        // The decay never reaches zero, stop once the movement isn't noticeable anymore.
+        val overflows = if (isHorizontal) overflowAxes.isHorizontal else overflowAxes.isVertical
         val minimumVelocity = MINIMUM_FLING_VELOCITY.toPixels()
-        if (abs(velocityX) < minimumVelocity) velocityX = 0f
-        if (abs(velocityY) < minimumVelocity) velocityY = 0f
+
+        var newScroll: Float
+        var newVelocity: Float
+
+        if (isInside) {
+            val kept = if (isHorizontal) deceleration.x else deceleration.y
+            val rate = ln(kept)
+            val decay = kept.pow(deltaTimeSec)
+
+            // The velocity integrated over the frame.
+            newScroll = scroll - if (rate == 0f) velocity * deltaTimeSec else velocity * (decay - 1f) / rate
+            newVelocity = velocity * decay
+
+            // The decay never reaches zero, stop once the movement isn't noticeable anymore.
+            if (abs(newVelocity) < minimumVelocity) newVelocity = 0f
+        } else {
+            // Pulled back to the edge, from the speed it went past it with.
+            val edge = if (scroll < 0f) 0f else maxScroll
+
+            overflowSpring.position = scroll
+            overflowSpring.velocity = -velocity
+            overflowSpring.advance(edge, deltaTimeSec)
+            newScroll = overflowSpring.position
+            newVelocity = -overflowSpring.velocity
+
+            if (overflowSpring.isAtRest(edge, REST_DISTANCE, minimumVelocity)) {
+                newScroll = edge
+                newVelocity = 0f
+            }
+        }
+
+        if (!overflows && newScroll !in 0f..maxScroll) {
+            newScroll = newScroll.coerceIn(0f, maxScroll)
+            newVelocity = 0f
+        }
+
+        needsSettling = true
+        if (isHorizontal) {
+            scrollX = newScroll
+            velocityX = newVelocity
+        } else {
+            scrollY = newScroll
+            velocityY = newVelocity
+        }
     }
 
-    // Eases the content to where the wheel takes it, the same way at any frame rate.
-    private fun approachWheelTarget(deltaTimeSec: Float) {
-        val progress = 1f - WHEEL_EASING.pow(deltaTimeSec)
+    // Takes an axis to where the wheel is taking it. The speed is kept between notches, so turning it continuously
+    // scrolls evenly.
+    private fun approachWheelTarget(isHorizontal: Boolean, deltaTimeSec: Float) {
+        val spring = if (isHorizontal) wheelSpringX else wheelSpringY
 
-        if (!wheelTargetX.isNaN()) {
-            val distance = wheelTargetX - scrollX
-            if (abs(distance) <= 1f) {
-                scrollX = wheelTargetX
-                wheelTargetX = Float.NaN
-            } else {
-                scrollX += easedStep(distance, progress)
-            }
-        }
+        // The content can be shorter since the wheel turned.
+        val target = (if (isHorizontal) wheelTargetX else wheelTargetY).coerceIn(0f, if (isHorizontal) maxScrollX else maxScrollY)
 
-        if (!wheelTargetY.isNaN()) {
-            val distance = wheelTargetY - scrollY
-            if (abs(distance) <= 1f) {
-                scrollY = wheelTargetY
-                wheelTargetY = Float.NaN
-            } else {
-                scrollY += easedStep(distance, progress)
-            }
+        // From where the content is, something else may have moved it.
+        spring.position = if (isHorizontal) scrollX else scrollY
+        spring.advance(target, deltaTimeSec)
+
+        val hasArrived = spring.isAtRest(target, REST_DISTANCE, WHEEL_REST_SPEED)
+        val position = if (hasArrived) target else spring.position
+
+        needsSettling = true
+        if (isHorizontal) scrollX = position else scrollY = position
+
+        if (hasArrived) {
+            spring.velocity = 0f
+            if (isHorizontal) wheelTargetX = Float.NaN else wheelTargetY = Float.NaN
         }
     }
 
-    // The scroll positions are whole pixels, each step moves at least one so the easing ends.
-    private fun easedStep(distance: Float, progress: Float): Float {
-        val step = distance * progress
-        return if (abs(step) < 1f) sign(distance) else step
-    }
-
-    private fun handleOverflow() {
-
-        if (scrollX !in 0f..maxScrollX) {
-            velocityX = 0f
-
-            if (overflowAxes.isHorizontal) {
-                val bounceBack = (if (scrollX < 0f) -scrollX else -(scrollX - maxScrollX)) * 0.2f
-
-                if (abs(bounceBack) < .5f) {
-                    scrollX = if (scrollX < 0f) 0f else maxScrollX
-                } else {
-                    scrollX += bounceBack
-                }
-            } else {
-                scrollX = if (scrollX < 0f) 0f else maxScrollX
-            }
-        }
-
-        if (scrollY !in 0f..maxScrollY) {
-            velocityY = 0f
-
-            if (overflowAxes.isVertical) {
-                val bounceBack = (if (scrollY < 0f) -scrollY else -(scrollY - maxScrollY)) * 0.2f
-
-                if (abs(bounceBack) < .5f) {
-                    scrollY = if (scrollY < 0f) 0f else maxScrollY
-                } else {
-                    scrollY += bounceBack
-                }
-            } else {
-                scrollY = if (scrollY < 0f) 0f else maxScrollY
-            }
-        }
+    // Stops the content at whole pixels, where text is sharpest.
+    private fun settle() {
+        needsSettling = false
+        scrollX = round(scrollX).coerceIn(0f, maxScrollX)
+        scrollY = round(scrollY).coerceIn(0f, maxScrollY)
     }
 
     override fun onUpdate(clock: FrameClock) {
         super.onUpdate(clock)
 
         if (!isUserScrolling) {
-            if (!wheelTargetX.isNaN() || !wheelTargetY.isNaN()) {
-                approachWheelTarget(clock.elapsedFrameTime)
-            } else if (isScrolling) {
-                decelerateProgressively(clock.elapsedFrameTime)
+            val deltaTimeSec = clock.elapsedFrameTime
+
+            if (wheelTargetX.isNaN()) glide(true, deltaTimeSec) else approachWheelTarget(true, deltaTimeSec)
+            if (wheelTargetY.isNaN()) glide(false, deltaTimeSec) else approachWheelTarget(false, deltaTimeSec)
+
+            if (needsSettling && !isScrolling && dragPointerId == -1 && wheelTargetX.isNaN() && wheelTargetY.isNaN()
+                && scrollX in 0f..maxScrollX && scrollY in 0f..maxScrollY) {
+                settle()
             }
-            handleOverflow()
         }
 
         if (isAnchoredToEnd) {
@@ -545,6 +570,7 @@ open class ScrollableContainer : Container() {
     private fun handleUserScroll(deltaX: Float, deltaY: Float, velocityX: Float, velocityY: Float) {
 
         val length = hypot(deltaX, deltaY)
+        needsSettling = true
 
         fun decreaseInBoundary(current: Float, delta: Float, max: Float): Float {
             if (current - delta > 0f && current - delta < max) {
@@ -726,8 +752,15 @@ open class ScrollableContainer : Container() {
         const val DEFAULT_MINIMUM_TRAVEL = 20f
         const val DEFAULT_MAX_VELOCITY = 8000f
 
-        // The fraction of the distance to the wheel's target left after one second.
-        private const val WHEEL_EASING = 0.00001f
+        private const val WHEEL_STIFFNESS = 22f
+
+        // How slow the wheel's scroll ends, in pixels per second.
+        private const val WHEEL_REST_SPEED = 10f
+
+        private const val OVERFLOW_STIFFNESS = 18f
+
+        // How close to where a spring takes it, in pixels, the content is placed there.
+        private const val REST_DISTANCE = 0.25f
 
         private val INDICATOR_THICKNESS = 3f.dip
         private val MINIMUM_FLING_VELOCITY = 10f.dip

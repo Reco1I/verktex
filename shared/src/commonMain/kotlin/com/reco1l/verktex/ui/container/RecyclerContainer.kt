@@ -212,7 +212,14 @@ open class RecyclerContainer<T : Any, C : RecyclableComponent<T>>(private val in
         component.onBind(item)
 
         boundComponents[item] = component
-        componentWrapper += component
+
+        // In the order of the items, whichever was bound first: the ones after it are drawn over it when the
+        // spacing makes them overlap.
+        val index = itemIndices[item] ?: Int.MAX_VALUE
+        val next = componentWrapper.indexOfFirst { child ->
+            (itemIndices[(child as RecyclableComponent<*>).boundData] ?: Int.MAX_VALUE) > index
+        }
+        if (next >= 0) componentWrapper.add(next, component) else componentWrapper += component
         return component
     }
 
@@ -306,8 +313,10 @@ open class RecyclerContainer<T : Any, C : RecyclableComponent<T>>(private val in
     }
 
     override fun onUpdate(clock: FrameClock) {
-        updateBoundComponents()
         super.onUpdate(clock)
+
+        // Once scrolled, so the items entering the visible area show in this frame.
+        updateBoundComponents()
     }
 
 
