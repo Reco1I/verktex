@@ -3,7 +3,7 @@ package com.reco1l.verktex.ui
 import com.reco1l.verktex.data.LayoutConstraints
 import com.reco1l.verktex.data.Padding
 import com.reco1l.verktex.data.Vec4
-import kotlin.math.max
+import kotlin.math.abs
 
 /**
  * How a [Padding] measures and places its component: a component holds one, created by its padding
@@ -175,9 +175,15 @@ internal abstract class PaddingLayout {
                 w = referenceHeight - referenceY - bounds.height
             )
 
-            // A side is placed against the safe area when it doesn't reach past it. The inset can be
-            // negative, e.g. the top of the window's shifted up by the on-screen keyboard.
-            fun touches(inset: Float, distance: Float) = inset != 0f && distance <= max(inset, 0f) + TOLERANCE
+            // A side is placed against the safe area when it doesn't reach past it. The inset can be negative,
+            // e.g. the top of the window's shifted up by the on-screen keyboard: what was against the safe area
+            // moved past the edge with it, or stays at the edge when it covers the window. Anything between was
+            // below the safe area and is only passing by the edge, e.g. the content below a scene's top bar.
+            fun touches(inset: Float, distance: Float) = when {
+                inset == 0f -> false
+                inset < 0f -> distance <= inset + TOLERANCE || abs(distance) <= EDGE_TOLERANCE
+                else -> distance <= inset + TOLERANCE
+            }
             fun growth(inset: Float, distance: Float) = if (touches(inset, distance)) distance else 0f
             fun inset(inset: Float, distance: Float) = if (touches(inset, distance)) inset else 0f
 
@@ -197,6 +203,9 @@ internal abstract class PaddingLayout {
         private companion object {
             // How far from the safe area a side still counts as placed against it.
             const val TOLERANCE = 1f
+
+            // How far from the edge a side still counts as at it, only for what rounding leaves.
+            const val EDGE_TOLERANCE = 0.01f
         }
     }
 
