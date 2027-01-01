@@ -118,4 +118,39 @@ class CompressionTest {
             Files.deleteIfExists(file)
         }
     }
+
+    @Test
+    fun writesZipArchives() {
+        val folder = Files.createTempDirectory("archive")
+        try {
+            val samples = samples()
+            val files = samples.withIndex().associate { (i, data) ->
+                val file = folder.resolve("$i.bin").also { Files.write(it, data) }
+                (if (i % 2 == 0) "sub/★ $i.bin" else "$i.bin") to file.toOkioPath()
+            }
+            val archive = folder.resolve("archive.zip")
+            FileSystem.SYSTEM.writeZipArchive(archive.toOkioPath(), files)
+
+            // The JVM's own readers, which check the sizes and the checksums.
+            java.util.zip.ZipInputStream(Files.newInputStream(archive)).use { zip ->
+                files.keys.forEachIndexed { i, name ->
+                    assertEquals(name, zip.nextEntry.name)
+                    assertArrayEquals(samples[i], zip.readBytes())
+                }
+                assertNull(zip.nextEntry)
+            }
+            java.util.zip.ZipFile(archive.toFile()).use { assertEquals(files.size, it.size()) }
+
+            for (zip in listOf(ZipArchiveFileSystem(FileSystem.SYSTEM, archive.toOkioPath()), FileSystem.SYSTEM.openZipArchive(archive.toOkioPath()))) {
+                files.keys.forEachIndexed { i, name -> assertArrayEquals(samples[i], zip.read("/".toPath() / name) { readByteArray() }) }
+            }
+
+            // One that can't be written whole isn't left there.
+            runCatching { FileSystem.SYSTEM.writeZipArchive(archive.toOkioPath(), files + ("missing" to folder.resolve("missing").toOkioPath())) }
+                .let { assertEquals(true, it.isFailure) }
+            assertEquals(false, Files.exists(archive))
+        } finally {
+            folder.toFile().deleteRecursively()
+        }
+    }
 }

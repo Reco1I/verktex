@@ -39,6 +39,7 @@ import com.reco1l.verktex.ui.dialog.PromptDialog
 import com.reco1l.verktex.ui.form.FormCheckbox
 import com.reco1l.verktex.ui.form.FormColorPicker
 import com.reco1l.verktex.ui.form.FormContainer
+import com.reco1l.verktex.ui.form.FormFilePicker
 import com.reco1l.verktex.ui.form.FormInput
 import com.reco1l.verktex.ui.form.FormSeekBar
 import com.reco1l.verktex.ui.form.FormSelect
@@ -498,6 +499,12 @@ private fun UITestStage.forms() {
                 label = "Select"
                 key = "select"
                 options = listOf("easy", "normal", "hard").map { Select.Option(it, it.replaceFirstChar(Char::uppercaseChar)) }
+            }
+
+            +FormFilePicker().apply {
+                label = "File"
+                key = "file"
+                onFilePicked = { log("Picked $it") }
             }
 
             submit = textButton {
