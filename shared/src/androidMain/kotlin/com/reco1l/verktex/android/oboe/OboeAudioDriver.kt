@@ -7,6 +7,8 @@ import com.reco1l.verktex.audio.AudioDevice
 import com.reco1l.verktex.audio.AudioDriver
 import com.reco1l.verktex.audio.AudioSample
 import com.reco1l.verktex.audio.AudioStream
+import com.reco1l.verktex.audio.Waveform
+import com.reco1l.verktex.android.bass.readBASSWaveform
 import java.io.File
 import java.util.Collections
 
@@ -52,6 +54,8 @@ class OboeAudioDriver private constructor(
             override fun createStream(): AudioStream = OboeAudioStream(this@OboeAudioDriver, read(path, isExternal)).also(streams::add)
         }
     }
+
+    override suspend fun readWaveform(path: String, isExternal: Boolean): Waveform? = readBASSWaveform(context, path, isExternal)
 
     private fun read(path: String, isExternal: Boolean): ByteArray {
         return try {

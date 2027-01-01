@@ -56,6 +56,22 @@ class BassTest {
     }
 
     @Test
+    fun readsTheWaveformOfAFile() {
+        val file = java.io.File.createTempFile("waveform", ".wav").apply { deleteOnExit() }
+        // Half a second of silence, as the samples start, then the tone.
+        val tone = wav(seconds = 1.0)
+        val headerSize = 44
+        file.writeBytes(tone.also { it.fill(0, headerSize, headerSize + (it.size - headerSize) / 4 * 2) })
+
+        val waveform = kotlinx.coroutines.runBlocking { com.reco1l.verktex.desktop.bass.readBASSWaveform(DesktopProvider(), file.path, true) }!!
+        assertEquals(1.0, waveform.length, 0.002)
+        assertEquals(0f, waveform.peakBetween(0.0, 0.498), 0.001f)
+        assertTrue(waveform.peakBetween(0.5, 0.51) > 0.1f)
+        assertEquals(0f, waveform.peakBetween(-1.0, 0.0), 0f)
+        assertEquals(0f, waveform.peakBetween(5.0, 6.0), 0f)
+    }
+
+    @Test
     fun streamsFilterTheirAudio() {
         // 440 Hz through a low-pass at 100 Hz, two octaves below, comes out far quieter, and as it
         // went in once the filter is removed.

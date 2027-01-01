@@ -9,7 +9,7 @@ import com.sun.jna.Memory
 // External files are opened by BASS by path, internal ones (classpath resources) are read into
 // memory first, as Android's are opened from its assets.
 
-private fun readIntoMemory(provider: DesktopProvider, path: String): Memory {
+internal fun readIntoMemory(provider: DesktopProvider, path: String): Memory {
     val bytes = provider.read(path, isExternal = false)
         ?: throw IllegalStateException("There's no resource $path")
 

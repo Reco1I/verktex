@@ -39,6 +39,7 @@ object BassNative {
     const val BASS_DEVICE_INIT = 4
 
     const val BASS_SAMPLE_LOOP = 4
+    const val BASS_SAMPLE_FLOAT = 0x100
     const val BASS_SAMPLE_OVER_POS = 0x20000
     const val BASS_STREAM_PRESCAN = 0x20000
     const val BASS_STREAM_AUTOFREE = 0x40000

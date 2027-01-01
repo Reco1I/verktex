@@ -67,6 +67,15 @@ abstract class AudioDriver {
      */
     open fun createUrlStreamSource(url: String): AudioStream.Source? = null
 
+    /**
+     * Decodes a whole file to tell how loud it is along its time, or null where the driver can't or the file isn't
+     * audio. It takes a while: it's called in the background, and stops as its coroutine is cancelled.
+     *
+     * @param path The path to the file.
+     * @param isExternal Whether the path is external or internal, see [com.reco1l.verktex.Provider.exists].
+     */
+    open suspend fun readWaveform(path: String, isExternal: Boolean): Waveform? = null
+
 
     /**
      * Called when the active device has changed.

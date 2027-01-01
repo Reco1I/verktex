@@ -6,6 +6,7 @@ import com.reco1l.verktex.audio.AudioDriver
 import com.reco1l.verktex.audio.AudioDevice
 import com.reco1l.verktex.audio.AudioSample
 import com.reco1l.verktex.audio.AudioStream
+import com.reco1l.verktex.audio.Waveform
 import com.un4seen.bass.BASS
 
 /**
@@ -38,6 +39,8 @@ class BASSAudioDriver(private val context: Context) : AudioDriver() {
     override fun createUrlStreamSource(url: String): AudioStream.Source {
         return BASSAudioStreamUrlSource(url)
     }
+
+    override suspend fun readWaveform(path: String, isExternal: Boolean): Waveform? = readBASSWaveform(context, path, isExternal)
 
 
     override fun dispose() {

@@ -83,7 +83,7 @@ JDK runs Gradle, downloaded by the foojay resolver when the machine lacks one.
   (`Platform.attach`). Nothing in it may block waiting for another thread: on the web there is one. Everything else comes from multiplatform libraries.
 - Interfaces are kept where a platform has several implementations or tests replace them:
   `Renderer`, `AudioDriver`, `VideoDecoder`, `Logger.Implementation`.
-- The audio driver (`Verktex.audio`) opens audio files (`createSampleSource`, `createStreamSource`),
+- The audio driver (`Verktex.audio`) opens audio files (`createSampleSource`, `createStreamSource`) and reads how loud one is along its time (`readWaveform`, null where the platform can't, as the web),
   not `Provider`: the backend is `VerktexSettings.AudioBackend`, read when the engine starts.
 - The desktop target compiles against the API of Java 11 (`-Xjdk-release=11`): `PixelBuffer` is
   expected abstract, as `java.nio.ByteBuffer` is on Android and up to Java 16.
