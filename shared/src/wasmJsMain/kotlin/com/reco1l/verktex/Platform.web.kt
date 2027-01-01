@@ -74,6 +74,9 @@ actual object Platform {
     actual val fileSystem: FileSystem
         get() = systemFileSystem
 
+    // Its files are in memory.
+    actual fun getFreeSpace(path: Path): Long? = null
+
     actual val storage: PlatformStorage
         get() = attached.storage
 

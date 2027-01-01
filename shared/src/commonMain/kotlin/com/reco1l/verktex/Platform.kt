@@ -41,6 +41,12 @@ expect object Platform {
     val fileSystem: FileSystem
 
     /**
+     * How many bytes the application can still write where [path] is, which doesn't have to exist yet, null if the
+     * platform can't tell. It doesn't need a host.
+     */
+    fun getFreeSpace(path: Path): Long?
+
+    /**
      * The number of processors available to the application, at least 1. It doesn't need a host.
      */
     val processorCount: Int

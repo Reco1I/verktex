@@ -25,6 +25,7 @@ import com.reco1l.verktex.android.video.FallbackVideoDecoder
 import com.reco1l.verktex.audio.AudioBackend
 import com.reco1l.verktex.graphics.GPUBackend
 import com.reco1l.verktex.io.systemFileSystem
+import com.reco1l.verktex.io.usableSpaceOf
 import com.reco1l.verktex.video.VideoDecoder
 import com.reco1l.verktex.video.ffmpeg.FFmpeg
 import com.reco1l.verktex.video.ffmpeg.FFmpegVideoDecoder
@@ -82,6 +83,8 @@ actual object Platform {
 
     actual val fileSystem: FileSystem
         get() = systemFileSystem
+
+    actual fun getFreeSpace(path: Path): Long? = usableSpaceOf(path)
 
     actual val storage: PlatformStorage
         get() {

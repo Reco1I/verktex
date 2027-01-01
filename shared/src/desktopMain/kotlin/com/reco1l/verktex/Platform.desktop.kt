@@ -8,6 +8,7 @@ import com.reco1l.verktex.video.ffmpeg.FFmpegVideoDecoder
 import com.reco1l.verktex.desktop.vulkan.DesktopVKContext
 import com.reco1l.verktex.graphics.GPUBackend
 import com.reco1l.verktex.io.systemFileSystem
+import com.reco1l.verktex.io.usableSpaceOf
 import com.reco1l.verktex.video.VideoDecoder
 import com.reco1l.verktex.worker.LoopWorker
 import com.reco1l.verktex.worker.ThreadLoopWorker
@@ -82,6 +83,8 @@ actual object Platform {
 
     actual val fileSystem: FileSystem
         get() = systemFileSystem
+
+    actual fun getFreeSpace(path: Path): Long? = usableSpaceOf(path)
 
     actual val storage: PlatformStorage
         get() = attached.storage
