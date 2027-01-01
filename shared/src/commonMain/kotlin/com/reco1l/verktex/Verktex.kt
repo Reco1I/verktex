@@ -145,6 +145,10 @@ object Verktex {
     // The window's safe area of the last frame, measuring the roots again when it changes.
     private var lastWindowSafeArea: Vec4? = null
 
+    // The keyboard's shift the roots were last laid out with. Updates run more often than frames are drawn,
+    // so it can be behind imeShift.
+    private var laidOutImeShift = 0f
+
     /**
      * Whether [initialize] was called, so the engine has a host, a renderer and an audio driver.
      */
@@ -416,6 +420,7 @@ object Verktex {
             return
         }
         lastWindowSafeArea = safeArea
+        laidOutImeShift = imeShift
 
         backgroundContainer.invalidateMeasure()
         sceneStack.forEach { it.invalidateMeasure() }
@@ -473,10 +478,6 @@ object Verktex {
     var imeShift = 0f
         private set
 
-    /**
-     * Moves the content of the scene and the overlays up while the focused text input would be
-     * covered by the on-screen keyboard, and back down once it's hidden or the input loses focus.
-     */
     // The one that would be updated next may no longer be in the stack, popped by one before it.
     private fun updateScenes() {
         val scenes = collectShownScenes().toTypedArray()
@@ -487,6 +488,10 @@ object Verktex {
         }
     }
 
+    /**
+     * Moves the content of the scene and the overlays up while the focused text input would be
+     * covered by the on-screen keyboard, and back down once it's hidden or the input loses focus.
+     */
     private fun updateImeShift() {
         val focused = focusedComponent
         val keyboardHeight = -imeOffset
@@ -495,7 +500,7 @@ object Verktex {
         // The keyboard is only shown for the focused component, e.g. a text input.
         if (focused is Component && keyboardHeight > 0f) {
             // The bottom of the input where it would be without the shift.
-            val inputBottom = focused.toSceneSpace(0f, focused.bounds.height).y + imeShift
+            val inputBottom = focused.toSceneSpace(0f, focused.bounds.height).y + laidOutImeShift
             val visibleBottom = graphics.window.windowHeight - keyboardHeight
 
             targetShift = max(0f, inputBottom + IME_MARGIN.toPixels() - visibleBottom)

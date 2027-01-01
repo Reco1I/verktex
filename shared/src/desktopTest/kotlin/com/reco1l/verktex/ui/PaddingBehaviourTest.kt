@@ -9,6 +9,7 @@ import com.reco1l.verktex.data.extendIntoSafeArea
 import com.reco1l.verktex.data.fill
 import com.reco1l.verktex.data.px
 import com.reco1l.verktex.ui.container.Container
+import com.reco1l.verktex.ui.container.LinearContainer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
@@ -219,5 +220,54 @@ class PaddingBehaviourTest {
         assertEquals(sides.coverParentPadding(), sides.coverParentPadding().coverParentPadding())
         assertNotEquals(sides, sides.extendIntoSafeArea())
         assertNotEquals(sides.coverParentPadding(), sides.extendIntoSafeArea())
+    }
+
+    @Test
+    fun `the content below a bar follows the keyboard's shift past the height of the bar`() {
+        val bar = Container().apply {
+            width = fill()
+            height = 50f.px
+            padding = extendIntoSafeArea()
+        }
+        val content = Container()
+        val body = Container().apply {
+            width = fill()
+            height = fill()
+            padding = extendIntoSafeArea()
+            this += content.apply {
+                width = 100f.px
+                height = 100f.px
+            }
+        }
+        val shiftedScene = Scene().apply {
+            this += LinearContainer().apply {
+                orientation = LinearContainer.Orientation.Vertical
+                width = fill()
+                height = fill()
+                this += bar
+                this += body
+            }
+        }
+        var shift = 0f
+        val shiftedRoot = object : Container(), SafeAreaRoot {
+            override val safeArea get() = Vec4(0f, -shift, 0f, shift)
+        }.apply {
+            width = fill()
+            height = fill()
+            this += shiftedScene
+        }
+
+        // Up to, over and past the bar's height, and back.
+        for (value in listOf(0f, 20f, 48f, 49.5f, 50.5f, 52f, 120f, 50.5f, 30f, 0f)) {
+            shift = value
+            shiftedScene.invalidateMeasure()
+            shiftedRoot.measure(LayoutConstraints(0f, 800f, 0f, 600f))
+            shiftedRoot.layout(Vec4(0f, 0f, 800f, 600f))
+
+            assertEquals("shifted by $value", 50f - value, content.toSceneSpace(0f, 0f).y, 1e-3f)
+            // The bar stays at the edge, its content is what moves.
+            assertEquals("shifted by $value", 0f, bar.toSceneSpace(0f, 0f).y, 1e-3f)
+            assertEquals("shifted by $value", -value, bar.layoutPadding.y, 1e-3f)
+        }
     }
 }
