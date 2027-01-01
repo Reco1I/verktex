@@ -11,6 +11,7 @@ import kotlin.math.min
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.PI
+import com.reco1l.verktex.ui.PerformanceOverlay
 import com.reco1l.verktex.ui.container.Container
 import com.reco1l.verktex.ui.shape.PathShape
 import com.reco1l.verktex.math.Path
@@ -385,6 +386,17 @@ object VerktexUITests : UITestSuite("Verktex") {
                     it.endLength = it.length * min(1f, progress + 0.2f)
                 }
             }
+        }
+
+        test("Performance overlay") {
+            val overlay = PerformanceOverlay()
+            overlay.isExpanded = true
+            // The browser's own is at the corner.
+            overlay.anchor = Anchor.Center
+            overlay.origin = Anchor.Center
+            +overlay
+
+            step("Collapse or expand it") { input.click(overlay) }
         }
 
         test("Loading indicators") {

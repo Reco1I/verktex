@@ -53,7 +53,7 @@ class PerformanceOverlay : ClickableContainer() {
     }
 
     private val frameTimeText = Text().apply {
-        fontSize = 12f.dip
+        fontSize = 10f.dip
         color = SECONDARY_TEXT_COLOR
         anchor = Anchor.CenterRight
         origin = Anchor.CenterRight
@@ -66,7 +66,6 @@ class PerformanceOverlay : ClickableContainer() {
     private val layoutTimeText = statValue()
     private val recordTimeText = statValue()
     private val submitTimeText = statValue()
-    private val backendText = statValue()
     private val audioText = statValue()
     private val allocationText = statValue()
     private val collectionText = statValue()
@@ -152,68 +151,60 @@ class PerformanceOverlay : ClickableContainer() {
                 }
             }
 
+            // Two columns: the times of a frame, where the draw time goes included, and what else it takes.
             +LinearContainer().apply {
                 width = fill()
-                spacing = STAT_SPACING.dip
+                spacing = COLUMN_SPACING.dip
 
-                +stat("DRAW", drawTimeText)
-                +stat("GPU", gpuTimeText)
-                +stat("UPDATE", updateTimeText)
+                +column(
+                    "Draw" to drawTimeText,
+                    "Layout" to layoutTimeText,
+                    "Record" to recordTimeText,
+                    "Submit" to submitTimeText,
+                    "GPU" to gpuTimeText,
+                    "Update" to updateTimeText,
+                )
+                +column(
+                    "Calls" to drawCallsText,
+                    "Redrawn" to redrawnText,
+                    // What the process allocates, and the collections it causes.
+                    "Alloc" to allocationText,
+                    "Draw alloc" to drawAllocationText,
+                    "GC" to collectionText,
+                    "Audio" to audioText,
+                )
             }
-
-            // Where the draw time goes.
-            +LinearContainer().apply {
-                width = fill()
-                spacing = STAT_SPACING.dip
-
-                +stat("LAYOUT", layoutTimeText)
-                +stat("RECORD", recordTimeText)
-                +stat("SUBMIT", submitTimeText)
-            }
-
-            +LinearContainer().apply {
-                width = fill()
-                spacing = STAT_SPACING.dip
-
-                +stat("DRAW CALLS", drawCallsText)
-                +stat("BACKEND", backendText)
-                +stat("AUDIO", audioText)
-            }
-
-            // What the process allocates, and the collections it causes.
-            +LinearContainer().apply {
-                width = fill()
-                spacing = STAT_SPACING.dip
-
-                +stat("ALLOC", allocationText)
-                +stat("GC", collectionText)
-                +stat("DRAW ALLOC", drawAllocationText)
-            }
-
-            +stat("REDRAWN", redrawnText)
         }
     }
 
 
     private fun statValue() = Text().apply {
         color = themed { palette.accent }
-        fontSize = 13f.dip
+        fontSize = 10f.dip
+        anchor = Anchor.CenterRight
+        origin = Anchor.CenterRight
     }
 
-    /**
-     * A column with a caption above a value, all three share the panel width.
-     */
-    private fun stat(caption: String, value: Text) = LinearContainer().apply {
+    // Lines of a caption and its value, as wide as half of the panel.
+    private fun column(vararg stats: Pair<String, Text>) = LinearContainer().apply {
         orientation = LinearContainer.Orientation.Vertical
-        width = ((PANEL_WIDTH - 2 * PANEL_PADDING - 2 * STAT_SPACING) / 3).dip
+        width = ((PANEL_WIDTH - 2 * PANEL_PADDING - COLUMN_SPACING) / 2).dip
         spacing = 1f.dip
 
-        +Text().apply {
-            text = caption
-            fontSize = 9f.dip
-            color = SECONDARY_TEXT_COLOR
+        for ((caption, value) in stats) {
+            +Container().apply {
+                width = fill()
+
+                +Text().apply {
+                    text = caption
+                    fontSize = 10f.dip
+                    color = SECONDARY_TEXT_COLOR
+                    anchor = Anchor.CenterLeft
+                    origin = Anchor.CenterLeft
+                }
+                +value
+            }
         }
-        +value
     }
 
 
@@ -241,17 +232,16 @@ class PerformanceOverlay : ClickableContainer() {
 
             fpsText.text = "${fps.toFixed(0)} FPS"
             fpsText.color = fpsColor
-            frameTimeText.text = "${PerformanceStats.frameTime.toFixed(1)} ms · max ${PerformanceStats.maxFrameTime.toFixed(1)} ms"
+            frameTimeText.text = "${PerformanceStats.frameTime.toFixed(1)} ms · max ${PerformanceStats.maxFrameTime.toFixed(1)} ms · $backendName"
             drawTimeText.text = "${PerformanceStats.drawTime.toFixed(1)} ms"
             // The time the GPU spent on a frame, shown when the device can measure it.
             gpuTimeText.text = if (PerformanceStats.gpuTime >= 0f) "${PerformanceStats.gpuTime.toFixed(1)} ms" else "n/a"
             updateTimeText.text = "${PerformanceStats.updateTime.toFixed(2)} ms"
             // Those recorded by the application, and those the GPU was given in the end, this overlay's too.
-            drawCallsText.text = "${PerformanceStats.drawCommands} → ${PerformanceStats.executedCommands}"
+            drawCallsText.text = "${PerformanceStats.drawCommands} / ${PerformanceStats.executedCommands}"
             layoutTimeText.text = "${PerformanceStats.layoutTime.toFixed(2)} ms"
             recordTimeText.text = "${PerformanceStats.recordTime.toFixed(2)} ms"
             submitTimeText.text = "${PerformanceStats.submitTime.toFixed(2)} ms"
-            backendText.text = backendName
             // The latency of the output, where the driver knows it.
             audioText.text = Verktex.audio.outputLatency.let {
                 if (it > 0.0) "$audioBackendName ${(it * 1000).toFixed(0)} ms" else audioBackendName
@@ -324,7 +314,7 @@ class PerformanceOverlay : ClickableContainer() {
         private const val TEXT_INTERVAL = 0.25f
         private const val PANEL_WIDTH = 300f
         private const val PANEL_PADDING = 10f
-        private const val STAT_SPACING = 6f
+        private const val COLUMN_SPACING = 16f
         private const val GRAPH_HEIGHT = 56f
 
         // Milliseconds, the graph is full at 30 fps.

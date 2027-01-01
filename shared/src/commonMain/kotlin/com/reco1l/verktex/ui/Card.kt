@@ -22,6 +22,17 @@ fun Container.card(block: Card.() -> Unit) = Card().apply(block).also { +it }
 
 open class Card : LinearContainer() {
 
+    private val titleText = Text().apply {
+        color = themed { palette.accent }
+        anchor = Anchor.CenterLeft
+        origin = Anchor.CenterLeft
+
+        fontSettings = themed { typography.caption }
+        iconSpacing = themed { gap.sm }
+        // So the titles of cards in a column line up.
+        fixedWidthIcons = true
+    }
+
     /**
      * The title to show in the card's title bar. If `null` or empty, the title bar will not be shown.
      */
@@ -31,6 +42,11 @@ open class Card : LinearContainer() {
             titleText.text = value ?: ""
             updateTitleBar()
         }
+
+    /**
+     * The icon shown before the [title], if any.
+     */
+    var titleIcon by titleText::leadingIcon
 
     /**
      * Whether the card can be collapsed or not. If true, the title bar will be clickable and the
@@ -87,14 +103,6 @@ open class Card : LinearContainer() {
                 isExpanded = !isExpanded
             }
         }
-    }
-
-    private val titleText = Text().apply {
-        color = themed { palette.accent }
-        anchor = Anchor.CenterLeft
-        origin = Anchor.CenterLeft
-
-        fontSettings = themed { typography.caption }
     }
 
     private val chevron = Icon(FAIcon.ChevronDown).apply {
@@ -182,10 +190,17 @@ open class Card : LinearContainer() {
     }
 
     /**
-     * Collapses the card content.
+     * Collapses the card content, right away unless [animated], e.g. for a card that starts collapsed.
      */
-    fun collapse() {
+    fun collapse(animated: Boolean = true) {
         isExpanded = false
+
+        if (!animated && !isExpanded) {
+            expansion.cancel()
+            chevronRotation.cancel()
+            content.height = wrap(percentage = 0f)
+            chevron.rotationZ = 180f
+        }
     }
 
     /**

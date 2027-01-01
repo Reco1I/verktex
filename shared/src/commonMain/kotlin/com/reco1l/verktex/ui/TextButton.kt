@@ -51,6 +51,7 @@ open class TextButton : Button() {
     var trailingIcon by textComponent::trailingIcon
     var iconSize by textComponent::iconSize
     var fixedWidthIcons by textComponent::fixedWidthIcons
+    var maxLines by textComponent::maxLines
 
     //endregion
 
