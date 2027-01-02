@@ -15,9 +15,17 @@ import kotlin.math.min
  * A variable font with a `wght` axis (API 26 and up) draws every [Font.Weight] on that axis. Other
  * fonts pick the closest weight of their family, which Android fakes when the family has no
  * bold enough one.
+ *
+ * The axis is never set through `Paint.setFontVariationSettings`: it applies to every font the typeface
+ * falls back to as well, the system's, which are all made again, and crashes natively on devices where one of them
+ * can't be (e.g. a Galaxy A05s with Android 15).
+ *
+ * @param createWeight Makes the typeface of a weight of a variable font, with the axis set on that font alone, or
+ * null if it can't. Not given for the other fonts.
  */
 class AndroidFontSource(
     private val baseTypeface: Typeface,
+    private val createWeight: ((Font.Weight) -> Typeface?)? = null,
 ) : FontFamily.Source {
 
     private val paint = Paint().apply {
@@ -25,12 +33,8 @@ class AndroidFontSource(
         isAntiAlias = true
     }
 
-    /**
-     * Whether the typeface has a `wght` axis. Paint applies variation settings only when one of the
-     * typeface's fonts has their axes, and says whether it did.
-     */
-    private val isVariable =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && paint.setFontVariationSettings(weightVariation(Font.Weight.Normal))
+    // The typefaces of a variable font, each used in every size.
+    private val weights = mutableMapOf<Font.Weight, Typeface>()
 
 
     override fun onCreateFont(descriptor: Font.Descriptor): Font {
@@ -39,7 +43,10 @@ class AndroidFontSource(
 
         val typeface = when {
             // The axis gives the weight: asking Typeface for one would fake a bold over it.
-            isVariable -> if (isItalic) Typeface.create(baseTypeface, Typeface.ITALIC) else baseTypeface
+            createWeight != null -> {
+                val typeface = weights.getOrPut(descriptor.weight) { createWeight(descriptor.weight) ?: baseTypeface }
+                if (isItalic) Typeface.create(typeface, Typeface.ITALIC) else typeface
+            }
 
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ->
                 Typeface.create(baseTypeface, descriptor.weight.toAndroidTypefaceWeight(), isItalic)
@@ -53,15 +60,10 @@ class AndroidFontSource(
             }
         }
 
-        val variationSettings = if (isVariable) weightVariation(descriptor.weight) else null
-
         paint.typeface = typeface
         paint.textSize = descriptor.size.toPixels()
         // Oblique is a skew, as Typeface has no oblique style.
         paint.textSkewX = if (descriptor.style == Font.Style.Oblique) OBLIQUE_SKEW else 0f
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            paint.fontVariationSettings = variationSettings
-        }
 
         val androidMetrics = paint.fontMetrics
         val metrics = Font.Metrics(
@@ -73,7 +75,7 @@ class AndroidFontSource(
         // Pages are created as the font needs them, every page of this size.
         val pageSize = min(PAGE_SIZE, Verktex.graphics.device.capabilities.maxTextureSize)
 
-        return AndroidFont(typeface, descriptor, metrics, pageSize, variationSettings)
+        return AndroidFont(typeface, descriptor, metrics, pageSize)
     }
 
 
@@ -86,8 +88,6 @@ class AndroidFontSource(
         private const val PAGE_SIZE = 1024f
 
         internal const val OBLIQUE_SKEW = -0.25f
-
-        private fun weightVariation(weight: Font.Weight) = "'wght' ${weight.value}"
     }
 
 }

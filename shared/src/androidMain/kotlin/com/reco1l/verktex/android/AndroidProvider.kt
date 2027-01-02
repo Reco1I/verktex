@@ -3,8 +3,11 @@ package com.reco1l.verktex.android
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Typeface
+import android.os.Build
+import androidx.annotation.RequiresApi
 import com.reco1l.verktex.Logger
 import com.reco1l.verktex.Provider
+import com.reco1l.verktex.fonts.Font
 import com.reco1l.verktex.fonts.FontFamily
 import com.reco1l.verktex.graphics.Shader
 import com.reco1l.verktex.graphics.readShaderSource
@@ -82,11 +85,26 @@ class AndroidProvider(private val context: android.content.Context) : Provider {
                 Typeface.createFromAsset(context.assets, path)
             }
 
-            AndroidFontSource(typeface)
+            val isVariable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                openFile(path, isExternal)?.use { hasWeightAxis(it.buffered()) } == true
+
+            AndroidFontSource(typeface, if (isVariable) { weight -> createTypeface(path, isExternal, weight) } else null)
         } catch (e: Exception) {
             e.printStackTrace()
             null
         }
+    }
+
+    // The variable font at path with its axis at weight.
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun createTypeface(path: String, isExternal: Boolean, weight: Font.Weight): Typeface? {
+        val builder = if (isExternal) Typeface.Builder(java.io.File(path)) else Typeface.Builder(context.assets, path)
+
+        return builder
+            .setFontVariationSettings("'wght' ${weight.value}")
+            // What the typeface says it is, so that Android doesn't fake a bold.
+            .setWeight(weight.value)
+            .build()
     }
 
     override fun createSystemFontFamilySource(family: String?): FontFamily.Source? {
