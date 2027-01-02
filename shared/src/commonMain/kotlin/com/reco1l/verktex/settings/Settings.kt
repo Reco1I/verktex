@@ -20,7 +20,8 @@ import okio.Path
  *
  * The file is read on first use. Changes are saved a moment after the last one (see [update]),
  * and right away by [flush], which the engine calls when it's paused or disposed. The file is
- * replaced atomically, so it's never left half written.
+ * replaced atomically, so it's never left half written. The [privateNames] are kept in a file of their
+ * own, `private-settings.json` in the [private directory][PlatformStorage.privateDirectory].
  *
  * Keys the application doesn't declare are kept as they are, and a value that can't be read as
  * its key's type reads as the default. Without a platform (e.g. in tests) or while [isReadOnly],
@@ -43,6 +44,20 @@ object Settings {
         get() = synchronized(lock) {
             load()
             wasNew
+        }
+
+
+    /**
+     * The names of the settings only the application may read (e.g. credentials), which are kept out of
+     * `settings.json`, as its folder can be one other applications read. None by default. Those found in
+     * it are moved out on the next save.
+     */
+    var privateNames: Set<String> = emptySet()
+        set(value) = synchronized(lock) {
+            field = value
+            // Read again on next use, below the values set meanwhile, for those of the private file.
+            isLoadedFromStorage = false
+            cache.clear()
         }
 
 
@@ -200,24 +215,40 @@ object Settings {
      */
     @JvmStatic
     fun flush() {
-        val (file, text) = synchronized(lock) {
+        val files = synchronized(lock) {
             if (!isDirty || isReadOnly) return
             val file = file() ?: return
+            val values = load()
+            val (privateValues, sharedValues) = values.entries.partition { it.key in privateNames }
             isDirty = false
-            file to json.encodeToString(JsonObject.serializer(), JsonObject(load().toMap()))
+
+            buildList {
+                // First: those moved out of the other file are never in neither.
+                if (privateNames.isNotEmpty()) {
+                    add(privateFile()!! to encode(privateValues))
+                }
+                add(file to encode(sharedValues))
+            }
         }
 
         try {
-            val fileSystem = Platform.fileSystem
-            val temporary = file.parent!! / (file.name + ".tmp")
-
-            file.parent?.let(fileSystem::createDirectories)
-            fileSystem.write(temporary) { writeUtf8(text) }
-            fileSystem.atomicMove(temporary, file)
+            files.forEach { (file, text) -> write(file, text) }
         } catch (e: Exception) {
-            Logger.e("Settings", "Couldn't save the settings to $file", e)
+            Logger.e("Settings", "Couldn't save the settings", e)
             synchronized(lock) { isDirty = true }
         }
+    }
+
+    private fun encode(values: List<Map.Entry<String, JsonElement>>) =
+        json.encodeToString(JsonObject.serializer(), JsonObject(values.associate { it.key to it.value }))
+
+    private fun write(file: Path, text: String) {
+        val fileSystem = Platform.fileSystem
+        val temporary = file.parent!! / (file.name + ".tmp")
+
+        file.parent?.let(fileSystem::createDirectories)
+        fileSystem.write(temporary) { writeUtf8(text) }
+        fileSystem.atomicMove(temporary, file)
     }
 
     /**
@@ -238,6 +269,7 @@ object Settings {
         cache.clear()
         isDirty = false
         wasNew = false
+        privateNames = emptySet()
         isLoadedFromStorage = false
     }
 
@@ -245,6 +277,11 @@ object Settings {
      * The folder the file is saved in instead of the platform's data directory. Only for tests.
      */
     internal var directory: Path? = null
+
+    /**
+     * The same for the file of the [privateNames], the [directory] by default. Only for tests.
+     */
+    internal var privateDirectory: Path? = null
 
     private fun markDirty() {
         isDirty = true
@@ -258,6 +295,26 @@ object Settings {
         null
     }
 
+    // The file of the private settings, null as the other one.
+    private fun privateFile(): Path? = try {
+        (privateDirectory ?: directory ?: Platform.storage.privateDirectory) / PRIVATE_FILE_NAME
+    } catch (_: IllegalStateException) {
+        null
+    }
+
+    // The values of a file, null if there's none.
+    private fun read(file: Path): JsonObject? = try {
+        if (Platform.fileSystem.exists(file)) {
+            json.parseToJsonElement(Platform.fileSystem.read(file) { readUtf8() }).jsonObject
+        } else {
+            null
+        }
+    } catch (e: Exception) {
+        // A broken file is replaced on the next save rather than stopping the application.
+        Logger.e("Settings", "Couldn't read the settings from $file, using the defaults", e)
+        JsonObject(emptyMap())
+    }
+
     private fun load(): MutableMap<String, JsonElement> {
         values?.let { if (isLoadedFromStorage) return it }
 
@@ -266,16 +323,14 @@ object Settings {
         val file = file() ?: return values ?: LinkedHashMap<String, JsonElement>().also { values = it }
         val loaded = LinkedHashMap<String, JsonElement>()
 
-        try {
-            if (Platform.fileSystem.exists(file)) {
-                val text = Platform.fileSystem.read(file) { readUtf8() }
-                loaded.putAll(json.parseToJsonElement(text).jsonObject)
-            } else {
-                wasNew = true
+        val stored = read(file)
+        if (stored != null) loaded.putAll(stored) else wasNew = true
+
+        if (privateNames.isNotEmpty()) {
+            if (loaded.keys.any { it in privateNames }) {
+                markDirty()
             }
-        } catch (e: Exception) {
-            // A broken file is replaced on the next save rather than stopping the application.
-            Logger.e("Settings", "Couldn't read the settings from $file, using the defaults", e)
+            privateFile()?.let(::read)?.let { values -> loaded.putAll(values.filterKeys { it in privateNames }) }
         }
 
         values?.let {
@@ -289,6 +344,8 @@ object Settings {
     }
 
     private const val FILE_NAME = "settings.json"
+
+    private const val PRIVATE_FILE_NAME = "private-settings.json"
 
     private val SAVE_DELAY = 1.seconds
 

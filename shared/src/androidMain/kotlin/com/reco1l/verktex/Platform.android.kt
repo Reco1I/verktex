@@ -92,12 +92,13 @@ actual object Platform {
 
             @Suppress("DEPRECATION")
             return PlatformStorage(
-                dataDirectory = context.filesDir.toOkioPath(),
+                dataDirectory = attached.dataDirectory,
                 cacheDirectory = context.cacheDir.toOkioPath(),
                 externalDirectory = if (isMounted) Environment.getExternalStorageDirectory().toOkioPath() else null,
                 downloadsDirectory = if (isMounted) {
                     Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)?.toOkioPath()
                 } else null,
+                privateDirectory = context.filesDir.toOkioPath(),
             )
         }
 
@@ -286,6 +287,8 @@ actual object Platform {
         }
 
         val application = activity.platformApplication
+
+        val dataDirectory = activity.dataDirectory
 
         val isLowEndDevice: Boolean by lazy {
             val activityManager = context.getSystemService<ActivityManager>() ?: return@lazy false

@@ -17,6 +17,7 @@ class SettingsTest {
     private val flag = setting("test_flag", false)
     private val volume = setting("test_volume", 100f)
     private val names = setting("test_names", listOf("a"))
+    private val token = setting("test_token", "")
 
     private lateinit var directory: Path
 
@@ -67,6 +68,40 @@ class SettingsTest {
 
         val saved = Platform.fileSystem.read(directory / "settings.json") { readUtf8() }
         assertTrue("someone_elses" in saved)
+    }
+
+    @Test
+    fun `private settings are kept in a file of their own`() {
+        val privateDirectory = directory / "private"
+        Settings.privateDirectory = privateDirectory
+        val file = directory / "settings.json"
+        val privateFile = privateDirectory / "private-settings.json"
+
+        try {
+            // One from before it was private, read already as the names are given.
+            Platform.fileSystem.write(file) { writeUtf8("""{ "test_token": "secret", "test_volume": 50 }""") }
+            assertEquals(50f, Settings[volume])
+            Settings.privateNames = setOf(token.name)
+
+            assertEquals("secret", Settings[token])
+            Settings.flush()
+            assertFalse("secret" in Platform.fileSystem.read(file) { readUtf8() })
+            assertTrue("secret" in Platform.fileSystem.read(privateFile) { readUtf8() })
+
+            Settings.reset()
+            assertEquals(50f, Settings[volume])
+            assertEquals("", Settings[token])
+            Settings.privateNames = setOf(token.name)
+            assertEquals("secret", Settings[token])
+
+            // Set again, and saved with the others left alone.
+            Settings[token] = "other"
+            Settings.flush()
+            assertTrue("other" in Platform.fileSystem.read(privateFile) { readUtf8() })
+            assertTrue("test_volume" in Platform.fileSystem.read(file) { readUtf8() })
+        } finally {
+            Settings.privateDirectory = null
+        }
     }
 
     @Test

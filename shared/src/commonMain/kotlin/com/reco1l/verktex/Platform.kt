@@ -193,8 +193,9 @@ expect object Platform {
 class PlatformStorage(
 
     /**
-     * The application's private folder, for its settings, databases and other files the user
-     * doesn't handle (e.g. Android's `filesDir`, `%APPDATA%/<name>` on Windows).
+     * The application's folder, for its settings, databases and other files the user doesn't handle
+     * (e.g. Android's `filesDir`, `%APPDATA%/<name>` on Windows). Private to the application unless its
+     * host keeps it elsewhere (Android's `AndroidGameHost.dataDirectory`), see [privateDirectory].
      */
     val dataDirectory: Path,
 
@@ -215,6 +216,12 @@ class PlatformStorage(
      * on desktop), or null when it can't be used right now. It may not exist.
      */
     val downloadsDirectory: Path?,
+
+    /**
+     * A folder only the application can read, for what other applications mustn't, such as credentials.
+     * The [dataDirectory] itself unless the host keeps that one in a shared storage.
+     */
+    val privateDirectory: Path = dataDirectory,
 )
 
 

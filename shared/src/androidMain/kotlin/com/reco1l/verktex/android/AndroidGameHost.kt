@@ -36,6 +36,8 @@ import com.reco1l.verktex.Logger
 import com.reco1l.verktex.android.oboe.OboeAudioDriver
 import com.reco1l.verktex.input.Input
 import com.reco1l.verktex.ui.ITextInput
+import okio.Path
+import okio.Path.Companion.toOkioPath
 
 /**
  * An abstract class that serves as a base for Android game hosts. It extends [AppCompatActivity]
@@ -83,6 +85,13 @@ abstract class AndroidGameHost : AppCompatActivity(), GameHost {
      */
     open val platformApplication: PlatformApplication
         get() = readApplication(this)
+
+    /**
+     * The folder the application keeps its files in, see [com.reco1l.verktex.PlatformStorage.dataDirectory]. Its private
+     * one by default. Read once, as the engine is initialized: it can't change while the application runs.
+     */
+    open val dataDirectory: Path
+        get() = filesDir.toOkioPath()
 
 
     override fun onCreate(savedInstanceState: Bundle?) {
